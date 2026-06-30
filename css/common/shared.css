@@ -1,0 +1,16 @@
+/* Shared CSS index. Edit the imported file that matches the feature. */
+@import url("foundation/tokens.css");
+@import url("components/badges.css");
+@import url("components/buttons.css");
+@import url("components/cards.css");
+@import url("components/forms.css");
+@import url("components/tables.css");
+@import url("components/toasts.css");
+@import url("layout/app-shell.css");
+@import url("components/modals.css");
+@import url("components/progress.css");
+@import url("utilities/divider.css");
+@import url("components/profile.css");
+@import url("components/empty-state.css");
+@import url("components/checkbox.css");
+@import url("utilities/helpers.css");

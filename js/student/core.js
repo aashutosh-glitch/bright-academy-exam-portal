@@ -1,0 +1,122 @@
+// Bright Academy — Student Portal
+
+// ===================== BACKEND CACHE =====================
+function getSharedData() {
+  try { return JSON.parse(sessionStorage.getItem('ba_shared_data') || 'null'); } catch(e) { return null; }
+}
+function saveSharedData(data) {
+  sessionStorage.setItem('ba_shared_data', JSON.stringify(data));
+}
+
+function initSharedData() {
+  if (getSharedData()) return;
+  saveSharedData({ exams: [], submissions: {} });
+}
+
+// ===================== AUTH =====================
+let session = null;
+
+document.addEventListener('DOMContentLoaded', async () => {
+  const auth = await window.BrightAPI.me();
+  session = auth.user;
+  if (!session || session.role !== 'student') { window.location.href = 'index.html?v=20260627'; return; }
+
+  initSharedData();
+  document.getElementById('appShell').style.display = 'grid';
+  const initials = (session.name||'ST').split(' ').map(w=>w[0]).join('').toUpperCase().substr(0,2);
+  document.getElementById('sidebarAvatar').textContent = initials;
+  document.getElementById('sidebarName').textContent = session.name||'Student';
+  document.getElementById('welcomeLine').textContent = 'Welcome back, '+(session.name||'Student');
+  await syncExamsFromApiIfReady();
+  await syncAttemptsFromApiIfReady();
+  renderDashboardStats();
+  renderDashExams();
+  renderUpcoming();
+  renderResultsPage();
+});
+
+async function logout() {
+  window.BrightAPI.logout().catch(()=>{});
+  sessionStorage.removeItem('ces_session');
+  sessionStorage.removeItem('ba_shared_data');
+  window.location.href = 'index.html?v=20260627&logout=1';
+}
+
+// ===================== NAV =====================
+function showPage(id, el) {
+  document.querySelectorAll('.main-content > div[id^="page-"]').forEach(p => p.style.display='none');
+  document.getElementById('page-'+id).style.display='block';
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if (el) el.classList.add('active');
+}
+function goDashboard() {
+  showPage('dashboard', document.querySelector('.nav-item'));
+}
+function escapeAttr(value) {
+  return String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function openProfileModal() {
+  const subs = getSubmissions();
+  const mySubs = Object.values(subs).map(examSubs => examSubs[session.userId]).filter(Boolean);
+  const avg = mySubs.length ? (mySubs.reduce((sum, sub)=>sum+(sub.score||0), 0) / mySubs.length).toFixed(1)+'%' : '—';
+  const reviewCount = getExams().filter(exam => exam.reviewEnabled && subs[exam.id] && subs[exam.id][session.userId]).length;
+  const initials = (session.name||'ST').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  const profile = session.profile || {};
+  document.getElementById('profileBody').innerHTML = `
+    <div class="profile-summary">
+      <div class="profile-avatar-lg">${initials}</div>
+      <div><div class="profile-name">${session.name||'Student'}</div><div class="profile-email">${session.email||'Signed in account'}</div></div>
+    </div>
+    <div class="profile-section-title">Personal information</div>
+    <div class="profile-edit-grid">
+      <div class="input-group"><label class="input-label">Full name</label><input class="input-field" id="profileName" value="${escapeAttr(session.name)}"></div>
+      <div class="input-group"><label class="input-label">Email</label><input class="input-field" id="profileEmail" value="${escapeAttr(session.email)}"></div>
+      <div class="input-group"><label class="input-label">Class / Grade</label><input class="input-field" id="profileClass" value="${escapeAttr(profile.className)}" placeholder="e.g. Grade 12"></div>
+      <div class="input-group"><label class="input-label">Section</label><input class="input-field" id="profileSection" value="${escapeAttr(profile.section)}" placeholder="e.g. A"></div>
+      <div class="input-group"><label class="input-label">Phone</label><input class="input-field" id="profilePhone" value="${escapeAttr(profile.phone)}" placeholder="Student phone"></div>
+      <div class="input-group"><label class="input-label">Guardian</label><input class="input-field" id="profileGuardian" value="${escapeAttr(profile.guardian)}" placeholder="Guardian name"></div>
+      <div class="input-group profile-wide"><label class="input-label">Address</label><input class="input-field" id="profileAddress" value="${escapeAttr(profile.address)}" placeholder="Current address"></div>
+    </div>
+    <div class="profile-section-title">Exam summary</div>
+    <div class="profile-grid">
+      <div class="profile-field"><span>Role</span><strong>Student</strong></div>
+      <div class="profile-field"><span>User ID</span><strong>${session.userId||'—'}</strong></div>
+      <div class="profile-field"><span>Completed exams</span><strong>${mySubs.length}</strong></div>
+      <div class="profile-field"><span>Average score</span><strong>${avg}</strong></div>
+      <div class="profile-field"><span>Reviews available</span><strong>${reviewCount}</strong></div>
+      <div class="profile-field"><span>Login time</span><strong>${session.loginTime ? new Date(session.loginTime).toLocaleString('en-GB') : '—'}</strong></div>
+    </div>`;
+  document.getElementById('profileModal').style.display = 'flex';
+}
+async function saveStudentProfile() {
+  const name = document.getElementById('profileName').value.trim();
+  const email = document.getElementById('profileEmail').value.trim();
+  if (!name || !email) { showToast('Name and email are required.','error'); return; }
+
+  const payload = {
+    name,
+    email,
+    className: document.getElementById('profileClass').value.trim(),
+    section: document.getElementById('profileSection').value.trim(),
+    phone: document.getElementById('profilePhone').value.trim(),
+    guardian: document.getElementById('profileGuardian').value.trim(),
+    address: document.getElementById('profileAddress').value.trim()
+  };
+  const result = await window.BrightAPI.updateProfile(payload);
+  const updated = result.user || {};
+  session.name = updated.name || name;
+  session.email = updated.email || email;
+  session.profile = updated.profile || updated.studentProfile || {
+    className: payload.className,
+    section: payload.section,
+    phone: payload.phone,
+    guardian: payload.guardian,
+    address: payload.address
+  };
+  document.getElementById('sidebarName').textContent = session.name;
+  document.getElementById('welcomeLine').textContent = 'Welcome back, '+session.name;
+  document.getElementById('sidebarAvatar').textContent = session.name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  showToast('Profile updated.','success');
+  closeModal('profileModal');
+}
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }

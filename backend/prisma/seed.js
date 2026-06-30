@@ -1,0 +1,59 @@
+import argon2 from 'argon2';
+import { PrismaClient, UserRole } from '@prisma/client';
+
+const prisma = new PrismaClient();
+
+function requiredSeedEnv(name) {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`${name} is required for seeding. Set it in backend/.env or your deployment environment.`);
+  }
+  return value;
+}
+
+async function main() {
+  const adminEmail = process.env.SEED_ADMIN_EMAIL || 'teacher@brightacademy.edu.np';
+  const adminPassword = requiredSeedEnv('SEED_ADMIN_PASSWORD');
+  const adminName = process.env.SEED_ADMIN_NAME || 'Dr. A. Sharma';
+  const studentEmail = process.env.SEED_STUDENT_EMAIL || 'student@brightacademy.edu.np';
+  const studentPassword = requiredSeedEnv('SEED_STUDENT_PASSWORD');
+  const studentName = process.env.SEED_STUDENT_NAME || 'Priya Thapa';
+
+  const adminPasswordHash = await argon2.hash(adminPassword);
+  await prisma.user.upsert({
+    where: { email: adminEmail },
+    update: { name: adminName, role: UserRole.ADMIN, passwordHash: adminPasswordHash },
+    create: {
+      email: adminEmail,
+      name: adminName,
+      role: UserRole.ADMIN,
+      passwordHash: adminPasswordHash,
+      teacherProfile: { create: { department: 'Examinations' } }
+    }
+  });
+
+  const studentPasswordHash = await argon2.hash(studentPassword);
+  await prisma.user.upsert({
+    where: { email: studentEmail },
+    update: { name: studentName, role: UserRole.STUDENT, passwordHash: studentPasswordHash },
+    create: {
+      email: studentEmail,
+      name: studentName,
+      role: UserRole.STUDENT,
+      passwordHash: studentPasswordHash,
+      studentProfile: { create: { className: 'Grade 12', section: 'A', guardian: 'S. Thapa' } }
+    }
+  });
+
+  console.log(`Seeded admin user: ${adminEmail}`);
+  console.log(`Seeded student user: ${studentEmail}`);
+}
+
+main()
+  .catch(error => {
+    console.error(error);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

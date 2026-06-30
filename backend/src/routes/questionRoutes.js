@@ -1,0 +1,66 @@
+import { z } from 'zod';
+import { prisma } from '../db/prisma.js';
+import { requireTeacherOrAdmin } from '../middleware/auth.js';
+import { validate } from '../utils/validation.js';
+import { badRequest, notFound } from '../utils/errors.js';
+import { audit } from '../utils/audit.js';
+
+const questionSchema = z.object({
+  type: z.enum(['SINGLE', 'MULTI']).default('SINGLE'),
+  text: z.string().min(3).max(4000),
+  options: z.record(z.string().min(1).max(8), z.string().min(1).max(1000)),
+  correctKeys: z.array(z.string().min(1).max(8)).min(1),
+  remark: z.string().max(4000).optional().nullable(),
+  points: z.number().int().min(1).max(100).default(1),
+  sortOrder: z.number().int().min(0).default(0)
+});
+
+function validateCorrectKeys(body) {
+  const optionKeys = Object.keys(body.options);
+  const missing = body.correctKeys.filter(key => !optionKeys.includes(key));
+  if (missing.length) throw badRequest(`Correct key not found in options: ${missing.join(', ')}`);
+  if (body.type === 'SINGLE' && body.correctKeys.length !== 1) throw badRequest('Single-answer questions need exactly one correct key');
+  if (body.type === 'MULTI' && body.correctKeys.length < 2) throw badRequest('Multi-answer questions need at least two correct keys');
+}
+
+export async function registerQuestionRoutes(app, opts={}) {
+  app.get(`${opts.prefix}/exams/:examId/questions`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const questions = await prisma.question.findMany({
+      where: { examId: request.params.examId },
+      orderBy: { sortOrder: 'asc' }
+    });
+    return { questions };
+  });
+
+  app.post(`${opts.prefix}/exams/:examId/questions`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const body = validate(questionSchema, request.body);
+    validateCorrectKeys(body);
+    const exam = await prisma.exam.findUnique({ where: { id: request.params.examId } });
+    if (!exam) throw notFound('Exam not found');
+
+    const question = await prisma.question.create({
+      data: { ...body, examId: exam.id }
+    });
+    await audit({ actorId: request.auth.user.id, action: 'QUESTION_CREATED', entityType: 'Question', entityId: question.id, request, after: question });
+    return { question };
+  });
+
+  app.patch(`${opts.prefix}/questions/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const body = validate(questionSchema.partial(), request.body);
+    const existing = await prisma.question.findUnique({ where: { id: request.params.id } });
+    if (!existing) throw notFound('Question not found');
+    const merged = { ...existing, ...body };
+    validateCorrectKeys(merged);
+    const question = await prisma.question.update({ where: { id: request.params.id }, data: body });
+    await audit({ actorId: request.auth.user.id, action: 'QUESTION_UPDATED', entityType: 'Question', entityId: question.id, request, before: existing, after: question });
+    return { question };
+  });
+
+  app.delete(`${opts.prefix}/questions/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const existing = await prisma.question.findUnique({ where: { id: request.params.id } });
+    if (!existing) throw notFound('Question not found');
+    await prisma.question.delete({ where: { id: request.params.id } });
+    await audit({ actorId: request.auth.user.id, action: 'QUESTION_DELETED', entityType: 'Question', entityId: existing.id, severity: 'WARNING', request, before: existing });
+    return { ok: true };
+  });
+}

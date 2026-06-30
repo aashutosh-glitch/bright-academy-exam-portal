@@ -1,0 +1,110 @@
+import { z } from 'zod';
+import { env } from '../config/env.js';
+import { redis } from '../db/redis.js';
+import { prisma } from '../db/prisma.js';
+import { validate } from '../utils/validation.js';
+import { badRequest, forbidden } from '../utils/errors.js';
+import { assertStrongPassword, hashPassword, verifyPassword } from '../utils/security.js';
+import { audit } from '../utils/audit.js';
+import { csrfTokenForSession } from '../middleware/csrf.js';
+import { createSession, setSessionCookie, clearSessionCookie, revokeSession } from '../services/sessionService.js';
+
+const registerSchema = z.object({
+  name: z.string().min(2).max(120),
+  email: z.string().email().max(255),
+  password: z.string().min(10).max(160),
+  role: z.enum(['STUDENT', 'TEACHER']).default('STUDENT'),
+  profile: z.object({
+    className: z.string().max(80).optional(),
+    section: z.string().max(20).optional(),
+    phone: z.string().max(40).optional(),
+    guardian: z.string().max(120).optional(),
+    address: z.string().max(240).optional()
+  }).optional()
+});
+
+const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1)
+});
+
+async function rateLimitLogin(email, ip) {
+  const key = `login:${ip}:${email.toLowerCase()}`;
+  const count = await redis.incr(key);
+  if (count === 1) await redis.expire(key, 15 * 60);
+  if (count > env.maxLoginAttemptsPer15Min) throw forbidden('Too many login attempts. Try again later.');
+}
+
+function publicUser(user) {
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    studentProfile: user.studentProfile,
+    teacherProfile: user.teacherProfile
+  };
+}
+
+export async function registerAuthRoutes(app, opts={}) {
+  const authRateLimit = { max: env.authRateLimitPerMinute, timeWindow: '1 minute' };
+
+  app.post(`${opts.prefix}/register`, { config: { rateLimit: authRateLimit } }, async (request, reply) => {
+    const body = validate(registerSchema, request.body);
+    if (body.role !== 'STUDENT') throw forbidden('Staff accounts must be created by an administrator.');
+    try { assertStrongPassword(body.password); } catch (error) { throw badRequest(error.message); }
+    const existing = await prisma.user.findUnique({ where: { email: body.email.toLowerCase() } });
+    if (existing) throw badRequest('Email is already registered');
+
+    const user = await prisma.user.create({
+      data: {
+        email: body.email.toLowerCase(),
+        name: body.name,
+        role: body.role,
+        passwordHash: await hashPassword(body.password),
+        studentProfile: body.role === 'STUDENT' ? { create: body.profile || {} } : undefined,
+        teacherProfile: body.role === 'TEACHER' ? { create: {} } : undefined
+      },
+      include: { studentProfile: true, teacherProfile: true }
+    });
+
+    await audit({ actorId: user.id, action: 'USER_REGISTERED', entityType: 'User', entityId: user.id, request });
+    const session = await createSession({ userId: user.id, request });
+    setSessionCookie(reply, session.rawToken, session.expiresAt);
+    return { user: publicUser(user) };
+  });
+
+  app.post(`${opts.prefix}/login`, { config: { rateLimit: authRateLimit } }, async (request, reply) => {
+    const body = validate(loginSchema, request.body);
+    await rateLimitLogin(body.email, request.ip);
+
+    const user = await prisma.user.findUnique({
+      where: { email: body.email.toLowerCase() },
+      include: { studentProfile: true, teacherProfile: true }
+    });
+    if (!user || user.status !== 'ACTIVE') throw forbidden('Invalid email or password');
+    if (!await verifyPassword(user.passwordHash, body.password)) throw forbidden('Invalid email or password');
+
+    await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    await audit({ actorId: user.id, action: 'USER_LOGIN', entityType: 'User', entityId: user.id, request });
+    const session = await createSession({ userId: user.id, request });
+    setSessionCookie(reply, session.rawToken, session.expiresAt);
+    return { user: publicUser(user) };
+  });
+
+  app.get(`${opts.prefix}/me`, async (request) => {
+    if (!request.auth?.user) return { user: null };
+    return { user: publicUser(request.auth.user) };
+  });
+
+  app.get(`${opts.prefix}/csrf`, async (request) => {
+    if (!request.auth?.user) throw forbidden('Authentication required');
+    return { csrfToken: csrfTokenForSession(request.cookies?.[env.sessionCookieName]) };
+  });
+
+  app.post(`${opts.prefix}/logout`, async (request, reply) => {
+    await revokeSession(request.cookies?.[env.sessionCookieName]);
+    clearSessionCookie(reply);
+    return { ok: true };
+  });
+}

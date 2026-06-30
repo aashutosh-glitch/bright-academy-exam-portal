@@ -1,0 +1,56 @@
+/* Exam cards */
+
+.exam-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 18px 22px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.exam-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.exam-card-title {
+  font-size: .95rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.exam-card-meta {
+  font-size: .78rem;
+  color: var(--text-muted);
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.exam-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.countdown-chip {
+  font-family: var(--font-mono);
+  font-size: .76rem;
+  background: var(--grey-100);
+  color: var(--grey-700);
+  padding: 3px 9px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+}
+
+.countdown-chip.live {
+  background: var(--green-100);
+  color: var(--green-600);
+  border-color: rgba(22,163,74,0.25);
+}

@@ -1,0 +1,101 @@
+/* Buttons */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-ui);
+  font-size: .875rem;
+  font-weight: 500;
+  padding: 8px 16px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: all .15s ease;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.btn:hover {
+  text-decoration: none;
+}
+
+.btn-primary {
+  background: var(--red-500);
+  color: #fff;
+  border-color: var(--red-500);
+}
+
+.btn-primary:hover {
+  background: var(--red-600);
+  border-color: var(--red-600);
+}
+
+.btn-outline {
+  background: transparent;
+  color: var(--red-500);
+  border-color: var(--red-500);
+}
+
+.btn-outline:hover {
+  background: var(--red-50);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-secondary);
+  border-color: transparent;
+  padding: 7px 11px;
+}
+
+.btn-ghost:hover {
+  background: var(--grey-100);
+  color: var(--text-primary);
+}
+
+.btn-dark {
+  background: var(--grey-900);
+  color: #fff;
+  border-color: var(--grey-900);
+}
+
+.btn-dark:hover {
+  background: var(--grey-800);
+}
+
+.btn-danger {
+  background: var(--red-50);
+  color: var(--red-500);
+  border-color: var(--red-100);
+}
+
+.btn-danger:hover {
+  background: var(--red-100);
+}
+
+.btn-green {
+  background: var(--green-600);
+  color: #fff;
+  border-color: var(--green-600);
+}
+
+.btn-green:hover {
+  background: #15803d;
+}
+
+.btn-sm {
+  font-size: .78rem;
+  padding: 5px 12px;
+}
+
+.btn-lg {
+  font-size: 1rem;
+  padding: 11px 22px;
+  border-radius: var(--radius-lg);
+}
+
+.btn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+  pointer-events: none;
+}

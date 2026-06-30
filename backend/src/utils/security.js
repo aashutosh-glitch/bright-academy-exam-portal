@@ -1,0 +1,37 @@
+import crypto from 'node:crypto';
+import argon2 from 'argon2';
+
+export async function hashPassword(password) {
+  return argon2.hash(password, { type: argon2.argon2id });
+}
+
+export async function verifyPassword(hash, password) {
+  return argon2.verify(hash, password);
+}
+
+export function assertStrongPassword(password) {
+  if (typeof password !== 'string' || password.length < 10) {
+    throw new Error('Password must be at least 10 characters');
+  }
+  if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
+    throw new Error('Password must include uppercase, lowercase, and number characters');
+  }
+}
+
+export function randomToken(bytes=32) {
+  return crypto.randomBytes(bytes).toString('base64url');
+}
+
+export function sha256(value) {
+  return crypto.createHash('sha256').update(value).digest('hex');
+}
+
+export function hmacSha256(secret, value) {
+  return crypto.createHmac('sha256', secret).update(value).digest('hex');
+}
+
+export function timingSafeEqual(a, b) {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}

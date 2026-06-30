@@ -1,0 +1,8 @@
+/* Admin CSS index. */
+@import url("admin/question-editor.css");
+@import url("admin/proctor.css");
+@import url("admin/analytics.css");
+@import url("admin/question-bank.css");
+@import url("admin/records.css");
+@import url("admin/answer-review.css");
+@import url("admin/toggles.css");

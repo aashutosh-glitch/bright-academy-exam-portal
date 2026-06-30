@@ -1,0 +1,124 @@
+# Bright Academy Exam Backend
+
+Production-oriented backend foundation for the examination portal.
+
+## Stack
+
+- Node.js 20+
+- Fastify
+- PostgreSQL
+- Prisma
+- Redis
+- Argon2id password hashing
+- HTTP-only cookie sessions
+- WebSocket live proctor channel
+
+## Local Setup
+
+```bash
+cd backend
+cp .env.example .env
+docker compose up -d
+npm install
+npm run prisma:migrate
+npm run seed
+npm run dev
+```
+
+API health check:
+
+```bash
+curl http://127.0.0.1:4000/health
+```
+
+## Production Deployment
+
+Production artifacts:
+
+- `Dockerfile`
+- `deploy/docker-compose.production.yml`
+- `.env.production.example`
+- `docs/DEPLOYMENT.md`
+- `scripts/healthcheck.sh`
+- `scripts/backup-db.sh`
+- `scripts/restore-db.sh`
+
+Read the full runbook:
+
+```bash
+open docs/DEPLOYMENT.md
+```
+
+Validate production env before deploying:
+
+```bash
+NODE_ENV=production npm run validate:prod-env
+```
+
+## Load Testing
+
+The built-in load runner creates temporary students and a temporary exam, drives the real API flow, prints latency percentiles, then cleans up its test data.
+
+Small smoke run:
+
+```bash
+npm run load:test
+```
+
+Full 500-user run:
+
+```bash
+LOAD_TEST_USERS=500 LOAD_TEST_CONCURRENCY=75 GLOBAL_RATE_LIMIT_PER_MINUTE=5000 AUTH_RATE_LIMIT_PER_MINUTE=1000 npm run load:test
+```
+
+Useful options:
+
+- `LOAD_TEST_USERS`: number of temporary students, default `50`
+- `LOAD_TEST_CONCURRENCY`: simultaneous student flows, default `25`
+- `LOAD_TEST_CLEANUP=false`: keep generated users/exam for inspection
+- `LOAD_TEST_API_BASE`: API base URL, default local backend
+
+For high-concurrency local tests, raise the rate-limit environment variables before starting the backend too, otherwise the security limits will correctly throttle the run.
+
+## Security Checks
+
+Run the route permission and ownership smoke test against the local API:
+
+```bash
+npm run security:check
+```
+
+The script creates temporary users and an exam, verifies unauthenticated, student, teacher, CSRF, and cross-student attempt access rules, then removes its temporary data.
+
+Run the grading and submission integrity smoke test:
+
+```bash
+npm run integrity:check
+```
+
+The integrity check verifies server-side scoring, submission hashes, locked submitted attempts, invalid option rejection, and that active exam responses do not expose correct answers or teacher remarks.
+
+## Main API Areas
+
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `POST /api/auth/logout`
+- `GET /api/auth/me`
+- `GET/PATCH /api/profile`
+- `GET/POST /api/exams`
+- `PATCH/DELETE /api/exams/:id`
+- `POST /api/exams/:id/publish`
+- `GET/POST /api/exams/:examId/questions`
+- `PATCH/DELETE /api/questions/:id`
+- `POST /api/exams/:examId/start`
+- `PATCH /api/attempts/:attemptId/answers`
+- `POST /api/attempts/:attemptId/submit`
+- `GET /api/exams/:examId/review`
+- `PATCH /api/exams/:examId/review-settings`
+- `POST /api/attempts/:attemptId/proctor-events`
+- `GET /api/exams/:examId/proctor-feed`
+- `WS /ws/proctor`
+
+## Notes
+
+The frontend now uses the backend API for authentication, exams, attempts, reviews, audit logs, and live proctor presence. Keep seed credentials temporary: use them only for first bootstrap, then rotate or replace those users from the admin portal.

@@ -1,0 +1,43 @@
+name: Backend Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npm run prisma:generate
+
+      - name: Syntax check backend
+        run: |
+          node --check src/server.js
+          node --check src/app.js
+          node --check scripts/security-check.js
+          node --check scripts/integrity-check.js
+          node --check scripts/load-test.js
+          node --check scripts/validate-production-env.js
+
+      - name: Production dependency audit
+        run: npm audit --omit=dev

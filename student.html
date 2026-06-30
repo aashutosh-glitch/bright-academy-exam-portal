@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bright Academy — Student Portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/common/shared.css?v=20260627">
+<link rel="stylesheet" href="css/pages/student.css?v=20260627">
+</head>
+<body>
+
+<div class="app-shell is-hidden" id="appShell">
+  <aside class="sidebar">
+    <div class="sidebar-brand" role="button" tabindex="0" onclick="goDashboard()" onkeydown="if(event.key==='Enter')goDashboard()"><img src="logo.png?v=20260627" alt="Bright Academy"></div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section-label">Overview</div>
+      <button class="nav-item active" onclick="showPage('dashboard',this)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> Dashboard
+      </button>
+      <div class="sidebar-section-label">Examinations</div>
+      <button class="nav-item" onclick="showPage('upcoming',this)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg> Upcoming Exams
+      </button>
+      <button class="nav-item" onclick="showPage('results',this)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> My Results
+      </button>
+      <div class="sidebar-section-label">Account</div>
+      <button class="nav-item" onclick="logout()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> Sign Out
+      </button>
+    </nav>
+    <div class="sidebar-user" role="button" tabindex="0" onclick="openProfileModal()" onkeydown="if(event.key==='Enter')openProfileModal()">
+      <div class="user-avatar" id="sidebarAvatar">PT</div>
+      <div class="user-info">
+        <div class="user-name" id="sidebarName">Student</div>
+        <div class="user-role">Student</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <!-- DASHBOARD -->
+    <div id="page-dashboard">
+      <div class="page-header">
+        <div><div class="page-title">Dashboard</div><p class="muted-note" id="welcomeLine">Welcome back</p></div>
+      </div>
+      <div class="page-body">
+        <div class="stats-grid">
+          <div class="stat-card-block stat-accent-red"><div class="stat-card-label">Enrolled</div><div class="stat-card-value">3</div><div class="stat-card-sub">This semester</div></div>
+          <div class="stat-card-block stat-accent-green"><div class="stat-card-label">Completed</div><div class="stat-card-value" id="dashCompleted">0</div><div class="stat-card-sub">Submitted</div></div>
+          <div class="stat-card-block stat-accent-amber"><div class="stat-card-label">Avg Score</div><div class="stat-card-value" id="dashAvg">—</div><div class="stat-card-sub">Across graded</div></div>
+          <div class="stat-card-block stat-accent-grey"><div class="stat-card-label">Reviews</div><div class="stat-card-value" id="dashReviews">0</div><div class="stat-card-sub">Available to review</div></div>
+        </div>
+        <div class="card card-spaced">
+          <div class="card-section-head-row">
+            <div class="section-title">Your exams</div>
+          </div>
+          <div id="dashExamList" class="dashboard-exam-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- UPCOMING -->
+    <div id="page-upcoming" class="is-hidden">
+      <div class="page-header"><div class="page-title">Upcoming Exams</div></div>
+      <div class="page-body"><div id="upcomingList"></div></div>
+    </div>
+
+    <!-- RESULTS -->
+    <div id="page-results" class="is-hidden">
+      <div class="page-header"><div class="page-title">My Results</div></div>
+      <div class="page-body">
+        <div class="card">
+          <table class="data-table">
+            <thead><tr><th>Exam</th><th>Subject</th><th>Date</th><th>Score</th><th>Grade</th><th>Actions</th></tr></thead>
+            <tbody id="resultsTableBody"></tbody>
+          </table>
+        </div>
+        <p class="small-muted-note">Scores are calculated server-side and sealed with a SHA-256 hash at submission.</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ===== EXAM RUNNER ===== -->
+<div id="examModal" class="exam-modal-shell is-hidden">
+  <div class="exam-modal-inner">
+    <div class="exam-topbar">
+      <div class="exam-topbar-left">
+        <img src="logo.png?v=20260627" class="exam-brand-mark" alt="">
+        <div class="exam-topbar-title" id="examRunnerTitle">Loading…</div>
+        <span class="badge exam-subject-chip" id="examRunnerSubject">—</span>
+      </div>
+      <div class="exam-topbar-center">
+        <div class="exam-timer" id="examTimer">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span id="timerDisplay">--:--</span>
+        </div>
+      </div>
+      <div class="exam-topbar-right">
+        <div class="violation-indicator" id="violationIndicator">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+          <span id="violationCount">0</span>/3
+        </div>
+      </div>
+    </div>
+    <div class="violation-banner is-hidden" id="violationBanner">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+      <span id="violationBannerText">Security violation detected.</span>
+    </div>
+    <div class="exam-progress-bar"><div class="exam-progress-fill exam-progress-empty" id="examProgress"></div></div>
+
+    <div class="exam-body">
+      <div class="exam-sidebar">
+        <div class="question-nav-title">Questions</div>
+        <div class="question-nav-grid" id="questionNav"></div>
+        <div class="autosave-note">Auto-saved <span id="lastSaved">—</span></div>
+      </div>
+      <div class="exam-question-area">
+        <div class="question-number" id="questionNumber">Question 1</div>
+        <div class="question-text" id="questionText">Loading…</div>
+        <div class="question-type-hint is-hidden" id="questionTypeHint"></div>
+        <div class="options-list" id="optionsList"></div>
+        <div class="exam-nav-btns">
+          <button class="btn btn-outline" id="prevBtn" onclick="prevQuestion()">← Previous</button>
+          <button class="btn btn-primary" id="nextBtn" onclick="nextQuestion()">Next →</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="exam-footer">
+      <div class="exam-footer-status"><span id="answeredCount">0</span> of <span id="totalCount">0</span> answered</div>
+      <button class="btn btn-primary btn-lg" onclick="confirmSubmit()">Submit Exam</button>
+    </div>
+  </div>
+</div>
+
+<!-- Submit confirm -->
+<div class="modal-backdrop is-hidden" id="submitModal">
+  <div class="modal">
+    <div class="modal-header"><div><h2>Submit your exam?</h2><p class="modal-subtitle">This is permanent and cannot be undone. Your answers will be locked and graded.</p></div></div>
+    <div class="modal-body"><div class="submit-check-row" id="submitSummary"></div></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeSubmitModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="finalSubmit()">Confirm &amp; Submit</button>
+    </div>
+  </div>
+</div>
+
+<!-- Submitted success -->
+<div class="modal-backdrop is-hidden" id="submittedModal">
+  <div class="modal text-center">
+    <div class="modal-body submitted-modal-body">
+      <div class="success-icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <h2 class="submission-title">Exam submitted!</h2>
+      <div class="submission-score" id="submissionScore">—</div>
+      <p class="submission-copy">Your answers have been graded and cryptographically sealed.</p>
+      <div class="hash-block">
+        <div class="hash-label">SHA-256 integrity hash</div>
+        <code id="submissionHash" class="hash-code"></code>
+      </div>
+      <button class="btn btn-primary btn-lg mt-lg" onclick="closeExam()">Return to portal</button>
+      <button class="btn btn-outline btn-lg mt-sm is-hidden" id="submittedReviewBtn" onclick="openSubmittedReview()">Review answers</button>
+    </div>
+  </div>
+</div>
+
+<!-- Profile -->
+<div class="modal-backdrop is-hidden" id="profileModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div><h2>Student Profile</h2><p class="modal-subtitle">Your account and exam summary.</p></div>
+      <button class="modal-close" onclick="closeModal('profileModal')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body profile-modal-body" id="profileBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('profileModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveStudentProfile()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== REVIEW SHELL ===== -->
+<div id="reviewShell" class="review-shell is-hidden">
+  <div class="review-topbar">
+    <h2 id="reviewExamTitle">Exam Review</h2>
+    <button class="btn btn-outline review-back-btn" onclick="closeReview()">← Back to portal</button>
+  </div>
+  <div class="review-score-banner">
+    <div>
+      <div class="review-score-big" id="reviewScore">—</div>
+      <div class="review-score-label">Your Score</div>
+    </div>
+    <div class="review-divider"></div>
+    <div><div class="review-stat-value" id="reviewAnswered">—</div><div class="review-stat-label">Answered</div></div>
+    <div><div class="review-stat-value" id="reviewViolations">—</div><div class="review-stat-label">Violations</div></div>
+    <div class="review-help">
+      <strong class="review-help-title">How to read this review:</strong>
+      <span class="text-green">Green</span> = correct answer &nbsp;·&nbsp;
+      <span class="text-red">Red</span> = your incorrect pick &nbsp;·&nbsp;
+      💡 = teacher explanation
+    </div>
+  </div>
+  <div class="review-body" id="reviewBody"></div>
+</div>
+
+<div class="toast-area"></div>
+<script src="js/frontend-config.js?v=20260629-1"></script>
+<script src="js/api/http.js?v=20260629-2"></script>
+<script src="js/api/user-normalizers.js?v=20260629-2"></script>
+<script src="js/api/payloads.js?v=20260629-2"></script>
+<script src="js/api/attempt-normalizers.js?v=20260629-2"></script>
+<script src="js/api/client.js?v=20260629-2"></script>
+<script src="js/student/core.js?v=20260629-2"></script>
+<script src="js/student/dashboard.js?v=20260629-2"></script>
+<script src="js/student/exam-runner.js?v=20260629-2"></script>
+<script src="js/student/timer-autosave.js?v=20260629-2"></script>
+<script src="js/student/proctor.js?v=20260629-2"></script>
+<script src="js/student/grading.js?v=20260629-2"></script>
+<script src="js/student/submission.js?v=20260629-2"></script>
+<script src="js/student/review.js?v=20260629-2"></script>
+<script src="js/student/ui.js?v=20260629-2"></script>
+</body>
+</html>

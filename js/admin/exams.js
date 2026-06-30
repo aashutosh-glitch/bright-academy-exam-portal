@@ -1,0 +1,139 @@
+// ===================== EXAM MANAGEMENT =====================
+function renderExamPage() {
+  const tbody = document.getElementById('examPageRows');
+  if (!tbody) return;
+  const exams = getExams();
+  tbody.innerHTML = exams.map(e => {
+    const qCount = e.questions.length;
+    const startStr = new Date(e.start).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    return `<tr>
+      <td><strong>${e.title}</strong></td>
+      <td>${e.subject}</td>
+      <td>${statusBadge(e.status)}</td>
+      <td class="table-muted">${startStr}</td>
+      <td>${e.duration} min</td>
+      <td><strong>${qCount}</strong> <button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${e.id}')">view</button></td>
+      <td>${e.reviewEnabled?'<span class="badge badge-green badge-dot">Open</span>':'<span class="badge badge-grey badge-dot">Closed</span>'}</td>
+      <td class="row-actions">
+        <button class="btn btn-outline btn-sm" onclick="openEditExam('${e.id}')">Edit</button>
+        <button class="btn btn-ghost btn-sm" onclick="openReviewControl('${e.id}')">Review ctrl</button>
+        ${e.status==='draft'?`<button class="btn btn-green btn-sm" onclick="publishExam('${e.id}')">Publish</button>`:''}
+        <button class="btn btn-ghost btn-sm force-logout-btn" onclick="deleteExam('${e.id}')">Delete</button>
+      </td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="8" class="table-empty">No exams yet. Create one above.</td></tr>';
+}
+
+function openExamModal() {
+  document.getElementById('examModalTitle').textContent = 'Create New Exam';
+  document.getElementById('editExamId').value = '';
+  document.getElementById('newExamTitle').value = '';
+  document.getElementById('newExamSubject').value = '';
+  document.getElementById('newExamDuration').value = '60';
+  document.getElementById('newExamStatus').value = 'draft';
+  const now = new Date(); const later = new Date(now.getTime()+7*24*60*60*1000);
+  document.getElementById('newExamStart').value = toLocal(later);
+  document.getElementById('newExamEnd').value   = toLocal(new Date(later.getTime()+60*60*1000));
+  document.getElementById('examModal').style.display = 'flex';
+  setTimeout(()=>focusField('newExamTitle'), 50);
+}
+
+function openEditExam(id) {
+  const exam = getExams().find(e=>e.id===id);
+  if (!exam) return;
+  document.getElementById('examModalTitle').textContent = 'Edit Exam';
+  document.getElementById('editExamId').value = id;
+  document.getElementById('newExamTitle').value = exam.title;
+  document.getElementById('newExamSubject').value = exam.subject;
+  document.getElementById('newExamDuration').value = exam.duration;
+  document.getElementById('newExamStatus').value = exam.status;
+  document.getElementById('newExamStart').value = toLocal(new Date(exam.start));
+  document.getElementById('newExamEnd').value   = toLocal(new Date(exam.end));
+  document.getElementById('examModal').style.display = 'flex';
+  setTimeout(()=>focusField('newExamTitle'), 50);
+}
+
+function toLocal(d) { return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); }
+
+async function saveExam() {
+  const title    = document.getElementById('newExamTitle').value.trim();
+  const subject  = document.getElementById('newExamSubject').value.trim();
+  const duration = parseInt(document.getElementById('newExamDuration').value);
+  const start    = new Date(document.getElementById('newExamStart').value).getTime();
+  const end      = new Date(document.getElementById('newExamEnd').value).getTime();
+  const status   = document.getElementById('newExamStatus').value;
+  const editId   = document.getElementById('editExamId').value;
+
+  if (!title||!subject||!duration||!start||!end) { showToast('Please fill all required fields.','error'); return; }
+  if (end <= start) { showToast('End time must be after start time.','error'); return; }
+
+  const existing = editId ? getExams().find(e=>e.id===editId) : null;
+  const payload = {
+    id: editId || '',
+    title,
+    subject,
+    duration,
+    status,
+    reviewEnabled: existing ? !!existing.reviewEnabled : false,
+    start,
+    end,
+    questions: existing?.questions || []
+  };
+
+  try {
+    const result = await window.BrightAPI.saveExam(payload);
+    const savedExam = upsertExamLocal(result.exam);
+    addAuditEntry(editId ? 'EXAM_UPDATED' : 'EXAM_CREATED', savedExam.id);
+    showToast(editId ? 'Exam updated.' : `"${title}" created. Now add questions in Question Bank.`, 'success');
+    closeModal('examModal');
+    refreshAll();
+  } catch(e) {
+    showToast(e.message || 'Could not save exam.', 'error');
+  }
+}
+
+async function publishExam(id) {
+  const exam = getExams().find(e=>e.id===id);
+  if (!exam) return;
+  if (exam.questions.length === 0) { showToast('Add at least 1 question before publishing.','error'); return; }
+  if (!confirm(`Publish "${exam.title}"?`)) return;
+  try {
+    const result = await window.BrightAPI.publishExam(id);
+    upsertExamLocal(result.exam);
+    addAuditEntry('EXAM_PUBLISHED', id);
+    showToast(`"${exam.title}" is now published.`,'success');
+    refreshAll();
+  } catch(e) {
+    showToast(e.message || 'Could not publish exam.', 'error');
+  }
+}
+
+async function deleteExam(id) {
+  const data = getData();
+  const exam = data.exams.find(e=>e.id===id);
+  if (!exam) return;
+
+  const subCount = Object.keys((data.submissions && data.submissions[id]) || {}).length;
+  const warning = [
+    `Delete "${exam.title}"?`,
+    '',
+    `This will permanently remove ${exam.questions.length} question${exam.questions.length!==1?'s':''}.`,
+    subCount ? `It will also remove ${subCount} submission${subCount!==1?'s':''} for this exam.` : '',
+    exam.status === 'published' ? 'This exam is published, so students will no longer see it.' : ''
+  ].filter(Boolean).join('\n');
+
+  if (!confirm(warning)) return;
+
+  try {
+    await window.BrightAPI.deleteExam(id);
+    data.exams = data.exams.filter(e=>e.id!==id);
+    if (data.submissions) delete data.submissions[id];
+    if (qFilter === id) qFilter = data.exams[0] ? data.exams[0].id : '';
+    saveSharedData(data);
+    addAuditEntry('EXAM_DELETED', id);
+    showToast(`"${exam.title}" deleted.`, 'success');
+    refreshAll();
+  } catch(e) {
+    showToast(e.message || 'Could not delete exam.', 'error');
+  }
+}

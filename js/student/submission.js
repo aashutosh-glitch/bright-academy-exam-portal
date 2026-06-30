@@ -1,0 +1,102 @@
+// ===================== SUBMIT =====================
+function confirmSubmit() {
+  const answered = Object.keys(answers).filter(k => { const a=answers[k]; return Array.isArray(a)?a.length>0:!!a; }).length;
+  const total = activeExam.questions.length;
+  document.getElementById('submitSummary').innerHTML = `
+  <div class="submit-check-item">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--green-600)" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+    <span><strong>${answered}</strong> of ${total} questions answered</span>
+  </div>
+  ${total-answered>0?`<div class="submit-check-item">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--amber-600)" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+    <span><strong>${total-answered}</strong> unanswered — will score 0</span>
+  </div>`:''}
+  <div class="submit-check-item">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    <span><strong>${violations}</strong> proctoring violations recorded</span>
+  </div>`;
+  document.getElementById('submitModal').style.display = 'flex';
+}
+function closeSubmitModal() { document.getElementById('submitModal').style.display='none'; }
+
+async function finalSubmit() {
+  closeSubmitModal();
+  await doSubmit();
+}
+async function autoSubmit() {
+  stopProctor('auto_submitting');
+  clearInterval(timerInterval); clearInterval(autoSaveInterval);
+  await doSubmit();
+}
+
+async function doSubmit() {
+  stopProctor('submitted');
+  clearInterval(timerInterval); clearInterval(autoSaveInterval);
+  clearTimeout(saveDebounceTimer);
+
+  let score = null;
+  let hashHex = '';
+  let submittedAt = new Date().toISOString();
+
+  if (activeAttempt) {
+    await saveAnswersToBackend();
+    try {
+      const result = await window.BrightAPI.submitAttempt(activeAttempt.id);
+      activeAttempt = { ...activeAttempt, ...result.attempt };
+      score = activeAttempt.score || 0;
+      hashHex = activeAttempt.hash || '';
+      submittedAt = activeAttempt.submittedAt ? new Date(activeAttempt.submittedAt).toISOString() : submittedAt;
+    } catch(e) {
+      showToast(e.message || 'Could not submit exam.', 'error');
+      initProctor();
+      return;
+    }
+  } else {
+    score = gradeSubmission(activeExam, answers);
+    const payload = { userId:session.userId, examId:activeExam.id, answers, submittedAt, violations, score };
+    hashHex = await computeSHA256(JSON.stringify(payload));
+  }
+
+  // Save to shared data
+  const data = getSharedData();
+  if (!data.submissions[activeExam.id]) data.submissions[activeExam.id] = {};
+  data.submissions[activeExam.id][session.userId] = {
+    id: activeAttempt?.id || '',
+    userId: session.userId,
+    examId: activeExam.id,
+    answers,
+    submittedAt,
+    violations,
+    score,
+    hash: hashHex,
+    studentName: session.name
+  };
+  saveSharedData(data);
+  renderDashboardStats();
+
+  document.getElementById('submissionHash').textContent = hashHex;
+  document.getElementById('submissionScore').textContent = score.toFixed(1)+'%';
+  const reviewBtn = document.getElementById('submittedReviewBtn');
+  if (reviewBtn) reviewBtn.style.display = activeExam.reviewEnabled ? 'inline-flex' : 'none';
+  document.getElementById('submittedModal').style.display = 'flex';
+}
+
+async function computeSHA256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+function closeExam() {
+  document.getElementById('examModal').style.display='none';
+  document.getElementById('submittedModal').style.display='none';
+  renderDashboardStats();
+  renderDashExams(); renderUpcoming(); renderResultsPage();
+}
+function openSubmittedReview() {
+  if (!activeExam) return;
+  document.getElementById('submittedModal').style.display='none';
+  document.getElementById('examModal').style.display='none';
+  renderDashboardStats();
+  renderDashExams(); renderUpcoming(); renderResultsPage();
+  openReview(activeExam.id);
+}

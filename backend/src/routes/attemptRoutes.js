@@ -1,0 +1,252 @@
+import { z } from 'zod';
+import { prisma } from '../db/prisma.js';
+import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
+import { validate } from '../utils/validation.js';
+import { badRequest, forbidden, notFound } from '../utils/errors.js';
+import { audit } from '../utils/audit.js';
+import { autoSubmitExpiredAttempts, finalizeAttempt, isTerminalAttempt } from '../services/attemptService.js';
+
+const answerSaveSchema = z.object({
+  answers: z.array(z.object({
+    questionId: z.string(),
+    selected: z.array(z.string()).max(20)
+  })).min(1)
+});
+
+function studentQuestionShape(question) {
+  return {
+    id: question.id,
+    type: question.type,
+    text: question.text,
+    options: question.options,
+    points: question.points,
+    sortOrder: question.sortOrder
+  };
+}
+
+function assertStudent(request) {
+  if (request.auth.user.role !== 'STUDENT') throw forbidden('Only students can use exam attempts');
+}
+
+function validateAttemptAnswers(questions, answers) {
+  const questionById = new Map(questions.map(question => [question.id, question]));
+  for (const answer of answers) {
+    const question = questionById.get(answer.questionId);
+    if (!question) throw badRequest('Question does not belong to this attempt');
+
+    const uniqueSelected = new Set(answer.selected);
+    if (uniqueSelected.size !== answer.selected.length) throw badRequest('Duplicate option selected');
+    if (question.type === 'SINGLE' && answer.selected.length > 1) throw badRequest('Single-answer questions accept only one option');
+
+    const optionKeys = new Set(Object.keys(question.options || {}));
+    const invalidKeys = answer.selected.filter(key => !optionKeys.has(key));
+    if (invalidKeys.length) throw badRequest(`Selected option not found: ${invalidKeys.join(', ')}`);
+  }
+}
+
+function attemptResultShape(attempt) {
+  return {
+    id: attempt.id,
+    examId: attempt.examId,
+    status: attempt.status,
+    startedAt: attempt.startedAt,
+    serverEndAt: attempt.serverEndAt,
+    submittedAt: attempt.submittedAt,
+    score: attempt.score,
+    submissionHash: attempt.submissionHash,
+    violationCount: attempt.violationCount,
+    answers: attempt.answers,
+    exam: {
+      id: attempt.exam.id,
+      title: attempt.exam.title,
+      subjectName: attempt.exam.subjectName,
+      durationMinutes: attempt.exam.durationMinutes,
+      startAt: attempt.exam.startAt,
+      endAt: attempt.exam.endAt,
+      reviewEnabled: attempt.exam.reviewEnabled,
+      questionCount: attempt.exam.questions.length
+    }
+  };
+}
+
+function staffAttemptShape(attempt) {
+  return {
+    id: attempt.id,
+    examId: attempt.examId,
+    userId: attempt.userId,
+    status: attempt.status,
+    startedAt: attempt.startedAt,
+    serverEndAt: attempt.serverEndAt,
+    submittedAt: attempt.submittedAt,
+    score: attempt.score,
+    submissionHash: attempt.submissionHash,
+    violationCount: attempt.violationCount,
+    lastHeartbeatAt: attempt.lastHeartbeatAt,
+    user: attempt.user,
+    answers: attempt.answers,
+    proctorEvents: attempt.proctorEvents,
+    exam: {
+      id: attempt.exam.id,
+      title: attempt.exam.title,
+      subjectName: attempt.exam.subjectName,
+      durationMinutes: attempt.exam.durationMinutes,
+      reviewEnabled: attempt.exam.reviewEnabled,
+      questions: attempt.exam.questions.map(question => ({
+        id: question.id,
+        type: question.type,
+        text: question.text,
+        options: question.options,
+        correctKeys: question.correctKeys,
+        remark: question.remark,
+        points: question.points,
+        sortOrder: question.sortOrder
+      }))
+    }
+  };
+}
+
+export async function registerAttemptRoutes(app, opts={}) {
+  app.get(`${opts.prefix}/attempts/mine`, { preHandler: requireAuth }, async (request) => {
+    assertStudent(request);
+    await autoSubmitExpiredAttempts({ userId: request.auth.user.id });
+    const attempts = await prisma.examAttempt.findMany({
+      where: { userId: request.auth.user.id },
+      include: {
+        answers: true,
+        exam: { include: { questions: true } }
+      },
+      orderBy: { updatedAt: 'desc' }
+    });
+    return { attempts: attempts.map(attemptResultShape) };
+  });
+
+  app.get(`${opts.prefix}/exams/:examId/attempts`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const exam = await prisma.exam.findUnique({ where: { id: request.params.examId } });
+    if (!exam) throw notFound('Exam not found');
+    await autoSubmitExpiredAttempts({ examId: exam.id });
+    const attempts = await prisma.examAttempt.findMany({
+      where: { examId: exam.id },
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+        answers: true,
+        proctorEvents: { orderBy: { createdAt: 'desc' } },
+        exam: { include: { questions: { orderBy: { sortOrder: 'asc' } } } }
+      },
+      orderBy: [{ submittedAt: 'desc' }, { updatedAt: 'desc' }]
+    });
+    return { attempts: attempts.map(staffAttemptShape) };
+  });
+
+  app.post(`${opts.prefix}/exams/:examId/start`, { preHandler: requireAuth }, async (request) => {
+    assertStudent(request);
+    const now = new Date();
+    const exam = await prisma.exam.findUnique({
+      where: { id: request.params.examId },
+      include: { questions: { orderBy: { sortOrder: 'asc' } } }
+    });
+    if (!exam || exam.status !== 'PUBLISHED') throw notFound('Exam not found');
+    if (now < exam.startAt || now > exam.endAt) throw forbidden('Exam is not open');
+    if (!exam.questions.length) throw badRequest('Exam has no questions');
+
+    const durationEnd = new Date(now.getTime() + exam.durationMinutes * 60 * 1000);
+    const serverEndAt = durationEnd < exam.endAt ? durationEnd : exam.endAt;
+
+    const existingAttempt = await prisma.examAttempt.findUnique({
+      where: { examId_userId: { examId: exam.id, userId: request.auth.user.id } },
+      include: { answers: true }
+    });
+    if (existingAttempt && existingAttempt.serverEndAt <= now && !isTerminalAttempt(existingAttempt.status)) {
+      await finalizeAttempt(existingAttempt.id, 'AUTO_SUBMITTED', now);
+      throw forbidden('Attempt time has expired and was auto-submitted');
+    }
+    if (existingAttempt && isTerminalAttempt(existingAttempt.status)) {
+      throw forbidden('Attempt is already submitted');
+    }
+
+    const attempt = existingAttempt
+      ? await prisma.examAttempt.update({
+        where: { id: existingAttempt.id },
+        data: { status: 'IN_PROGRESS', lastHeartbeatAt: now },
+        include: { answers: true }
+      })
+      : await prisma.examAttempt.create({
+        data: {
+        examId: exam.id,
+        userId: request.auth.user.id,
+        status: 'IN_PROGRESS',
+        serverEndAt,
+        lastHeartbeatAt: now
+      },
+        include: { answers: true }
+      });
+    await audit({ actorId: request.auth.user.id, action: 'ATTEMPT_STARTED', entityType: 'ExamAttempt', entityId: attempt.id, request });
+
+    return {
+      attempt: {
+        id: attempt.id,
+        examId: exam.id,
+        serverEndAt: attempt.serverEndAt,
+        status: attempt.status,
+        answers: attempt.answers
+      },
+      exam: {
+        id: exam.id,
+        title: exam.title,
+        subjectName: exam.subjectName,
+        durationMinutes: exam.durationMinutes,
+        questions: exam.questions.map(studentQuestionShape)
+      }
+    };
+  });
+
+  app.patch(`${opts.prefix}/attempts/:attemptId/answers`, { preHandler: requireAuth }, async (request) => {
+    assertStudent(request);
+    const body = validate(answerSaveSchema, request.body);
+    const attempt = await prisma.examAttempt.findUnique({
+      where: { id: request.params.attemptId },
+      include: { exam: { include: { questions: true } } }
+    });
+    if (!attempt || attempt.userId !== request.auth.user.id) throw notFound('Attempt not found');
+    if (!['STARTED', 'IN_PROGRESS'].includes(attempt.status)) throw forbidden('Attempt is locked');
+    const now = new Date();
+    if (attempt.serverEndAt <= now) {
+      await finalizeAttempt(attempt.id, 'AUTO_SUBMITTED', now);
+      throw forbidden('Attempt time has expired and was auto-submitted');
+    }
+
+    validateAttemptAnswers(attempt.exam.questions, body.answers);
+    for (const answer of body.answers) {
+      await prisma.attemptAnswer.upsert({
+        where: { attemptId_questionId: { attemptId: attempt.id, questionId: answer.questionId } },
+        create: { attemptId: attempt.id, questionId: answer.questionId, selected: answer.selected },
+        update: { selected: answer.selected, savedAt: new Date() }
+      });
+    }
+
+    await prisma.examAttempt.update({
+      where: { id: attempt.id },
+      data: { status: 'IN_PROGRESS', lastHeartbeatAt: now }
+    });
+    return { ok: true, savedAt: now.toISOString() };
+  });
+
+  app.post(`${opts.prefix}/attempts/:attemptId/submit`, { preHandler: requireAuth }, async (request) => {
+    assertStudent(request);
+    const attempt = await prisma.examAttempt.findUnique({
+      where: { id: request.params.attemptId },
+      include: {
+        answers: true,
+        exam: { include: { questions: true } }
+      }
+    });
+    if (!attempt || attempt.userId !== request.auth.user.id) throw notFound('Attempt not found');
+    const now = new Date();
+    const status = now > attempt.serverEndAt ? 'AUTO_SUBMITTED' : 'SUBMITTED';
+    const updated = await finalizeAttempt(attempt.id, status, now);
+
+    if (!isTerminalAttempt(attempt.status)) {
+      await audit({ actorId: request.auth.user.id, action: status, entityType: 'ExamAttempt', entityId: attempt.id, request });
+    }
+    return { attempt: updated };
+  });
+}

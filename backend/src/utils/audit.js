@@ -1,0 +1,28 @@
+import { prisma } from '../db/prisma.js';
+
+const SECRET_KEYS = ['password', 'passwordHash', 'token', 'rawToken', 'sessionSecret'];
+
+function redact(value) {
+  if (!value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map(redact);
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [
+    key,
+    SECRET_KEYS.some(secret => key.toLowerCase().includes(secret.toLowerCase())) ? '[REDACTED]' : redact(item)
+  ]));
+}
+
+export async function audit({ actorId, action, entityType, entityId, severity='INFO', request, before, after }) {
+  await prisma.auditLog.create({
+    data: {
+      actorId,
+      action,
+      entityType,
+      entityId,
+      severity,
+      ipAddress: request?.ip,
+      userAgent: request?.headers?.['user-agent'],
+      before: redact(before),
+      after: redact(after)
+    }
+  });
+}

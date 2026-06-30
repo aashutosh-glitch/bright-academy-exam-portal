@@ -1,0 +1,16 @@
+/* Checkbox style */
+
+.checkbox-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: .875rem;
+}
+
+.checkbox-group input[type=checkbox] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--red-500);
+  cursor: pointer;
+}

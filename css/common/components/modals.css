@@ -1,0 +1,85 @@
+/* Modals */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+  animation: fadeIn .15s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity:0;
+  }
+
+  to {
+    opacity:1;
+  }
+
+}
+
+.modal {
+  background: var(--white);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  width: 100%;
+  max-width: 560px;
+  max-height: 92vh;
+  overflow-y: auto;
+  animation: slideUp .2s ease;
+}
+
+.modal-wide {
+  max-width: 780px;
+}
+
+@keyframes slideUp {
+  from {
+    transform:translateY(14px);
+    opacity:0;
+  }
+
+  to {
+    transform:translateY(0);
+    opacity:1;
+  }
+
+}
+
+.modal-header {
+  padding: 22px 26px 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.modal-body {
+  padding: 18px 26px;
+}
+
+.modal-footer {
+  padding: 0 26px 22px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  line-height: 0;
+}
+
+.modal-close:hover {
+  background: var(--grey-100);
+  color: var(--text-primary);
+}

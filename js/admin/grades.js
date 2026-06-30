@@ -1,0 +1,213 @@
+// ===================== GRADES =====================
+function renderGradeExamSelect() {
+  const el = document.getElementById('gradeExamSelect');
+  if (!el) return;
+  el.innerHTML = getExams().map(e=>`<option value="${e.id}">${e.title}</option>`).join('');
+}
+
+async function loadGradeEntries(exam) {
+  if (!exam) return [];
+  try {
+    if (await window.BrightAPI.isReady()) {
+      const result = await window.BrightAPI.listExamAttempts(exam.id);
+      const attempts = (result.attempts || []).filter(attempt => ['submitted','auto_submitted'].includes(attempt.status));
+      gradeAttemptCache[exam.id] = attempts;
+      return attempts.map(attempt => ({
+        id: attempt.id,
+        userId: attempt.userId,
+        studentName: attempt.studentName,
+        studentEmail: attempt.studentEmail,
+        score: attempt.score || 0,
+        submittedAt: attempt.submittedAt ? new Date(attempt.submittedAt).toISOString() : '',
+        violations: attempt.violations || 0,
+        hash: attempt.hash || '',
+        answers: attempt.answers || {},
+        status: attempt.status,
+        proctorEvents: attempt.proctorEvents || [],
+        exam: attempt.exam || exam
+      }));
+    }
+  } catch(e) {
+    console.warn('Using local grade data:', e.message);
+  }
+  const examSubs = getSubs()[exam.id] || {};
+  gradeAttemptCache[exam.id] = Object.values(examSubs).map(sub => ({ ...sub, id: sub.id || `${exam.id}:${sub.userId}`, exam }));
+  return gradeAttemptCache[exam.id];
+}
+
+async function renderGrades() {
+  const el = document.getElementById('gradeExamSelect');
+  if (!el) return;
+  const examId = el.value;
+  const exam = getExams().find(e=>e.id===examId);
+
+  const tbody = document.getElementById('gradeRows');
+  if (!tbody) return;
+
+  if (!exam) {
+    tbody.innerHTML = '<tr><td colspan="7" class="table-empty">Select an exam to review submissions.</td></tr>';
+    renderScoreChart([], null);
+    return;
+  }
+
+  tbody.innerHTML = '<tr><td colspan="7" class="table-empty">Loading submissions...</td></tr>';
+  const entries = await loadGradeEntries(exam);
+  if (!entries.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="table-empty">No submissions for this exam yet.</td></tr>';
+    renderScoreChart([], exam);
+    return;
+  }
+
+  tbody.innerHTML = entries.map(sub=>{
+    const score = sub.score||0;
+    const grade = score>=90?'A+':score>=80?'A':score>=70?'B+':score>=60?'B':score>=50?'C':'F';
+    const gc = score>=60?'badge-green':'badge-red';
+    const dt = new Date(sub.submittedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    return `<tr>
+      <td><strong>${sub.studentName||sub.userId}</strong></td>
+      <td><strong>${score.toFixed(1)}</strong><span class="score-suffix">/100</span></td>
+      <td><span class="badge ${gc} badge-dot">${grade}</span></td>
+      <td class="table-muted">${dt}</td>
+      <td>${sub.violations>0?`<span class="badge badge-amber">${sub.violations}</span>`:'<span class="badge badge-grey">0</span>'}</td>
+      <td><code class="mono-code-muted">${(sub.hash||'').substr(0,16)}…</code></td>
+      <td><button class="btn btn-outline btn-sm" onclick="openAttemptReview('${exam.id}','${sub.id}')">Review</button></td>
+    </tr>`;
+  }).join('');
+
+  renderScoreChart(entries, exam);
+}
+
+function renderScoreChart(entries, exam) {
+  const dist = document.getElementById('scoreDist');
+  const hardQ = document.getElementById('hardQList');
+  if (!dist) return;
+
+  const scores = entries.map(s=>s.score||0);
+  const buckets = [
+    {label:'90–100', count:scores.filter(s=>s>=90).length},
+    {label:'75–89',  count:scores.filter(s=>s>=75&&s<90).length},
+    {label:'60–74',  count:scores.filter(s=>s>=60&&s<75).length},
+    {label:'0–59',   count:scores.filter(s=>s<60).length},
+  ];
+  const max = Math.max(...buckets.map(b=>b.count),1);
+  dist.innerHTML = buckets.map(b=>`
+    <div class="score-bar-row">
+      <span class="score-bar-label">${b.label}</span>
+      <div class="score-bar-track"><div class="score-bar-fill" data-width="${(b.count/max*100).toFixed(0)}"></div></div>
+      <span class="score-bar-n">${b.count}</span>
+    </div>`).join('') || '<p class="empty-chart-note">No data yet.</p>';
+  dist.querySelectorAll('[data-width]').forEach(bar => {
+    bar.style.width = `${Number(bar.dataset.width || 0)}%`;
+  });
+
+  if (hardQ && exam && exam.questions.length) {
+    // Compute per-question failure rates from submissions
+    const subList = entries.length ? entries : Object.values(getSubs()[exam.id]||{});
+    const questionStats = exam.questions.map(q=>{
+      const total = subList.length;
+      if (!total) return { text:q.text, failRate:'—' };
+      const correct = subList.filter(sub=>{
+        const ans = (sub.answers||{})[q.id];
+        const studentKeys = q.type==='multi' ? (ans||[]).sort().join(',') : (ans||'');
+        const correctKeys = q.correctKeys.sort().join(',');
+        return studentKeys===correctKeys;
+      }).length;
+      return { text:q.text, failRate: (((total-correct)/total)*100).toFixed(0)+'%' };
+    }).sort((a,b)=>parseFloat(b.failRate)-parseFloat(a.failRate)).slice(0,4);
+
+    hardQ.innerHTML = questionStats.map(q=>`
+      <div class="hard-q-item">
+        <span class="hard-q-pct">${q.failRate}</span>
+        <span class="hard-question-text">${q.text.substr(0,80)}${q.text.length>80?'…':''}</span>
+      </div>`).join('') || '<p class="empty-chart-note">No data yet.</p>';
+  } else if (hardQ) {
+    hardQ.innerHTML = '<p class="empty-chart-note">No submissions yet.</p>';
+  }
+}
+
+function answerKeysFor(sub, q) {
+  const value = (sub.answers || {})[q.id];
+  if (Array.isArray(value)) return value.slice();
+  if (value && Array.isArray(value.selected)) return value.selected.slice();
+  if (typeof value === 'string' && value) return [value];
+  return [];
+}
+
+function isQuestionCorrect(sub, q) {
+  const studentKeys = answerKeysFor(sub, q).sort().join(',');
+  const correctKeys = (q.correctKeys || []).slice().sort().join(',');
+  return studentKeys && studentKeys === correctKeys;
+}
+
+function openAttemptReview(examId, attemptId) {
+  const exam = getExams().find(e => e.id === examId);
+  const attempt = (gradeAttemptCache[examId] || []).find(item => item.id === attemptId);
+  if (!exam || !attempt) {
+    showToast('Submission details are not loaded yet.', 'warning');
+    return;
+  }
+  const reviewExam = attempt.exam || exam;
+  const questions = reviewExam.questions || exam.questions || [];
+  const submittedAt = attempt.submittedAt
+    ? new Date(attempt.submittedAt).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})
+    : 'Not submitted';
+  const score = Number(attempt.score || 0);
+  const events = attempt.proctorEvents || [];
+
+  document.getElementById('attemptReviewTitle').textContent = attempt.studentName || attempt.userId || 'Student submission';
+  document.getElementById('attemptReviewMeta').textContent = `${reviewExam.title || exam.title} · ${submittedAt} · ${score.toFixed(1)}/100`;
+
+  const questionHTML = questions.map((q, index) => {
+    const studentKeys = answerKeysFor(attempt, q);
+    const correctKeys = q.correctKeys || [];
+    const answered = studentKeys.length > 0;
+    const correct = isQuestionCorrect(attempt, q);
+    const badge = !answered
+      ? '<span class="badge badge-grey">Skipped</span>'
+      : correct
+      ? '<span class="badge badge-green badge-dot">Correct</span>'
+      : '<span class="badge badge-red badge-dot">Incorrect</span>';
+    const optionsHTML = Object.entries(q.options || {}).map(([key, text]) => {
+      const picked = studentKeys.includes(key);
+      const right = correctKeys.includes(key);
+      const optionClass = right ? 'correct' : picked ? 'picked' : '';
+      return `<div class="answer-review-option ${optionClass}">
+        <strong class="answer-option-key">${escapeHTML(key)}</strong>
+        <span class="answer-option-text">${escapeHTML(text)}</span>
+        ${right ? '<span class="badge badge-green">Correct</span>' : ''}
+        ${picked && !right ? '<span class="badge badge-red">Student</span>' : picked ? '<span class="badge badge-grey">Picked</span>' : ''}
+      </div>`;
+    }).join('');
+    return `<div class="answer-review-card">
+      <div class="answer-review-head">
+        <strong>Question ${index + 1}${String(q.type || '').toLowerCase()==='multi'?' · Multiple correct':''}</strong>
+        ${badge}
+      </div>
+      <div class="answer-review-text">${escapeHTML(q.text)}</div>
+      <div class="answer-review-options">${optionsHTML}</div>
+      ${q.remark ? `<div class="answer-remark"><strong class="answer-remark-label">Teacher remark</strong>${escapeHTML(q.remark)}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  const eventsHTML = events.length ? events.map(event => {
+    const dt = event.at ? new Date(event.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
+    const badgeCls = event.severity === 'CRITICAL' || event.severity === 'HIGH' ? 'badge-red' : event.severity === 'WARNING' ? 'badge-amber' : 'badge-grey';
+    return `<div class="proctor-event-row">
+      <div><strong class="proctor-event-reason">${escapeHTML(event.reason)}</strong><div class="proctor-event-meta">${escapeHTML(event.type)} · ${dt}</div></div>
+      <span class="badge ${badgeCls}">${escapeHTML(event.severity || 'INFO')}</span>
+    </div>`;
+  }).join('') : '<p class="empty-events-note">No proctor events were recorded for this submission.</p>';
+
+  document.getElementById('attemptReviewBody').innerHTML = `
+    <div class="attempt-review-summary">
+      <div class="profile-field"><span>Student</span><strong>${escapeHTML(attempt.studentName || attempt.userId || 'Student')}</strong></div>
+      <div class="profile-field"><span>Score</span><strong>${score.toFixed(1)}/100</strong></div>
+      <div class="profile-field"><span>Violations</span><strong>${attempt.violations || 0}</strong></div>
+      <div class="profile-field"><span>Status</span><strong>${escapeHTML(attempt.status || 'submitted')}</strong></div>
+    </div>
+    <div class="attempt-hash-box">Hash: ${escapeHTML(attempt.hash || '—')}</div>
+    <div class="attempt-review-section"><div class="section-title">Answer sheet</div>${questionHTML || '<p class="empty-events-note">No questions found for this exam.</p>'}</div>
+    <div class="attempt-review-section-spaced"><div class="section-title">Proctor events</div><div class="proctor-events-box">${eventsHTML}</div></div>
+  `;
+  document.getElementById('attemptReviewModal').style.display = 'flex';
+}

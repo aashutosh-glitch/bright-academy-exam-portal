@@ -1,0 +1,242 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  TEACHER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+  LOCKED
+}
+
+enum ExamStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum QuestionType {
+  SINGLE
+  MULTI
+}
+
+enum AttemptStatus {
+  STARTED
+  IN_PROGRESS
+  SUBMITTED
+  AUTO_SUBMITTED
+  EXPIRED
+  VOIDED
+}
+
+enum ProctorSeverity {
+  INFO
+  WARNING
+  HIGH
+  CRITICAL
+}
+
+enum AuditSeverity {
+  INFO
+  WARNING
+  SECURITY
+}
+
+model User {
+  id              String        @id @default(cuid())
+  email           String        @unique
+  passwordHash    String
+  name            String
+  role            UserRole      @default(STUDENT)
+  status          UserStatus    @default(ACTIVE)
+  lastLoginAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  studentProfile  StudentProfile?
+  teacherProfile  TeacherProfile?
+  sessions        Session[]
+  createdExams    Exam[]        @relation("ExamCreatedBy")
+  attempts        ExamAttempt[]
+  auditLogs       AuditLog[]    @relation("AuditActor")
+
+  @@index([role, status])
+}
+
+model StudentProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  className   String?
+  section     String?
+  phone       String?
+  guardian    String?
+  address     String?
+  rollNumber  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model TeacherProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  department  String?
+  phone       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Session {
+  id          String   @id @default(cuid())
+  userId      String
+  tokenHash   String   @unique
+  ipAddress   String?
+  userAgent   String?
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Subject {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  exams     Exam[]
+}
+
+model Exam {
+  id              String        @id @default(cuid())
+  title           String
+  subjectId       String?
+  subjectName     String
+  durationMinutes Int
+  status          ExamStatus    @default(DRAFT)
+  reviewEnabled   Boolean       @default(false)
+  startAt         DateTime
+  endAt           DateTime
+  createdById     String
+  publishedAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  subject         Subject?      @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  createdBy       User          @relation("ExamCreatedBy", fields: [createdById], references: [id])
+  questions       Question[]
+  attempts        ExamAttempt[]
+
+  @@index([status, startAt, endAt])
+  @@index([createdById])
+}
+
+model Question {
+  id           String       @id @default(cuid())
+  examId       String
+  type         QuestionType @default(SINGLE)
+  text         String
+  options      Json
+  correctKeys  String[]
+  remark       String?
+  points       Int          @default(1)
+  sortOrder    Int          @default(0)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  exam         Exam         @relation(fields: [examId], references: [id], onDelete: Cascade)
+  answers      AttemptAnswer[]
+
+  @@index([examId, sortOrder])
+}
+
+model ExamAttempt {
+  id              String          @id @default(cuid())
+  examId          String
+  userId          String
+  status          AttemptStatus   @default(STARTED)
+  startedAt       DateTime        @default(now())
+  serverEndAt     DateTime
+  submittedAt     DateTime?
+  score           Float?
+  submissionHash  String?
+  violationCount  Int             @default(0)
+  lastHeartbeatAt DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  exam            Exam            @relation(fields: [examId], references: [id], onDelete: Cascade)
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers         AttemptAnswer[]
+  proctorEvents   ProctorEvent[]
+
+  @@unique([examId, userId])
+  @@index([examId, status])
+  @@index([userId, status])
+}
+
+model AttemptAnswer {
+  id          String      @id @default(cuid())
+  attemptId   String
+  questionId  String
+  selected    String[]
+  savedAt     DateTime    @default(now())
+
+  attempt     ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question    Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@index([questionId])
+}
+
+model ProctorEvent {
+  id          String          @id @default(cuid())
+  attemptId   String
+  type        String
+  reason      String
+  severity    ProctorSeverity @default(WARNING)
+  metadata    Json?
+  createdAt   DateTime        @default(now())
+
+  attempt     ExamAttempt     @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId, createdAt])
+  @@index([severity, createdAt])
+}
+
+model AuditLog {
+  id          String        @id @default(cuid())
+  actorId     String?
+  action      String
+  entityType  String
+  entityId    String?
+  severity    AuditSeverity @default(INFO)
+  ipAddress   String?
+  userAgent   String?
+  before      Json?
+  after       Json?
+  createdAt   DateTime      @default(now())
+
+  actor       User?         @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@index([action, createdAt])
+}

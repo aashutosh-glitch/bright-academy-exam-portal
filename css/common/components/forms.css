@@ -1,0 +1,45 @@
+/* Inputs */
+
+.input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: .9rem;
+}
+
+.input-label {
+  font-size: .78rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.input-field {
+  width: 100%;
+  padding: 8px 12px;
+  font-family: var(--font-ui);
+  font-size: .875rem;
+  color: var(--text-primary);
+  background: var(--white);
+  border: 1.5px solid var(--grey-300);
+  border-radius: var(--radius-md);
+  outline: none;
+  transition: border-color .15s;
+}
+
+.input-field:focus {
+  border-color: var(--red-500);
+  box-shadow: 0 0 0 3px rgba(192,24,26,0.1);
+}
+
+.input-field::placeholder {
+  color: var(--text-muted);
+}
+
+select.input-field {
+  cursor: pointer;
+}
+
+textarea.input-field {
+  resize: vertical;
+  min-height: 80px;
+}

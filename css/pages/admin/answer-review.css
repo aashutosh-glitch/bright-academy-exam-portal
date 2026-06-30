@@ -1,0 +1,127 @@
+.answer-review-card {
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:14px;
+  margin-top:14px;
+  background:white;
+}
+
+.answer-review-head {
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  align-items:center;
+  margin-bottom:8px;
+}
+
+.answer-review-text {
+  font-size:.92rem;
+  color:var(--text-primary);
+  line-height:1.5;
+}
+
+.answer-review-options {
+  margin-top:10px;
+}
+
+.answer-review-option {
+  display:flex;
+  gap:10px;
+  align-items:flex-start;
+  padding:10px 12px;
+  border:1px solid var(--border);
+  background:var(--grey-50);
+  border-radius:8px;
+  margin-top:8px;
+}
+
+.answer-review-option.correct {
+  border-color:rgba(16,185,129,.35);
+  background:rgba(16,185,129,.10);
+}
+
+.answer-review-option.picked {
+  border-color:rgba(239,68,68,.35);
+  background:rgba(239,68,68,.10);
+}
+
+.answer-option-key {
+  font-family:var(--font-mono);
+  min-width:20px;
+}
+
+.answer-option-text {
+  flex:1;
+}
+
+.answer-remark {
+  margin-top:12px;
+  padding:12px;
+  background:var(--grey-50);
+  border-radius:8px;
+  color:var(--text-secondary);
+  font-size:.84rem;
+}
+
+.answer-remark-label {
+  display:block;
+  color:var(--text-primary);
+  margin-bottom:4px;
+}
+
+.proctor-event-row {
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  padding:10px 0;
+  border-bottom:1px solid var(--border);
+}
+
+.proctor-event-reason {
+  font-size:.84rem;
+}
+
+.proctor-event-meta {
+  font-size:.72rem;
+  color:var(--text-muted);
+  margin-top:3px;
+}
+
+.empty-events-note {
+  font-size:.82rem;
+  color:var(--text-muted);
+  margin:0;
+}
+
+.attempt-review-summary {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:10px;
+  margin-bottom:14px;
+}
+
+.attempt-hash-box {
+  padding:12px 14px;
+  background:var(--grey-50);
+  border-radius:8px;
+  font-size:.78rem;
+  color:var(--text-muted);
+  font-family:var(--font-mono);
+  overflow:auto;
+}
+
+.attempt-review-section {
+  margin-top:16px;
+}
+
+.attempt-review-section-spaced {
+  margin-top:18px;
+}
+
+.proctor-events-box {
+  margin-top:8px;
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:4px 14px;
+  background:white;
+}

@@ -1,0 +1,138 @@
+/* ===== Student Portal & Exam Runner ===== */
+
+.exam-modal-shell {
+  position: fixed;
+  inset: 0;
+  background: var(--surface);
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+}
+
+.exam-modal-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.exam-topbar {
+  background: var(--red-500);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  height: 54px;
+  flex-shrink: 0;
+  gap: 16px;
+}
+
+.exam-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.exam-topbar-title {
+  font-size: .875rem;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.exam-topbar-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.exam-topbar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1;
+}
+
+.exam-timer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(0,0,0,0.2);
+  padding: 5px 14px;
+  border-radius: var(--radius-md);
+}
+
+.exam-timer.warning {
+  background: rgba(255,255,255,0.2);
+  color: #fff;
+}
+
+.exam-timer.danger {
+  background: rgba(0,0,0,0.35);
+  color: #fca5a5;
+  animation: timerPulse 1s ease-in-out infinite;
+}
+
+@keyframes timerPulse {
+  0%,100% {
+    opacity:1;
+  }
+
+  50% {
+    opacity:.6;
+  }
+
+}
+
+.violation-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .73rem;
+  color: rgba(255,255,255,0.7);
+  padding: 4px 9px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255,255,255,0.25);
+}
+
+.violation-indicator.has-violations {
+  color: #fef08a;
+  border-color: rgba(254,240,138,0.4);
+  background: rgba(0,0,0,0.2);
+}
+
+.violation-banner {
+  background: #fff3cd;
+  border-bottom: 2px solid var(--amber-600);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 24px;
+  font-size: .8rem;
+  font-weight: 600;
+  color: #7c4a00;
+  flex-shrink: 0;
+  animation: bannerSlide .2s ease;
+}
+
+@keyframes bannerSlide {
+  from {
+    opacity:0;
+    transform:translateY(-4px);
+  }
+
+  to {
+    opacity:1;
+    transform:none;
+  }
+
+}

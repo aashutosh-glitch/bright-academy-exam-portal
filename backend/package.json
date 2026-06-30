@@ -1,0 +1,47 @@
+{
+  "name": "bright-academy-exam-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.js",
+    "start": "node src/server.js",
+    "lint": "eslint src --ext .js",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:deploy": "prisma migrate deploy",
+    "prisma:studio": "prisma studio",
+    "seed": "node prisma/seed.js",
+    "load:test": "node scripts/load-test.js",
+    "security:check": "node scripts/security-check.js",
+    "integrity:check": "node scripts/integrity-check.js",
+    "healthcheck": "./scripts/healthcheck.sh",
+    "validate:prod-env": "node scripts/validate-production-env.js",
+    "backup:db": "./scripts/backup-db.sh",
+    "restore:db": "./scripts/restore-db.sh",
+    "db:start": "./scripts/start-db.sh",
+    "db:stop": "./scripts/stop-db.sh"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.0.2",
+    "@fastify/cors": "^11.2.0",
+    "@fastify/helmet": "^13.0.2",
+    "@fastify/rate-limit": "^11.0.0",
+    "@fastify/websocket": "^11.2.0",
+    "@prisma/client": "^5.22.0",
+    "argon2": "^0.40.3",
+    "dotenv": "^16.4.5",
+    "fastify": "^5.8.5",
+    "ioredis": "^5.4.1",
+    "nanoid": "^5.0.7",
+    "prisma": "^5.22.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "eslint": "^9.8.0",
+    "tsx": "^4.16.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

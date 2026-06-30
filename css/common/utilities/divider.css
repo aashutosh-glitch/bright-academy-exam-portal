@@ -1,0 +1,7 @@
+/* Divider */
+
+.divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 16px 0;
+}

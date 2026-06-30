@@ -1,0 +1,170 @@
+/* Layout utilities */
+
+.is-hidden {
+  display: none;
+}
+
+.card-spaced {
+  margin-bottom: 20px;
+}
+
+.card-section-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.card-section-head-row {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.card-section-body {
+  padding: 18px 20px;
+}
+
+.table-empty {
+  text-align: center;
+  padding: 28px;
+  color: var(--text-muted);
+}
+
+.table-empty-lg {
+  text-align: center;
+  padding: 32px;
+  color: var(--text-muted);
+}
+
+.table-muted {
+  font-size: .8rem;
+  color: var(--text-muted);
+}
+
+.mono-muted {
+  font-family: var(--font-mono);
+  font-size: .74rem;
+  color: var(--text-muted);
+}
+
+.mono-code-muted {
+  font-family: var(--font-mono);
+  font-size: .7rem;
+  color: var(--text-muted);
+}
+
+.row-actions {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.muted-note {
+  font-size: .78rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.small-muted-note {
+  font-size: .74rem;
+  color: var(--text-muted);
+  margin-top: 10px;
+}
+
+.modal-subtitle {
+  margin-top: 5px;
+  font-size: .85rem;
+  color: var(--text-muted);
+}
+
+.toolbar-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.filter-row {
+  margin-bottom: 14px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.two-column-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.input-width-sm {
+  width: auto;
+}
+
+.input-width-md {
+  width: 280px;
+}
+
+.text-red {
+  color: var(--red-500);
+}
+
+.text-green {
+  color: var(--green-600);
+}
+
+.text-primary {
+  color: var(--text-primary);
+}
+
+.text-center {
+  text-align: center;
+}
+
+.mt-sm {
+  margin-top: 10px;
+}
+
+.mt-md {
+  margin-top: 14px;
+}
+
+.mt-lg {
+  margin-top: 20px;
+}
+
+.mb-xs {
+  margin-bottom: 3px;
+}
+
+.mb-sm {
+  margin-bottom: 4px;
+}
+
+.mb-md {
+  margin-bottom: 8px;
+}
+
+.mb-lg {
+  margin-bottom: 18px;
+}
+
+.block {
+  display: block;
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--grey-300);
+  border-radius: 999px;
+}

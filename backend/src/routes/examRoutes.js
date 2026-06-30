@@ -1,0 +1,107 @@
+import { z } from 'zod';
+import { prisma } from '../db/prisma.js';
+import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
+import { validate } from '../utils/validation.js';
+import { badRequest, notFound } from '../utils/errors.js';
+import { audit } from '../utils/audit.js';
+
+const examSchema = z.object({
+  title: z.string().min(3).max(180),
+  subjectName: z.string().min(2).max(120),
+  durationMinutes: z.number().int().min(5).max(360),
+  startAt: z.string().datetime(),
+  endAt: z.string().datetime(),
+  status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).default('DRAFT'),
+  reviewEnabled: z.boolean().default(false)
+});
+
+function examPublicShape(exam, includeKeys=false) {
+  return {
+    ...exam,
+    questions: exam.questions?.map(q => ({
+      id: q.id,
+      type: q.type,
+      text: q.text,
+      options: q.options,
+      points: q.points,
+      sortOrder: q.sortOrder,
+      remark: includeKeys ? q.remark : undefined,
+      correctKeys: includeKeys ? q.correctKeys : undefined
+    }))
+  };
+}
+
+export async function registerExamRoutes(app, opts={}) {
+  app.get(opts.prefix, { preHandler: requireAuth }, async (request) => {
+    const isStaff = ['TEACHER', 'ADMIN', 'SUPER_ADMIN'].includes(request.auth.user.role);
+    const exams = await prisma.exam.findMany({
+      where: isStaff ? {} : { status: 'PUBLISHED', endAt: { gt: new Date() } },
+      include: { questions: { orderBy: { sortOrder: 'asc' } } },
+      orderBy: { startAt: 'asc' }
+    });
+    return { exams: exams.map(exam => examPublicShape(exam, isStaff)) };
+  });
+
+  app.post(opts.prefix, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const body = validate(examSchema, request.body);
+    const startAt = new Date(body.startAt);
+    const endAt = new Date(body.endAt);
+    if (endAt <= startAt) throw badRequest('End time must be after start time');
+
+    const exam = await prisma.exam.create({
+      data: {
+        title: body.title,
+        subjectName: body.subjectName,
+        durationMinutes: body.durationMinutes,
+        startAt,
+        endAt,
+        status: body.status,
+        reviewEnabled: body.reviewEnabled,
+        createdById: request.auth.user.id,
+        publishedAt: body.status === 'PUBLISHED' ? new Date() : null
+      }
+    });
+    await audit({ actorId: request.auth.user.id, action: 'EXAM_CREATED', entityType: 'Exam', entityId: exam.id, request, after: exam });
+    return { exam };
+  });
+
+  app.patch(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const body = validate(examSchema.partial(), request.body);
+    const existing = await prisma.exam.findUnique({ where: { id: request.params.id } });
+    if (!existing) throw notFound('Exam not found');
+    const startAt = body.startAt ? new Date(body.startAt) : existing.startAt;
+    const endAt = body.endAt ? new Date(body.endAt) : existing.endAt;
+    if (endAt <= startAt) throw badRequest('End time must be after start time');
+
+    const exam = await prisma.exam.update({
+      where: { id: request.params.id },
+      data: {
+        ...body,
+        startAt,
+        endAt,
+        publishedAt: body.status === 'PUBLISHED' && existing.status !== 'PUBLISHED' ? new Date() : existing.publishedAt
+      }
+    });
+    await audit({ actorId: request.auth.user.id, action: 'EXAM_UPDATED', entityType: 'Exam', entityId: exam.id, request, before: existing, after: exam });
+    return { exam };
+  });
+
+  app.delete(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const existing = await prisma.exam.findUnique({ where: { id: request.params.id } });
+    if (!existing) throw notFound('Exam not found');
+    await prisma.exam.delete({ where: { id: request.params.id } });
+    await audit({ actorId: request.auth.user.id, action: 'EXAM_DELETED', entityType: 'Exam', entityId: existing.id, severity: 'WARNING', request, before: existing });
+    return { ok: true };
+  });
+
+  app.post(`${opts.prefix}/:id/publish`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const questionCount = await prisma.question.count({ where: { examId: request.params.id } });
+    if (!questionCount) throw badRequest('Add at least one question before publishing');
+    const exam = await prisma.exam.update({
+      where: { id: request.params.id },
+      data: { status: 'PUBLISHED', publishedAt: new Date() }
+    });
+    await audit({ actorId: request.auth.user.id, action: 'EXAM_PUBLISHED', entityType: 'Exam', entityId: exam.id, request });
+    return { exam };
+  });
+}

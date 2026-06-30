@@ -1,0 +1,72 @@
+/* Review control toggle */
+
+.toggle-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:12px 0;
+  border-bottom:1px solid var(--border);
+}
+
+.toggle-row:last-child {
+  border-bottom:none;
+}
+
+.toggle-label {
+  font-size:.875rem;
+  font-weight:500;
+}
+
+.toggle-sub {
+  font-size:.75rem;
+  color:var(--text-muted);
+}
+
+.toggle-switch {
+  position:relative;
+  width:40px;
+  height:22px;
+}
+
+.toggle-switch input {
+  opacity:0;
+  width:0;
+  height:0;
+}
+
+.toggle-slider {
+  position:absolute;
+  inset:0;
+  background:var(--grey-300);
+  border-radius:999px;
+  cursor:pointer;
+  transition:.3s;
+}
+
+.toggle-slider::before {
+  content:'';
+  position:absolute;
+  width:16px;
+  height:16px;
+  left:3px;
+  top:3px;
+  background:#fff;
+  border-radius:50%;
+  transition:.3s;
+}
+
+.toggle-switch input:checked + .toggle-slider {
+  background:var(--green-600);
+}
+
+.toggle-switch input:checked + .toggle-slider::before {
+  transform:translateX(18px);
+}
+
+@media (max-width: 900px) {
+  .analytics-row,
+  .question-bank-layout {
+    grid-template-columns:1fr;
+  }
+
+}
