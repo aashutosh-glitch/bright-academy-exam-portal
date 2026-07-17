@@ -115,9 +115,9 @@ window.BrightAPI = {
     const exam = normalizeExam({
       ...result.exam,
       status: 'PUBLISHED',
-      reviewEnabled: false,
-      startAt: new Date().toISOString(),
-      endAt: result.attempt.serverEndAt
+      reviewEnabled: Boolean(result.exam?.reviewEnabled),
+      startAt: result.exam?.startAt || new Date().toISOString(),
+      endAt: result.exam?.endAt || result.attempt.serverEndAt
     });
     return { exam, attempt: normalizeAttempt(result.attempt) };
   },

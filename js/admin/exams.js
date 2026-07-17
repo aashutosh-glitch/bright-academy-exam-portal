@@ -55,6 +55,15 @@ function openEditExam(id) {
 
 function toLocal(d) { return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); }
 
+function examDatesAreReasonable(start, end) {
+  const currentYear = new Date().getFullYear();
+  const minYear = currentYear - 1;
+  const maxYear = currentYear + 5;
+  const startYear = new Date(start).getFullYear();
+  const endYear = new Date(end).getFullYear();
+  return startYear >= minYear && startYear <= maxYear && endYear >= minYear && endYear <= maxYear;
+}
+
 async function saveExam() {
   const title    = document.getElementById('newExamTitle').value.trim();
   const subject  = document.getElementById('newExamSubject').value.trim();
@@ -65,6 +74,7 @@ async function saveExam() {
   const editId   = document.getElementById('editExamId').value;
 
   if (!title||!subject||!duration||!start||!end) { showToast('Please fill all required fields.','error'); return; }
+  if (!examDatesAreReasonable(start, end)) { showToast('Please check the exam year. The date looks invalid.','error'); return; }
   if (end <= start) { showToast('End time must be after start time.','error'); return; }
 
   const existing = editId ? getExams().find(e=>e.id===editId) : null;

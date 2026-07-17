@@ -43,6 +43,7 @@ function normalizeQuestion(question) {
 }
 
 function normalizeExam(exam) {
+  const questions = (exam.questions || []).map(normalizeQuestion);
   return {
     id: exam.id,
     title: exam.title,
@@ -52,7 +53,8 @@ function normalizeExam(exam) {
     reviewEnabled: Boolean(exam.reviewEnabled),
     start: exam.start || Date.parse(exam.startAt),
     end: exam.end || Date.parse(exam.endAt),
-    questions: (exam.questions || []).map(normalizeQuestion)
+    questions,
+    questionCount: Number(exam.questionCount || questions.length || 0)
   };
 }
 
@@ -69,15 +71,16 @@ function examPayload(exam) {
 }
 
 function questionPayload(question) {
-  return {
+  const payload = {
     text: question.text,
     type: String(question.type || 'single').toUpperCase(),
     options: question.options,
     correctKeys: question.correctKeys,
     remark: question.remark || '',
-    points: question.points || 1,
-    sortOrder: question.sortOrder || 0
+    points: question.points || 1
   };
+  if (question.sortOrder !== undefined) payload.sortOrder = Number(question.sortOrder);
+  return payload;
 }
 
 function answersPayload(answers={}) {

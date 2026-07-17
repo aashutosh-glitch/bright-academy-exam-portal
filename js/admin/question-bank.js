@@ -1,5 +1,7 @@
 // ===================== QUESTION BANK =====================
 let qFilter = '';
+let questionDraftIds = [];
+let questionDraftCounter = 0;
 
 function populateExamDropdowns() {
   const exams = getExams();
@@ -110,33 +112,176 @@ function filterQuestions(val) {
   renderQuestionBank();
 }
 
-function updateCorrectKeyUI() {
-  const type = document.getElementById('qType').value;
-  document.getElementById('singleKeyUI').style.display = type==='single'?'block':'none';
-  document.getElementById('multiKeyUI').style.display  = type==='multi' ?'block':'none';
+function questionDraftTemplate(draftId, number, question={}) {
+  const type = question.type || 'single';
+  const options = question.options || {};
+  const correctKeys = question.correctKeys || ['A'];
+  const removeButton = questionDraftIds.length > 1
+    ? `<button class="btn btn-ghost btn-sm force-logout-btn" onclick="removeQuestionDraft('${draftId}')">Remove</button>`
+    : '';
+  const optionRows = ['A','B','C','D'].map(key => `
+    <div class="option-row">
+      <span class="opt-key">${key}</span>
+      <input class="input-field" id="opt_${draftId}_${key}" placeholder="Option ${key} text" value="${escapeHTML(options[key] || '')}">
+    </div>
+  `).join('');
+  const multiChecks = ['A','B','C','D'].map(key => `
+    <label class="checkbox-group">
+      <input type="checkbox" id="ck_${draftId}_${key}" value="${key}" ${correctKeys.includes(key) ? 'checked' : ''}> Option ${key}
+    </label>
+  `).join('');
+
+  return `<section class="question-draft-card" data-draft-id="${draftId}">
+    <div class="question-draft-head">
+      <div>
+        <div class="question-draft-label">Question ${number}</div>
+        <div class="question-draft-subtitle">Fill the complete question, options, answer key, and review remark.</div>
+      </div>
+      ${removeButton}
+    </div>
+
+    <div class="input-group">
+      <label class="input-label">Question type</label>
+      <select class="input-field" id="qType_${draftId}" onchange="updateCorrectKeyUI('${draftId}')">
+        <option value="single" ${type === 'single' ? 'selected' : ''}>Single correct answer</option>
+        <option value="multi" ${type === 'multi' ? 'selected' : ''}>Multiple correct answers</option>
+      </select>
+    </div>
+
+    <div class="input-group">
+      <label class="input-label">Question text *</label>
+      <textarea class="input-field" id="qText_${draftId}" rows="3" placeholder="Enter the question...">${escapeHTML(question.text || '')}</textarea>
+    </div>
+
+    <div class="options-editor-label">Answer options</div>
+    <div class="options-editor-grid">${optionRows}</div>
+
+    <div id="singleKeyUI_${draftId}">
+      <div class="input-group">
+        <label class="input-label">Correct answer *</label>
+        <select class="input-field" id="correctKeySingle_${draftId}">
+          ${['A','B','C','D'].map(key => `<option value="${key}" ${correctKeys[0] === key ? 'selected' : ''}>${key}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+
+    <div id="multiKeyUI_${draftId}" class="multi-key-panel is-hidden">
+      <div class="options-editor-label">Correct answers (select all that apply) *</div>
+      <div class="multi-key-options">${multiChecks}</div>
+    </div>
+
+    <div class="input-group">
+      <label class="input-label">Teacher's explanation / remark (shown after exam in review)</label>
+      <textarea class="remark-editor-area" id="qRemark_${draftId}" placeholder="Explain why the correct answer(s) are right. This will be shown to students during paper review if review is enabled...">${escapeHTML(question.remark || '')}</textarea>
+    </div>
+  </section>`;
+}
+
+function bindQuestionDraftEnterFlow(draftId) {
+  bindEnterAdvance(`qType_${draftId}`, `qText_${draftId}`);
+  bindEnterAdvance(`qText_${draftId}`, `opt_${draftId}_A`, { allowShiftNewline:true });
+  bindEnterAdvance(`opt_${draftId}_A`, `opt_${draftId}_B`);
+  bindEnterAdvance(`opt_${draftId}_B`, `opt_${draftId}_C`);
+  bindEnterAdvance(`opt_${draftId}_C`, `opt_${draftId}_D`);
+  bindEnterAdvance(`opt_${draftId}_D`, () => {
+    const typeEl = document.getElementById(`qType_${draftId}`);
+    focusField(typeEl?.value === 'multi' ? `ck_${draftId}_A` : `correctKeySingle_${draftId}`);
+  });
+  bindEnterAdvance(`correctKeySingle_${draftId}`, `qRemark_${draftId}`);
+  ['A','B','C'].forEach((key, index) => bindEnterAdvance(`ck_${draftId}_${key}`, `ck_${draftId}_${['B','C','D'][index]}`));
+  bindEnterAdvance(`ck_${draftId}_D`, `qRemark_${draftId}`);
+}
+
+function renderQuestionDrafts(questions=[]) {
+  const list = document.getElementById('questionDraftList');
+  if (!list) return;
+  list.innerHTML = questionDraftIds.map((draftId, index) => questionDraftTemplate(draftId, index + 1, questions[index] || {})).join('');
+  questionDraftIds.forEach(draftId => {
+    updateCorrectKeyUI(draftId);
+    bindQuestionDraftEnterFlow(draftId);
+  });
+  const saveBtn = document.getElementById('saveQuestionBtn');
+  const editId = document.getElementById('editQuestionId')?.value;
+  if (saveBtn) saveBtn.textContent = editId || questionDraftIds.length === 1 ? 'Save Question' : 'Save Questions';
+}
+
+function addQuestionDraft(question={}) {
+  const draftId = `draft${++questionDraftCounter}`;
+  questionDraftIds.push(draftId);
+  renderQuestionDrafts([...collectQuestionDraftValues({ allowPartial:true }), question]);
+  const targetId = `qText_${draftId}`;
+  setTimeout(()=>focusField(targetId), 50);
+}
+
+function removeQuestionDraft(draftId) {
+  if (questionDraftIds.length <= 1) return;
+  const values = collectQuestionDraftValues({ allowPartial:true });
+  const removeIndex = questionDraftIds.indexOf(draftId);
+  questionDraftIds = questionDraftIds.filter(id => id !== draftId);
+  values.splice(removeIndex, 1);
+  renderQuestionDrafts(values);
+}
+
+function updateCorrectKeyUI(draftId) {
+  const typeEl = document.getElementById(`qType_${draftId}`);
+  const singleEl = document.getElementById(`singleKeyUI_${draftId}`);
+  const multiEl = document.getElementById(`multiKeyUI_${draftId}`);
+  if (!typeEl || !singleEl || !multiEl) return;
+  singleEl.style.display = typeEl.value === 'single' ? 'block' : 'none';
+  multiEl.style.display = typeEl.value === 'multi' ? 'block' : 'none';
+}
+
+function getDraftQuestionData(draftId, index, opts={}) {
+  const text = document.getElementById(`qText_${draftId}`)?.value.trim() || '';
+  const remark = document.getElementById(`qRemark_${draftId}`)?.value.trim() || '';
+  const type = document.getElementById(`qType_${draftId}`)?.value || 'single';
+  const options = {};
+  ['A','B','C','D'].forEach(key => {
+    options[key] = document.getElementById(`opt_${draftId}_${key}`)?.value.trim() || '';
+  });
+
+  if (opts.allowPartial) {
+    const correctKeys = type === 'single'
+      ? [document.getElementById(`correctKeySingle_${draftId}`)?.value || 'A']
+      : ['A','B','C','D'].filter(key => document.getElementById(`ck_${draftId}_${key}`)?.checked);
+    return { text, type, options, correctKeys, remark };
+  }
+
+  const label = `Question ${index + 1}`;
+  if (!text) throw new Error(`${label}: please enter question text.`);
+  const missingOptions = ['A','B','C','D'].filter(key => !options[key]);
+  if (missingOptions.length) throw new Error(`${label}: please fill option ${missingOptions.join(', ')}.`);
+
+  let correctKeys = [];
+  if (type === 'single') {
+    correctKeys = [document.getElementById(`correctKeySingle_${draftId}`).value];
+  } else {
+    correctKeys = ['A','B','C','D'].filter(key => document.getElementById(`ck_${draftId}_${key}`).checked);
+    if (correctKeys.length < 2) throw new Error(`${label}: select at least 2 correct answers for a multi-answer question.`);
+  }
+
+  return { text, type, options, correctKeys, remark };
+}
+
+function collectQuestionDraftValues(opts={}) {
+  return questionDraftIds.map((draftId, index) => getDraftQuestionData(draftId, index, opts));
 }
 
 function openQuestionModal(preselectedExamId) {
   const examId = preselectedExamId || qFilter;
   const exam = getExams().find(e=>e.id===examId);
   if (!exam) { showToast('Open an exam folder before adding a question.','error'); return; }
-  document.getElementById('qModalTitle').textContent = 'Add Question';
+  questionDraftIds = [`draft${++questionDraftCounter}`];
+  document.getElementById('qModalTitle').textContent = 'Add Questions';
   document.getElementById('editQuestionId').value = '';
-  document.getElementById('qText').value = '';
-  document.getElementById('qRemark').value = '';
-  document.getElementById('qType').value = 'single';
-  ['A','B','C','D'].forEach(k => {
-    document.getElementById('opt_'+k).value='';
-    const ck = document.getElementById('ck_'+k);
-    if (ck) ck.checked = false;
-  });
-  document.getElementById('correctKeySingle').value = 'A';
   populateExamDropdowns();
   document.getElementById('qExamAssign').value = examId;
   document.getElementById('qExamContext').innerHTML = `<strong>${exam.title}</strong><span>${exam.subject} · ${exam.status}</span>`;
-  updateCorrectKeyUI();
+  document.getElementById('addQuestionDraftBtn').style.display = 'inline-flex';
+  document.getElementById('saveQuestionBtn').textContent = 'Save Question';
+  renderQuestionDrafts();
   document.getElementById('questionModal').style.display = 'flex';
-  setTimeout(()=>focusField('qText'), 50);
+  setTimeout(()=>focusField(questionDraftIds[0] ? `qText_${questionDraftIds[0]}` : ''), 50);
 }
 
 function openEditQuestion(examId, qId) {
@@ -145,65 +290,61 @@ function openEditQuestion(examId, qId) {
   const q = exam.questions.find(q=>q.id===qId);
   if (!q) return;
 
+  questionDraftIds = [`draft${++questionDraftCounter}`];
   document.getElementById('qModalTitle').textContent = 'Edit Question';
   document.getElementById('editQuestionId').value = qId;
-  document.getElementById('qText').value = q.text;
-  document.getElementById('qRemark').value = q.remark||'';
-  document.getElementById('qType').value = q.type;
-  ['A','B','C','D'].forEach(k => { document.getElementById('opt_'+k).value = q.options[k]||''; });
 
   populateExamDropdowns();
   document.getElementById('qExamAssign').value = examId;
   document.getElementById('qExamContext').innerHTML = `<strong>${exam.title}</strong><span>${exam.subject} · ${exam.status}</span>`;
-
-  if (q.type==='single') {
-    document.getElementById('correctKeySingle').value = q.correctKeys[0]||'A';
-  } else {
-    ['A','B','C','D'].forEach(k => {
-      document.getElementById('ck_'+k).checked = q.correctKeys.includes(k);
-    });
-  }
-  updateCorrectKeyUI();
+  document.getElementById('addQuestionDraftBtn').style.display = 'none';
+  document.getElementById('saveQuestionBtn').textContent = 'Save Question';
+  renderQuestionDrafts([q]);
   document.getElementById('questionModal').style.display = 'flex';
-  setTimeout(()=>focusField('qText'), 50);
+  setTimeout(()=>focusField(`qText_${questionDraftIds[0]}`), 50);
 }
 
 async function saveQuestion() {
-  const examId  = document.getElementById('qExamAssign').value;
-  const text    = document.getElementById('qText').value.trim();
-  const remark  = document.getElementById('qRemark').value.trim();
-  const type    = document.getElementById('qType').value;
-  const optA    = document.getElementById('opt_A').value.trim();
-  const optB    = document.getElementById('opt_B').value.trim();
-  const optC    = document.getElementById('opt_C').value.trim();
-  const optD    = document.getElementById('opt_D').value.trim();
-  const editId  = document.getElementById('editQuestionId').value;
+  const examId = document.getElementById('qExamAssign').value;
+  const editId = document.getElementById('editQuestionId').value;
 
-  if (!examId)         { showToast('Please select an exam.','error'); return; }
-  if (!text)           { showToast('Please enter question text.','error'); return; }
-  if (!optA||!optB||!optC||!optD) { showToast('Please fill in all four options.','error'); return; }
+  if (!examId) { showToast('Please select an exam.','error'); return; }
 
-  let correctKeys = [];
-  if (type==='single') {
-    correctKeys = [document.getElementById('correctKeySingle').value];
-  } else {
-    ['A','B','C','D'].forEach(k => { if(document.getElementById('ck_'+k).checked) correctKeys.push(k); });
-    if (correctKeys.length < 2) { showToast('Select at least 2 correct answers for a multi-answer question.','error'); return; }
+  let draftQuestions = [];
+  try {
+    draftQuestions = collectQuestionDraftValues();
+  } catch(e) {
+    showToast(e.message || 'Please complete every question.', 'error');
+    return;
   }
 
   const exam = getExams().find(e=>e.id===examId);
   if (!exam) { showToast('Exam not found.','error'); return; }
-
-  const qData = { text, type, options:{A:optA,B:optB,C:optC,D:optD}, correctKeys, remark };
+  if (!draftQuestions.length) { showToast('Add at least one question.','error'); return; }
 
   try {
-    const result = await window.BrightAPI.saveQuestion({ examId, questionId: editId, question: qData });
-    const savedQuestion = upsertQuestionLocal(examId, result.question);
-    addAuditEntry(editId ? 'QUESTION_UPDATED' : 'QUESTION_CREATED', savedQuestion.id);
-    showToast(editId ? 'Question updated.' : 'Question added to "'+exam.title+'"', 'success');
+    const baseOrder = (exam.questions || []).length;
+    let savedCount = 0;
+    for (const [index, question] of draftQuestions.entries()) {
+      const result = await window.BrightAPI.saveQuestion({
+        examId,
+        questionId: editId || undefined,
+        question: {
+          ...question,
+          sortOrder: editId ? undefined : baseOrder + index
+        }
+      });
+      const savedQuestion = upsertQuestionLocal(examId, result.question);
+      addAuditEntry(editId ? 'QUESTION_UPDATED' : 'QUESTION_CREATED', savedQuestion.id);
+      savedCount++;
+    }
+    await syncExamsFromApiIfReady();
     closeModal('questionModal');
     qFilter = examId;
     refreshAll();
+    showToast(editId
+      ? 'Question updated.'
+      : `${savedCount} question${savedCount!==1?'s':''} added to "${exam.title}".`, 'success');
   } catch(e) {
     showToast(e.message || 'Could not save question.', 'error');
   }

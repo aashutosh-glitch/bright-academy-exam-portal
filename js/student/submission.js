@@ -77,8 +77,15 @@ async function doSubmit() {
   document.getElementById('submissionHash').textContent = hashHex;
   document.getElementById('submissionScore').textContent = score.toFixed(1)+'%';
   const reviewBtn = document.getElementById('submittedReviewBtn');
-  if (reviewBtn) reviewBtn.style.display = activeExam.reviewEnabled ? 'inline-flex' : 'none';
+  if (reviewBtn) {
+    reviewBtn.style.display = canOpenSubmittedReview() ? 'inline-flex' : 'none';
+  }
   document.getElementById('submittedModal').style.display = 'flex';
+}
+
+function canOpenSubmittedReview() {
+  if (!activeExam) return false;
+  return Boolean(activeExam.reviewEnabled) || Number(activeExam.end) <= Date.now();
 }
 
 async function computeSHA256(str) {
@@ -94,6 +101,10 @@ function closeExam() {
 }
 function openSubmittedReview() {
   if (!activeExam) return;
+  if (!canOpenSubmittedReview()) {
+    showToast('Review opens after the exam finishes.', 'warning');
+    return;
+  }
   document.getElementById('submittedModal').style.display='none';
   document.getElementById('examModal').style.display='none';
   renderDashboardStats();

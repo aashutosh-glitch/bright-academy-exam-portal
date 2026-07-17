@@ -2,21 +2,26 @@ import { prisma } from '../db/prisma.js';
 import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
 import { forbidden, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
+import { autoSubmitExpiredAttempts, isTerminalAttempt } from '../services/attemptService.js';
 
 export async function registerReviewRoutes(app, opts={}) {
   app.get(`${opts.prefix}/exams/:examId/review`, { preHandler: requireAuth }, async (request) => {
+    await autoSubmitExpiredAttempts({ examId: request.params.examId, userId: request.auth.user.id });
     const exam = await prisma.exam.findUnique({
       where: { id: request.params.examId },
       include: { questions: { orderBy: { sortOrder: 'asc' } } }
     });
     if (!exam) throw notFound('Exam not found');
-    if (!exam.reviewEnabled && request.auth.user.role === 'STUDENT') throw forbidden('Review is not enabled');
 
     const attempt = await prisma.examAttempt.findUnique({
       where: { examId_userId: { examId: exam.id, userId: request.auth.user.id } },
       include: { answers: true }
     });
-    if (request.auth.user.role === 'STUDENT' && !attempt) throw notFound('Submission not found');
+    if (request.auth.user.role === 'STUDENT') {
+      if (!attempt) throw notFound('Submission not found');
+      if (!isTerminalAttempt(attempt.status)) throw forbidden('Submit the exam before opening review');
+      if (exam.endAt > new Date() && !exam.reviewEnabled) throw forbidden('Review opens after the exam finishes');
+    }
 
     return {
       exam: {

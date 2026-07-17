@@ -15,6 +15,19 @@ const examSchema = z.object({
   reviewEnabled: z.boolean().default(false)
 });
 
+function assertReasonableExamDates(startAt, endAt) {
+  const currentYear = new Date().getFullYear();
+  const minYear = currentYear - 1;
+  const maxYear = currentYear + 5;
+  if (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime())) {
+    throw badRequest('Start and end date must be valid');
+  }
+  if (startAt.getFullYear() < minYear || startAt.getFullYear() > maxYear || endAt.getFullYear() < minYear || endAt.getFullYear() > maxYear) {
+    throw badRequest(`Exam dates must be between ${minYear} and ${maxYear}`);
+  }
+  if (endAt <= startAt) throw badRequest('End time must be after start time');
+}
+
 function examPublicShape(exam, includeKeys=false) {
   return {
     ...exam,
@@ -46,7 +59,7 @@ export async function registerExamRoutes(app, opts={}) {
     const body = validate(examSchema, request.body);
     const startAt = new Date(body.startAt);
     const endAt = new Date(body.endAt);
-    if (endAt <= startAt) throw badRequest('End time must be after start time');
+    assertReasonableExamDates(startAt, endAt);
 
     const exam = await prisma.exam.create({
       data: {
@@ -71,7 +84,7 @@ export async function registerExamRoutes(app, opts={}) {
     if (!existing) throw notFound('Exam not found');
     const startAt = body.startAt ? new Date(body.startAt) : existing.startAt;
     const endAt = body.endAt ? new Date(body.endAt) : existing.endAt;
-    if (endAt <= startAt) throw badRequest('End time must be after start time');
+    assertReasonableExamDates(startAt, endAt);
 
     const exam = await prisma.exam.update({
       where: { id: request.params.id },

@@ -90,7 +90,7 @@ function renderQuestion() {
   }).join('');
 
   document.getElementById('prevBtn').disabled = currentQ === 0;
-  document.getElementById('nextBtn').textContent = currentQ === activeExam.questions.length-1 ? 'Review' : 'Next →';
+  document.getElementById('nextBtn').textContent = currentQ === activeExam.questions.length-1 ? 'Review & Submit' : 'Next →';
   renderQuestionNav();
 }
 
@@ -109,6 +109,14 @@ function selectAnswer(qId, key, el, type) {
   updateProctorSession();
 }
 
-function nextQuestion() { if (currentQ < activeExam.questions.length-1) { currentQ++; renderQuestion(); updateProctorSession(); } }
+function nextQuestion() {
+  if (currentQ < activeExam.questions.length-1) {
+    currentQ++;
+    renderQuestion();
+    updateProctorSession();
+    return;
+  }
+  confirmSubmit();
+}
 function prevQuestion() { if (currentQ > 0) { currentQ--; renderQuestion(); updateProctorSession(); } }
 function jumpToQuestion(i) { currentQ = i; renderQuestion(); updateProctorSession(); }

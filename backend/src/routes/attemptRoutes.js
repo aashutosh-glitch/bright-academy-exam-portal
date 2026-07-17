@@ -194,6 +194,9 @@ export async function registerAttemptRoutes(app, opts={}) {
         title: exam.title,
         subjectName: exam.subjectName,
         durationMinutes: exam.durationMinutes,
+        startAt: exam.startAt,
+        endAt: exam.endAt,
+        reviewEnabled: exam.reviewEnabled,
         questions: exam.questions.map(studentQuestionShape)
       }
     };

@@ -88,18 +88,6 @@ function initFormEnterFlow() {
   bindEnterAdvance('newExamStart', 'newExamEnd');
   bindEnterAdvance('newExamEnd', 'newExamStatus');
   bindEnterAdvance('newExamStatus', saveExam);
-
-  bindEnterAdvance('qType', 'qText');
-  bindEnterAdvance('qText', 'opt_A', { allowShiftNewline:true });
-  bindEnterAdvance('opt_A', 'opt_B');
-  bindEnterAdvance('opt_B', 'opt_C');
-  bindEnterAdvance('opt_C', 'opt_D');
-  bindEnterAdvance('opt_D', () => {
-    document.getElementById('qType').value === 'multi' ? focusField('ck_A') : focusField('correctKeySingle');
-  });
-  bindEnterAdvance('correctKeySingle', 'qRemark');
-  ['ck_A','ck_B','ck_C'].forEach((id, i) => bindEnterAdvance(id, ['ck_B','ck_C','ck_D'][i]));
-  bindEnterAdvance('ck_D', 'qRemark');
 }
 function goDashboard() {
   showPage('dashboard', document.querySelector('.nav-item'));

@@ -36,13 +36,18 @@ async function openReview(examId) {
   document.getElementById('reviewExamTitle').textContent = exam.title;
   document.getElementById('reviewScore').textContent = sub.score.toFixed(1)+'%';
   const answered = Object.values(sub.answers || {}).filter(answer => Array.isArray(answer) ? answer.length : Boolean(answer)).length;
-  document.getElementById('reviewAnswered').textContent = answered+'/'+exam.questions.length;
+  const questions = Array.isArray(exam.questions) ? exam.questions : [];
+  document.getElementById('reviewAnswered').textContent = answered+'/'+questions.length;
   document.getElementById('reviewViolations').textContent = sub.violations;
 
   const body = document.getElementById('reviewBody');
-  body.innerHTML = exam.questions.map((q, i) => {
+  if (!questions.length) {
+    body.innerHTML = '<div class="empty-state"><p>No review questions were found for this exam.</p></div>';
+    return;
+  }
+  body.innerHTML = questions.map((q, i) => {
     const studentAns = sub.answers[q.id] || (q.type==='multi'?[]:null);
-    const correctKeys = q.correctKeys;
+    const correctKeys = Array.isArray(q.correctKeys) ? q.correctKeys : [];
 
     // Determine result
     let result = 'skipped';
@@ -61,15 +66,15 @@ async function openReview(examId) {
       ? '<span class="badge badge-red badge-dot">Incorrect</span>'
       : '<span class="badge badge-grey badge-dot">Skipped</span>';
 
-    const optionsHTML = Object.entries(q.options).map(([key, text]) => {
+    const optionsHTML = Object.entries(q.options || {}).map(([key, text]) => {
       const isStudentPick = q.type==='multi' ? studentAns.includes(key) : studentAns===key;
       const isCorrect = correctKeys.includes(key);
       let cls = '';
       if (isCorrect) cls += ' correct-answer';
       if (isStudentPick) cls += ' student-picked';
       return `<div class="review-option${cls}">
-        <div class="review-option-key">${key}</div>
-        <div class="review-option-text">${text}</div>
+        <div class="review-option-key">${escapeHTML(key)}</div>
+        <div class="review-option-text">${escapeHTML(text)}</div>
         ${isCorrect ? '<span class="review-label-correct">✓ Correct</span>' : ''}
         ${isStudentPick && !isCorrect ? '<span class="review-label-wrong">✗ Your answer</span>' : ''}
       </div>`;
@@ -78,7 +83,7 @@ async function openReview(examId) {
     const remarkHTML = q.remark ? `
       <div class="review-remark-box">
         <div class="review-remark-label">Teacher's explanation / remark</div>
-        ${q.remark}
+        <div class="review-remark-text">${escapeHTML(q.remark)}</div>
       </div>` : '';
 
     return `<div class="review-question-card ${result}">
@@ -86,7 +91,7 @@ async function openReview(examId) {
         <div class="review-q-num">Question ${i+1} ${q.type==='multi'?'· Multiple correct':''}</div>
         ${resultBadge}
       </div>
-      <div class="review-q-text">${q.text}</div>
+      <div class="review-q-text">${escapeHTML(q.text)}</div>
       <div class="review-options">${optionsHTML}</div>
       ${remarkHTML}
     </div>`;
@@ -95,4 +100,8 @@ async function openReview(examId) {
 
 function closeReview() {
   document.getElementById('reviewShell').style.display='none';
+}
+
+function escapeHTML(value) {
+  return String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 }

@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/common/shared.css?v=20260627">
-<link rel="stylesheet" href="css/pages/admin.css?v=20260627">
+<link rel="stylesheet" href="css/pages/admin.css?v=20260717-2">
 </head>
 <body>
 
@@ -100,7 +100,9 @@
           <div class="page-title">Question Bank</div>
           <p class="muted-note">Open an exam folder, then add questions directly to it.</p>
         </div>
-        <button class="btn btn-primary btn-sm" id="qBankAddBtn" onclick="openQuestionModal(qFilter)">+ Add Question</button>
+        <div class="toolbar-row">
+          <button class="btn btn-primary btn-sm" id="qBankAddBtn" onclick="openQuestionModal(qFilter)">+ Add Question</button>
+        </div>
       </div>
       <div class="page-body">
         <div class="question-bank-layout">
@@ -285,52 +287,8 @@
       <div class="question-context-box" id="qExamContext">
         Select an exam folder before adding a question.
       </div>
-      <div class="input-group">
-        <label class="input-label">Question type</label>
-        <select class="input-field" id="qType" onchange="updateCorrectKeyUI()">
-          <option value="single">Single correct answer</option>
-          <option value="multi">Multiple correct answers</option>
-        </select>
-      </div>
-      <div class="input-group">
-        <label class="input-label">Question text *</label>
-        <textarea class="input-field" id="qText" rows="3" placeholder="Enter the question…"></textarea>
-      </div>
-
-      <div class="options-editor-label">Answer options</div>
-      <div class="options-editor-grid">
-        <div class="option-row"><span class="opt-key">A</span><input class="input-field" id="opt_A" placeholder="Option A text"></div>
-        <div class="option-row"><span class="opt-key">B</span><input class="input-field" id="opt_B" placeholder="Option B text"></div>
-        <div class="option-row"><span class="opt-key">C</span><input class="input-field" id="opt_C" placeholder="Option C text"></div>
-        <div class="option-row"><span class="opt-key">D</span><input class="input-field" id="opt_D" placeholder="Option D text"></div>
-      </div>
-
-      <!-- Single correct answer dropdown -->
-      <div id="singleKeyUI">
-        <div class="input-group">
-          <label class="input-label">Correct answer *</label>
-          <select class="input-field" id="correctKeySingle">
-            <option value="A">A</option><option value="B">B</option>
-            <option value="C">C</option><option value="D">D</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- Multi correct answers checkboxes -->
-      <div id="multiKeyUI" class="multi-key-panel is-hidden">
-        <div class="options-editor-label">Correct answers (select all that apply) *</div>
-        <div class="multi-key-options">
-          <label class="checkbox-group"><input type="checkbox" id="ck_A" value="A"> Option A</label>
-          <label class="checkbox-group"><input type="checkbox" id="ck_B" value="B"> Option B</label>
-          <label class="checkbox-group"><input type="checkbox" id="ck_C" value="C"> Option C</label>
-          <label class="checkbox-group"><input type="checkbox" id="ck_D" value="D"> Option D</label>
-        </div>
-      </div>
-
-      <div class="input-group">
-        <label class="input-label">Teacher's explanation / remark (shown after exam in review)</label>
-        <textarea class="remark-editor-area" id="qRemark" placeholder="Explain why the correct answer(s) are right. This will be shown to students during paper review if review is enabled…"></textarea>
-      </div>
+      <div class="question-draft-list" id="questionDraftList"></div>
+      <button class="btn btn-outline btn-sm question-add-more-btn" id="addQuestionDraftBtn" onclick="addQuestionDraft()">+ Add More Question</button>
 
       <div class="security-notice">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -339,7 +297,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('questionModal')">Cancel</button>
-      <button class="btn btn-primary" onclick="saveQuestion()">Save Question</button>
+      <button class="btn btn-primary" id="saveQuestionBtn" onclick="saveQuestion()">Save Question</button>
     </div>
   </div>
 </div>
@@ -457,13 +415,13 @@
 <script src="js/frontend-config.js?v=20260629-1"></script>
 <script src="js/api/http.js?v=20260629-2"></script>
 <script src="js/api/user-normalizers.js?v=20260629-2"></script>
-<script src="js/api/payloads.js?v=20260629-2"></script>
+<script src="js/api/payloads.js?v=20260717-2"></script>
 <script src="js/api/attempt-normalizers.js?v=20260629-2"></script>
 <script src="js/api/client.js?v=20260629-2"></script>
 <script src="js/admin/core.js?v=20260629-2"></script>
 <script src="js/admin/dashboard.js?v=20260629-2"></script>
-<script src="js/admin/exams.js?v=20260629-2"></script>
-<script src="js/admin/question-bank.js?v=20260629-2"></script>
+<script src="js/admin/exams.js?v=20260717-1"></script>
+<script src="js/admin/question-bank.js?v=20260717-3"></script>
 <script src="js/admin/review-settings.js?v=20260629-2"></script>
 <script src="js/admin/users.js?v=20260629-2"></script>
 <script src="js/admin/proctor.js?v=20260629-2"></script>

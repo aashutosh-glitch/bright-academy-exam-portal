@@ -57,14 +57,14 @@ async function syncAttemptsFromApiIfReady() {
 
 function renderDashExams() {
   const el = document.getElementById('dashExamList');
-  const upcoming = getExams().filter(e => e.end > Date.now() && e.status==='published').slice(0,3);
+  const upcoming = getExams().filter(e => Number(e.end) > Date.now() && e.status==='published').slice(0,3);
   if (!upcoming.length) { el.innerHTML = '<div class="empty-state"><p>No upcoming exams.</p></div>'; return; }
   el.innerHTML = upcoming.map(e => examCardHTML(e)).join('');
 }
 
 function renderUpcoming() {
   const el = document.getElementById('upcomingList');
-  const list = getExams().filter(e => e.end > Date.now() && e.status==='published');
+  const list = getExams().filter(e => Number(e.end) > Date.now() && e.status==='published');
   if (!list.length) { el.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📋</div><p>No exams available.</p></div>'; return; }
   el.innerHTML = list.map(e => examCardHTML(e)).join('');
 }
@@ -76,7 +76,7 @@ function renderDashboardStats() {
   const avg = scoredSubs.length
     ? (scoredSubs.reduce((sum, sub) => sum + sub.score, 0) / scoredSubs.length).toFixed(0)+'%'
     : '—';
-  const reviewCount = getExams().filter(exam => exam.reviewEnabled && subs[exam.id] && subs[exam.id][session.userId]).length;
+  const reviewCount = getExams().filter(exam => isReviewAvailable(exam) && subs[exam.id] && subs[exam.id][session.userId]).length;
 
   document.getElementById('dashCompleted').textContent = mySubs.length;
   document.getElementById('dashAvg').textContent = avg;
@@ -103,7 +103,7 @@ function renderResultsPage() {
     const pct = sub.score !== null ? sub.score.toFixed(0)+'%' : '—';
     const grade = sub.score >= 90 ? 'A+' : sub.score >= 80 ? 'A' : sub.score >= 70 ? 'B+' : sub.score >= 60 ? 'B' : sub.score >= 50 ? 'C' : 'F';
     const badgeCls = sub.score >= 60 ? 'badge-green' : 'badge-red';
-    const canReview = exam.reviewEnabled;
+    const canReview = isReviewAvailable(exam);
     return `<tr>
       <td><strong>${exam.title}</strong></td>
       <td>${exam.subject}</td>
@@ -113,7 +113,7 @@ function renderResultsPage() {
       <td>
         ${canReview
           ? `<button class="btn btn-outline btn-sm" onclick="openReview('${exam.id}')">Review paper</button>`
-          : `<span class="review-unavailable">Review not available</span>`}
+          : `<span class="review-unavailable">Review opens after exam ends</span>`}
       </td>
     </tr>`;
   }).join('');
@@ -122,18 +122,20 @@ function renderResultsPage() {
 function examCardHTML(exam) {
   const now = Date.now();
   const subs = getSubmissions();
+  const questions = Array.isArray(exam.questions) ? exam.questions : [];
+  const questionCount = questions.length || Number(exam.questionCount || 0);
   const submitted = subs[exam.id] && subs[exam.id][session.userId];
-  const live = now >= exam.start && now <= exam.end;
+  const live = now >= Number(exam.start) && now <= Number(exam.end);
   const minsUntil = Math.round((exam.start - now) / 60000);
   const countdownLabel = live ? '● Live now' : (minsUntil < 60 ? `in ${minsUntil}m` : minsUntil < 1440 ? `in ${Math.round(minsUntil/60)}h` : `in ${Math.round(minsUntil/1440)}d`);
   const startStr = new Date(exam.start).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 
   let actionBtn = '';
   if (submitted) {
-    actionBtn = exam.reviewEnabled
+    actionBtn = isReviewAvailable(exam)
       ? `<button class="btn btn-outline btn-sm" onclick="openReview('${exam.id}')">Review</button>`
-      : `<span class="badge badge-green badge-dot">Submitted</span>`;
-  } else if (live && exam.questions.length) {
+      : `<span class="badge badge-grey badge-dot">Submitted · review pending</span>`;
+  } else if (live && questions.length) {
     actionBtn = `<button class="btn btn-primary btn-sm" onclick="startExam('${exam.id}')">Enter exam</button>`;
   } else {
     actionBtn = `<button class="btn btn-outline btn-sm" disabled>${live?'No questions':'Not yet open'}</button>`;
@@ -145,7 +147,7 @@ function examCardHTML(exam) {
       <div class="exam-card-meta">
         <span>📅 ${startStr}</span>
         <span>⏱ ${exam.duration} min</span>
-        <span>📝 ${exam.questions.length} questions</span>
+        <span>📝 ${questionCount} questions</span>
       </div>
     </div>
     <div class="exam-card-actions">
@@ -153,4 +155,8 @@ function examCardHTML(exam) {
       ${actionBtn}
     </div>
   </div>`;
+}
+
+function isReviewAvailable(exam) {
+  return Boolean(exam.reviewEnabled) || Number(exam.end) <= Date.now();
 }

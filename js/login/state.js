@@ -20,5 +20,5 @@ function selectCreateRole(role, btn) {
 }
 
 function redirectForRole(role) {
-  window.location.href = role === 'admin' ? 'admin.html?v=20260627' : 'student.html?v=20260627';
+  window.location.href = role === 'admin' ? 'admin.html?v=20260717-1' : 'student.html?v=20260717-1';
 }

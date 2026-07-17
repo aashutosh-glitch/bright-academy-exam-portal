@@ -17,23 +17,32 @@ function initSharedData() {
 let session = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
-  const auth = await window.BrightAPI.me();
-  session = auth.user;
-  if (!session || session.role !== 'student') { window.location.href = 'index.html?v=20260627'; return; }
+  try {
+    const auth = await window.BrightAPI.me();
+    session = auth.user;
+    if (!session || session.role !== 'student') { window.location.href = 'index.html?v=20260627'; return; }
 
-  initSharedData();
-  document.getElementById('appShell').style.display = 'grid';
-  const initials = (session.name||'ST').split(' ').map(w=>w[0]).join('').toUpperCase().substr(0,2);
-  document.getElementById('sidebarAvatar').textContent = initials;
-  document.getElementById('sidebarName').textContent = session.name||'Student';
-  document.getElementById('welcomeLine').textContent = 'Welcome back, '+(session.name||'Student');
-  await syncExamsFromApiIfReady();
-  await syncAttemptsFromApiIfReady();
+    initSharedData();
+    document.getElementById('appShell').style.display = 'grid';
+    const initials = (session.name||'ST').split(' ').map(w=>w[0]).join('').toUpperCase().substr(0,2);
+    document.getElementById('sidebarAvatar').textContent = initials;
+    document.getElementById('sidebarName').textContent = session.name||'Student';
+    document.getElementById('welcomeLine').textContent = 'Welcome back, '+(session.name||'Student');
+    await syncExamsFromApiIfReady();
+    await syncAttemptsFromApiIfReady();
+    renderStudentPortal();
+  } catch(e) {
+    console.error('Student portal failed to load:', e);
+    showToast(e.message || 'Student portal could not load. Please refresh.', 'error');
+  }
+});
+
+function renderStudentPortal() {
   renderDashboardStats();
   renderDashExams();
   renderUpcoming();
   renderResultsPage();
-});
+}
 
 async function logout() {
   window.BrightAPI.logout().catch(()=>{});
@@ -59,7 +68,7 @@ function openProfileModal() {
   const subs = getSubmissions();
   const mySubs = Object.values(subs).map(examSubs => examSubs[session.userId]).filter(Boolean);
   const avg = mySubs.length ? (mySubs.reduce((sum, sub)=>sum+(sub.score||0), 0) / mySubs.length).toFixed(1)+'%' : '—';
-  const reviewCount = getExams().filter(exam => exam.reviewEnabled && subs[exam.id] && subs[exam.id][session.userId]).length;
+  const reviewCount = getExams().filter(exam => reviewAvailableForProfile(exam) && subs[exam.id] && subs[exam.id][session.userId]).length;
   const initials = (session.name||'ST').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
   const profile = session.profile || {};
   document.getElementById('profileBody').innerHTML = `
@@ -120,3 +129,7 @@ async function saveStudentProfile() {
   closeModal('profileModal');
 }
 function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+function reviewAvailableForProfile(exam) {
+  return Boolean(exam.reviewEnabled) || Number(exam.end) <= Date.now();
+}
