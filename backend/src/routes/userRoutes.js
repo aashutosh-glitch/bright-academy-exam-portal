@@ -3,6 +3,7 @@ import { prisma } from '../db/prisma.js';
 import { requireTeacherOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { badRequest, notFound } from '../utils/errors.js';
+import { assertGmailEmail } from '../utils/emailPolicy.js';
 import { assertStrongPassword, hashPassword } from '../utils/security.js';
 import { audit } from '../utils/audit.js';
 
@@ -60,7 +61,7 @@ function userInclude() {
 
 async function createManagedUser(body, actorId, request) {
   try { assertStrongPassword(body.password); } catch (error) { throw badRequest(error.message); }
-  const email = body.email.toLowerCase();
+  const email = assertGmailEmail(body.email);
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) throw badRequest(`Email already exists: ${email}`);
 
@@ -128,9 +129,10 @@ export async function registerUserRoutes(app, opts={}) {
     if (!existing) throw notFound('User not found');
 
     const role = body.role || existing.role;
+    const email = body.email ? assertGmailEmail(body.email) : '';
     const data = {
       ...(body.name ? { name: body.name } : {}),
-      ...(body.email ? { email: body.email.toLowerCase() } : {}),
+      ...(email ? { email } : {}),
       ...(body.role ? { role } : {}),
       ...(body.status ? { status: body.status } : {})
     };

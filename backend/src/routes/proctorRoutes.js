@@ -38,7 +38,7 @@ function proctorAttemptShape(attempt) {
     total,
     progress: total ? Math.round((answered / total) * 100) : 0,
     currentQuestion: metadata.currentQuestion || 1,
-    timeLeftMs: Math.max(0, attempt.serverEndAt.getTime() - now),
+    timeLeftMs: attempt.exam.timerEnabled ? Math.max(0, attempt.serverEndAt.getTime() - now) : null,
     violations: attempt.violationCount,
     events: attempt.proctorEvents.map(event => ({
       id: event.id,
@@ -71,11 +71,14 @@ export async function registerProctorRoutes(app, opts={}) {
   app.post(`${opts.prefix}/attempts/:attemptId/proctor-heartbeat`, { preHandler: requireAuth }, async (request) => {
     if (request.auth.user.role !== 'STUDENT') throw forbidden('Only students can emit proctor heartbeats');
     const body = validate(heartbeatSchema, request.body || {});
-    const attempt = await prisma.examAttempt.findUnique({ where: { id: request.params.attemptId } });
+    const attempt = await prisma.examAttempt.findUnique({
+      where: { id: request.params.attemptId },
+      include: { exam: { select: { timerEnabled: true } } }
+    });
     if (!attempt || attempt.userId !== request.auth.user.id) throw notFound('Attempt not found');
     if (!isActiveAttempt(attempt.status)) throw forbidden('Attempt is not active');
     const now = new Date();
-    if (attempt.serverEndAt <= now) {
+    if (attempt.exam.timerEnabled && attempt.serverEndAt <= now) {
       await finalizeAttempt(attempt.id, 'AUTO_SUBMITTED', now);
       throw forbidden('Attempt time has expired and was auto-submitted');
     }
@@ -100,11 +103,14 @@ export async function registerProctorRoutes(app, opts={}) {
   app.post(`${opts.prefix}/attempts/:attemptId/proctor-events`, { preHandler: requireAuth }, async (request) => {
     if (request.auth.user.role !== 'STUDENT') throw forbidden('Only students can emit proctor events');
     const body = validate(eventSchema, request.body);
-    const attempt = await prisma.examAttempt.findUnique({ where: { id: request.params.attemptId } });
+    const attempt = await prisma.examAttempt.findUnique({
+      where: { id: request.params.attemptId },
+      include: { exam: { select: { timerEnabled: true } } }
+    });
     if (!attempt || attempt.userId !== request.auth.user.id) throw notFound('Attempt not found');
     if (!isActiveAttempt(attempt.status)) throw forbidden('Attempt is not active');
     const now = new Date();
-    if (attempt.serverEndAt <= now) {
+    if (attempt.exam.timerEnabled && attempt.serverEndAt <= now) {
       await finalizeAttempt(attempt.id, 'AUTO_SUBMITTED', now);
       throw forbidden('Attempt time has expired and was auto-submitted');
     }

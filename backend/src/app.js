@@ -20,6 +20,7 @@ import { registerReviewRoutes } from './routes/reviewRoutes.js';
 import { registerProctorRoutes } from './routes/proctorRoutes.js';
 import { registerUserRoutes } from './routes/userRoutes.js';
 import { registerAuditRoutes } from './routes/auditRoutes.js';
+import { registerBrandingRoutes } from './routes/brandingRoutes.js';
 import { registerHealthRoutes } from './routes/healthRoutes.js';
 import { registerProctorSocket } from './websocket/proctorSocket.js';
 
@@ -63,7 +64,7 @@ export async function buildApp() {
     timeWindow: '1 minute',
     skipOnError: true
   };
-  if (redis.status === 'ready') rateLimitOptions.redis = redis;
+  if (env.nodeEnv === 'production' && redis.status === 'ready') rateLimitOptions.redis = redis;
   await app.register(rateLimit, rateLimitOptions);
   await app.register(websocket);
 
@@ -72,6 +73,7 @@ export async function buildApp() {
   app.setErrorHandler(errorHandler);
 
   await registerHealthRoutes(app);
+  await registerBrandingRoutes(app, { prefix: '/api/branding' });
   await registerAuthRoutes(app, { prefix: '/api/auth' });
   await registerProfileRoutes(app, { prefix: '/api/profile' });
   await registerExamRoutes(app, { prefix: '/api/exams' });

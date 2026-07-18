@@ -178,14 +178,24 @@ function openAttemptReview(examId, attemptId) {
         ${picked && !right ? '<span class="badge badge-red">Student</span>' : picked ? '<span class="badge badge-grey">Picked</span>' : ''}
       </div>`;
     }).join('');
+    const questionImageHTML = q.imageData
+      ? `<div class="answer-review-image"><img src="${escapeHTML(q.imageData)}" alt="Question attachment"></div>`
+      : '';
+    const remarkImageHTML = q.remarkImageData
+      ? `<img class="answer-remark-image" src="${escapeHTML(q.remarkImageData)}" alt="Teacher remark attachment">`
+      : '';
+    const remarkHTML = q.remark || q.remarkImageData
+      ? `<div class="answer-remark"><strong class="answer-remark-label">Teacher remark</strong>${q.remark ? escapeHTML(q.remark) : ''}${remarkImageHTML}</div>`
+      : '';
     return `<div class="answer-review-card">
       <div class="answer-review-head">
         <strong>Question ${index + 1}${String(q.type || '').toLowerCase()==='multi'?' · Multiple correct':''}</strong>
         ${badge}
       </div>
       <div class="answer-review-text">${escapeHTML(q.text)}</div>
+      ${questionImageHTML}
       <div class="answer-review-options">${optionsHTML}</div>
-      ${q.remark ? `<div class="answer-remark"><strong class="answer-remark-label">Teacher remark</strong>${escapeHTML(q.remark)}</div>` : ''}
+      ${remarkHTML}
     </div>`;
   }).join('');
 

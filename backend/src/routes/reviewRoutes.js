@@ -20,7 +20,6 @@ export async function registerReviewRoutes(app, opts={}) {
     if (request.auth.user.role === 'STUDENT') {
       if (!attempt) throw notFound('Submission not found');
       if (!isTerminalAttempt(attempt.status)) throw forbidden('Submit the exam before opening review');
-      if (exam.endAt > new Date() && !exam.reviewEnabled) throw forbidden('Review opens after the exam finishes');
     }
 
     return {
@@ -28,14 +27,17 @@ export async function registerReviewRoutes(app, opts={}) {
         id: exam.id,
         title: exam.title,
         subjectName: exam.subjectName,
+        timerEnabled: exam.timerEnabled,
         reviewEnabled: exam.reviewEnabled,
         questions: exam.questions.map(q => ({
           id: q.id,
           type: q.type,
           text: q.text,
+          imageData: q.imageData,
           options: q.options,
           correctKeys: q.correctKeys,
           remark: q.remark,
+          remarkImageData: q.remarkImageData,
           points: q.points
         }))
       },

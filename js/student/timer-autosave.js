@@ -1,5 +1,13 @@
 // ===================== TIMER =====================
 function startTimer() {
+  if (activeExam?.timerEnabled === false) {
+    clearInterval(timerInterval);
+    const timer = document.getElementById('examTimer');
+    const display = document.getElementById('timerDisplay');
+    if (display) display.textContent = 'No timer';
+    if (timer) timer.classList.remove('warning', 'danger');
+    return;
+  }
   const examEnd = activeAttempt?.serverEndAt || Math.min(activeExam.end, activeExam.start + activeExam.duration*60*1000);
   function tick() {
     const remaining = Math.max(0, examEnd - Date.now());

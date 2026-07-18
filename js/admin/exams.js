@@ -11,7 +11,7 @@ function renderExamPage() {
       <td>${e.subject}</td>
       <td>${statusBadge(e.status)}</td>
       <td class="table-muted">${startStr}</td>
-      <td>${e.duration} min</td>
+      <td>${e.timerEnabled === false ? 'No timer' : `${e.duration} min`}</td>
       <td><strong>${qCount}</strong> <button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${e.id}')">view</button></td>
       <td>${e.reviewEnabled?'<span class="badge badge-green badge-dot">Open</span>':'<span class="badge badge-grey badge-dot">Closed</span>'}</td>
       <td class="row-actions">
@@ -30,10 +30,13 @@ function openExamModal() {
   document.getElementById('newExamTitle').value = '';
   document.getElementById('newExamSubject').value = '';
   document.getElementById('newExamDuration').value = '60';
+  document.getElementById('newExamOpenAnytime').checked = true;
+  document.getElementById('newExamNoTimer').checked = false;
   document.getElementById('newExamStatus').value = 'draft';
   const now = new Date(); const later = new Date(now.getTime()+7*24*60*60*1000);
   document.getElementById('newExamStart').value = toLocal(later);
   document.getElementById('newExamEnd').value   = toLocal(new Date(later.getTime()+60*60*1000));
+  toggleExamTimerFields();
   document.getElementById('examModal').style.display = 'flex';
   setTimeout(()=>focusField('newExamTitle'), 50);
 }
@@ -46,14 +49,23 @@ function openEditExam(id) {
   document.getElementById('newExamTitle').value = exam.title;
   document.getElementById('newExamSubject').value = exam.subject;
   document.getElementById('newExamDuration').value = exam.duration;
+  document.getElementById('newExamOpenAnytime').checked = examIsOpenAnytime(exam);
+  document.getElementById('newExamNoTimer').checked = exam.timerEnabled === false;
   document.getElementById('newExamStatus').value = exam.status;
   document.getElementById('newExamStart').value = toLocal(new Date(exam.start));
   document.getElementById('newExamEnd').value   = toLocal(new Date(exam.end));
+  toggleExamTimerFields();
   document.getElementById('examModal').style.display = 'flex';
   setTimeout(()=>focusField('newExamTitle'), 50);
 }
 
 function toLocal(d) { return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); }
+
+function examIsOpenAnytime(exam) {
+  const now = Date.now();
+  const fourYears = 4 * 365 * 24 * 60 * 60 * 1000;
+  return Number(exam.start) <= now && Number(exam.end) >= now + fourYears;
+}
 
 function examDatesAreReasonable(start, end) {
   const currentYear = new Date().getFullYear();
@@ -64,14 +76,40 @@ function examDatesAreReasonable(start, end) {
   return startYear >= minYear && startYear <= maxYear && endYear >= minYear && endYear <= maxYear;
 }
 
+function toggleExamTimerFields() {
+  const noTimer = document.getElementById('newExamNoTimer')?.checked;
+  const openAnytime = document.getElementById('newExamOpenAnytime')?.checked;
+  const durationEl = document.getElementById('newExamDuration');
+  const startEl = document.getElementById('newExamStart');
+  const endEl = document.getElementById('newExamEnd');
+  if (durationEl) durationEl.disabled = Boolean(noTimer);
+  [startEl, endEl].forEach(el => {
+    if (el) el.disabled = Boolean(openAnytime);
+  });
+  if (openAnytime) {
+    if (durationEl) durationEl.value = durationEl.value || '60';
+    const now = new Date();
+    if (startEl) startEl.value = toLocal(new Date(now.getTime() - 60000));
+    if (endEl) endEl.value = toLocal(new Date(now.getTime() + 5 * 365 * 24 * 60 * 60 * 1000));
+  }
+}
+
 async function saveExam() {
   const title    = document.getElementById('newExamTitle').value.trim();
   const subject  = document.getElementById('newExamSubject').value.trim();
-  const duration = parseInt(document.getElementById('newExamDuration').value);
-  const start    = new Date(document.getElementById('newExamStart').value).getTime();
-  const end      = new Date(document.getElementById('newExamEnd').value).getTime();
+  const timerEnabled = !document.getElementById('newExamNoTimer')?.checked;
+  const openAnytime = document.getElementById('newExamOpenAnytime')?.checked;
+  const duration = parseInt(document.getElementById('newExamDuration').value) || 60;
+  let start    = new Date(document.getElementById('newExamStart').value).getTime();
+  let end      = new Date(document.getElementById('newExamEnd').value).getTime();
   const status   = document.getElementById('newExamStatus').value;
   const editId   = document.getElementById('editExamId').value;
+
+  if (openAnytime) {
+    const now = Date.now();
+    start = now - 60000;
+    end = now + 5 * 365 * 24 * 60 * 60 * 1000;
+  }
 
   if (!title||!subject||!duration||!start||!end) { showToast('Please fill all required fields.','error'); return; }
   if (!examDatesAreReasonable(start, end)) { showToast('Please check the exam year. The date looks invalid.','error'); return; }
@@ -83,6 +121,7 @@ async function saveExam() {
     title,
     subject,
     duration,
+    timerEnabled,
     status,
     reviewEnabled: existing ? !!existing.reviewEnabled : false,
     start,

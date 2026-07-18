@@ -3,6 +3,7 @@ import { prisma } from '../db/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { audit } from '../utils/audit.js';
+import { assertGmailEmail } from '../utils/emailPolicy.js';
 
 const profileSchema = z.object({
   name: z.string().min(2).max(120),
@@ -27,12 +28,13 @@ export async function registerProfileRoutes(app, opts={}) {
   app.patch(opts.prefix, { preHandler: requireAuth }, async (request) => {
     const body = validate(profileSchema, request.body);
     const userId = request.auth.user.id;
+    const email = assertGmailEmail(body.email);
 
     const updated = await prisma.user.update({
       where: { id: userId },
       data: {
         name: body.name,
-        email: body.email.toLowerCase(),
+        email,
         studentProfile: request.auth.user.role === 'STUDENT' ? {
           upsert: {
             create: {

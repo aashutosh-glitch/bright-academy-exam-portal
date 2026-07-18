@@ -89,3 +89,54 @@
 .question-add-more-btn {
   margin-top: 14px;
 }
+
+.question-image-editor {
+  margin-top: 12px;
+}
+
+.question-dropzone {
+  border: 1.5px dashed var(--grey-300);
+  border-radius: var(--radius-md);
+  background: var(--white);
+  cursor: pointer;
+  padding: 14px;
+  transition: border-color .12s, background .12s;
+}
+
+.question-dropzone:hover,
+.question-dropzone.drag-over {
+  border-color: var(--red-500);
+  background: var(--red-50);
+}
+
+.question-dropzone.has-image {
+  border-style: solid;
+}
+
+.question-dropzone-copy {
+  color: var(--text-primary);
+  font-size: .86rem;
+  font-weight: 700;
+}
+
+.question-dropzone-sub {
+  color: var(--text-muted);
+  font-size: .74rem;
+  line-height: 1.45;
+  margin-top: 3px;
+}
+
+.question-image-preview {
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.question-image-preview img {
+  max-width: 220px;
+  max-height: 150px;
+  object-fit: contain;
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+}

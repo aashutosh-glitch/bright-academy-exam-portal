@@ -33,28 +33,33 @@ function normalizeQuestion(question) {
   return {
     id: question.id,
     text: question.text,
+    imageData: question.imageData || '',
     type: String(question.type || 'single').toLowerCase(),
     options: question.options || {},
     correctKeys: question.correctKeys || [],
     remark: question.remark || '',
+    remarkImageData: question.remarkImageData || '',
     points: question.points || 1,
     sortOrder: question.sortOrder || 0
   };
 }
 
 function normalizeExam(exam) {
-  const questions = (exam.questions || []).map(normalizeQuestion);
+  const hasQuestions = Array.isArray(exam.questions);
+  const questions = hasQuestions ? exam.questions.map(normalizeQuestion) : undefined;
   return {
     id: exam.id,
     title: exam.title,
     subject: exam.subject || exam.subjectName || '',
     duration: exam.duration || exam.durationMinutes || 60,
+    timerEnabled: exam.timerEnabled !== false,
     status: normalizeStatus(exam.status),
     reviewEnabled: Boolean(exam.reviewEnabled),
     start: exam.start || Date.parse(exam.startAt),
     end: exam.end || Date.parse(exam.endAt),
     questions,
-    questionCount: Number(exam.questionCount || questions.length || 0)
+    questionsLoaded: hasQuestions,
+    questionCount: Number(exam.questionCount || questions?.length || 0)
   };
 }
 
@@ -63,6 +68,7 @@ function examPayload(exam) {
     title: exam.title,
     subjectName: exam.subject,
     durationMinutes: Number(exam.duration),
+    timerEnabled: exam.timerEnabled !== false,
     startAt: new Date(Number(exam.start)).toISOString(),
     endAt: new Date(Number(exam.end)).toISOString(),
     status: apiStatus(exam.status),
@@ -73,10 +79,12 @@ function examPayload(exam) {
 function questionPayload(question) {
   const payload = {
     text: question.text,
+    imageData: question.imageData || '',
     type: String(question.type || 'single').toUpperCase(),
     options: question.options,
     correctKeys: question.correctKeys,
     remark: question.remark || '',
+    remarkImageData: question.remarkImageData || '',
     points: question.points || 1
   };
   if (question.sortOrder !== undefined) payload.sortOrder = Number(question.sortOrder);

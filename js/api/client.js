@@ -116,6 +116,7 @@ window.BrightAPI = {
       ...result.exam,
       status: 'PUBLISHED',
       reviewEnabled: Boolean(result.exam?.reviewEnabled),
+      timerEnabled: result.exam?.timerEnabled !== false,
       startAt: result.exam?.startAt || new Date().toISOString(),
       endAt: result.exam?.endAt || result.attempt.serverEndAt
     });
@@ -212,6 +213,17 @@ window.BrightAPI = {
   async forceLogoutUser(id) {
     if (!await apiAuthenticated()) throw new Error('Backend login is required.');
     return apiRequest(`/users/${id}/force-logout`, { method: 'POST' });
+  },
+
+  async getBranding() {
+    const result = await apiRequest('/branding');
+    return { branding: result.branding };
+  },
+
+  async saveBranding(branding) {
+    await requireBackendAuth();
+    const result = await apiRequest('/branding', { method: 'PATCH', body: branding });
+    return { branding: result.branding };
   },
 
   async bulkCreateUsers(users) {

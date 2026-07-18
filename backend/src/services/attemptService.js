@@ -43,7 +43,8 @@ export async function autoSubmitExpiredAttempts(where={}, now=new Date()) {
     where: {
       ...where,
       status: { in: ACTIVE_STATUSES },
-      serverEndAt: { lte: now }
+      serverEndAt: { lte: now },
+      exam: { is: { timerEnabled: true } }
     },
     select: { id: true }
   });

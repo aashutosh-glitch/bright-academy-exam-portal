@@ -25,7 +25,6 @@ async function openReview(examId) {
     const data = getSharedData();
     exam = data.exams.find(e => e.id === examId);
     if (!exam) return;
-    if (!exam.reviewEnabled) { showToast('Review is not yet enabled by your teacher.','warning'); return; }
     sub = (data.submissions[examId]||{})[session.userId];
     if (!sub) { showToast('No submission found for this exam.','error'); return; }
   }
@@ -80,10 +79,19 @@ async function openReview(examId) {
       </div>`;
     }).join('');
 
-    const remarkHTML = q.remark ? `
+    const questionImageHTML = q.imageData
+      ? `<div class="review-question-image"><img src="${escapeAttr(q.imageData)}" alt="Question attachment"></div>`
+      : '';
+
+    const remarkImageHTML = q.remarkImageData
+      ? `<img class="review-remark-image" src="${escapeAttr(q.remarkImageData)}" alt="Teacher explanation attachment">`
+      : '';
+
+    const remarkHTML = q.remark || q.remarkImageData ? `
       <div class="review-remark-box">
         <div class="review-remark-label">Teacher's explanation / remark</div>
-        <div class="review-remark-text">${escapeHTML(q.remark)}</div>
+        ${q.remark ? `<div class="review-remark-text">${escapeHTML(q.remark)}</div>` : ''}
+        ${remarkImageHTML}
       </div>` : '';
 
     return `<div class="review-question-card ${result}">
@@ -92,6 +100,7 @@ async function openReview(examId) {
         ${resultBadge}
       </div>
       <div class="review-q-text">${escapeHTML(q.text)}</div>
+      ${questionImageHTML}
       <div class="review-options">${optionsHTML}</div>
       ${remarkHTML}
     </div>`;
@@ -104,4 +113,8 @@ function closeReview() {
 
 function escapeHTML(value) {
   return String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+
+function escapeAttr(value) {
+  return escapeHTML(value);
 }

@@ -21,7 +21,8 @@ async function startExam(examId) {
       activeExam = {
         ...activeExam,
         ...result.exam,
-        reviewEnabled: activeExam.reviewEnabled
+        reviewEnabled: result.exam.reviewEnabled !== undefined ? result.exam.reviewEnabled : activeExam.reviewEnabled,
+        timerEnabled: result.exam.timerEnabled !== false
       };
       activeAttempt = result.attempt;
       answers = activeAttempt.answers || {};
@@ -59,6 +60,13 @@ function renderQuestion() {
   const q = activeExam.questions[currentQ];
   document.getElementById('questionNumber').textContent = `Question ${currentQ+1} of ${activeExam.questions.length}`;
   document.getElementById('questionText').textContent = q.text;
+  const imageWrap = document.getElementById('questionImageWrap');
+  if (imageWrap) {
+    imageWrap.innerHTML = q.imageData
+      ? `<img class="question-asset-image" src="${q.imageData}" alt="Question attachment">`
+      : '';
+    imageWrap.style.display = q.imageData ? 'block' : 'none';
+  }
   document.getElementById('totalCount').textContent = activeExam.questions.length;
   document.getElementById('answeredCount').textContent = Object.keys(answers).filter(k => {
     const a = answers[k]; return Array.isArray(a) ? a.length > 0 : !!a;

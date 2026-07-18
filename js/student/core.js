@@ -131,5 +131,5 @@ async function saveStudentProfile() {
 function closeModal(id) { document.getElementById(id).style.display = 'none'; }
 
 function reviewAvailableForProfile(exam) {
-  return Boolean(exam.reviewEnabled) || Number(exam.end) <= Date.now();
+  return true;
 }

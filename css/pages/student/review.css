@@ -99,6 +99,25 @@
   margin-bottom: 14px;
 }
 
+.review-question-image {
+  margin-bottom: 14px;
+}
+
+.review-question-image img,
+.review-remark-image {
+  display: block;
+  max-width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--white);
+}
+
+.review-remark-image {
+  margin-top: 10px;
+}
+
 .review-options {
   display: flex;
   flex-direction: column;

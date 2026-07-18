@@ -8,12 +8,20 @@ import { audit } from '../utils/audit.js';
 const questionSchema = z.object({
   type: z.enum(['SINGLE', 'MULTI']).default('SINGLE'),
   text: z.string().min(3).max(4000),
+  imageData: imageDataSchema().optional().nullable(),
   options: z.record(z.string().min(1).max(8), z.string().min(1).max(1000)),
   correctKeys: z.array(z.string().min(1).max(8)).min(1),
   remark: z.string().max(4000).optional().nullable(),
+  remarkImageData: imageDataSchema().optional().nullable(),
   points: z.number().int().min(1).max(100).default(1),
   sortOrder: z.number().int().min(0).default(0)
 });
+
+function imageDataSchema() {
+  return z.string()
+    .max(1_500_000, 'Image must be under 1.5 MB after compression')
+    .refine(value => !value || /^data:image\/(png|jpe?g|webp);base64,/i.test(value), 'Image must be PNG, JPG, JPEG, or WEBP');
+}
 
 function validateCorrectKeys(body) {
   const optionKeys = Object.keys(body.options);

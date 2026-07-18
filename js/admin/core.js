@@ -124,7 +124,15 @@ function upsertExamLocal(exam) {
   const data = getData();
   if (!data.exams) data.exams = [];
   const existing = data.exams.find(item => item.id === exam.id);
-  const merged = { ...(existing || {}), ...exam, questions: exam.questions || existing?.questions || [] };
+  const incomingHasQuestions = exam.questionsLoaded === true || Array.isArray(exam.questions);
+  const preservedQuestions = existing?.questions || [];
+  const merged = {
+    ...(existing || {}),
+    ...exam,
+    questions: incomingHasQuestions ? (exam.questions || []) : preservedQuestions,
+    questionCount: incomingHasQuestions ? Number(exam.questionCount || exam.questions?.length || 0) : Number(existing?.questionCount || preservedQuestions.length || 0)
+  };
+  delete merged.questionsLoaded;
   data.exams = [merged, ...data.exams.filter(item => item.id !== exam.id)];
   saveSharedData(data);
   return merged;
@@ -147,7 +155,11 @@ async function syncExamsFromApiIfReady() {
     if (!await window.BrightAPI.isReady()) return false;
     const result = await window.BrightAPI.listExams();
     const data = getData();
-    data.exams = result.exams || [];
+    data.exams = (result.exams || []).map(exam => {
+      const normalized = { ...exam, questions: exam.questions || [] };
+      delete normalized.questionsLoaded;
+      return normalized;
+    });
     saveSharedData(data);
     return true;
   } catch(e) {

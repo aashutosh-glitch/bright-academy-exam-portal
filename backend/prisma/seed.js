@@ -12,10 +12,10 @@ function requiredSeedEnv(name) {
 }
 
 async function main() {
-  const adminEmail = process.env.SEED_ADMIN_EMAIL || 'teacher@brightacademy.edu.np';
+  const adminEmail = process.env.SEED_ADMIN_EMAIL || 'teacher.brightacademy@gmail.com';
   const adminPassword = requiredSeedEnv('SEED_ADMIN_PASSWORD');
   const adminName = process.env.SEED_ADMIN_NAME || 'Dr. A. Sharma';
-  const studentEmail = process.env.SEED_STUDENT_EMAIL || 'student@brightacademy.edu.np';
+  const studentEmail = process.env.SEED_STUDENT_EMAIL || 'student.brightacademy@gmail.com';
   const studentPassword = requiredSeedEnv('SEED_STUDENT_PASSWORD');
   const studentName = process.env.SEED_STUDENT_NAME || 'Priya Thapa';
 

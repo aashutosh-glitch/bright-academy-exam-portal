@@ -85,7 +85,7 @@ async function doSubmit() {
 
 function canOpenSubmittedReview() {
   if (!activeExam) return false;
-  return Boolean(activeExam.reviewEnabled) || Number(activeExam.end) <= Date.now();
+  return true;
 }
 
 async function computeSHA256(str) {
@@ -102,7 +102,7 @@ function closeExam() {
 function openSubmittedReview() {
   if (!activeExam) return;
   if (!canOpenSubmittedReview()) {
-    showToast('Review opens after the exam finishes.', 'warning');
+    showToast('Submit the exam before opening review.', 'warning');
     return;
   }
   document.getElementById('submittedModal').style.display='none';

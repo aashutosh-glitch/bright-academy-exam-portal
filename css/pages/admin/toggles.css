@@ -63,6 +63,13 @@
   transform:translateX(18px);
 }
 
+.exam-timer-toggle {
+  border:1px solid var(--grey-200);
+  border-radius:var(--radius-md);
+  margin:6px 0 14px;
+  padding:12px 14px;
+}
+
 @media (max-width: 900px) {
   .analytics-row,
   .question-bank-layout {

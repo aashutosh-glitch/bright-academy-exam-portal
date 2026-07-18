@@ -70,6 +70,7 @@ model User {
   createdExams    Exam[]        @relation("ExamCreatedBy")
   attempts        ExamAttempt[]
   auditLogs       AuditLog[]    @relation("AuditActor")
+  updatedBrandSettings BrandSetting[]
 
   @@index([role, status])
 }
@@ -130,6 +131,7 @@ model Exam {
   subjectId       String?
   subjectName     String
   durationMinutes Int
+  timerEnabled    Boolean       @default(true)
   status          ExamStatus    @default(DRAFT)
   reviewEnabled   Boolean       @default(false)
   startAt         DateTime
@@ -153,9 +155,11 @@ model Question {
   examId       String
   type         QuestionType @default(SINGLE)
   text         String
+  imageData    String?
   options      Json
   correctKeys  String[]
   remark       String?
+  remarkImageData String?
   points       Int          @default(1)
   sortOrder    Int          @default(0)
   createdAt    DateTime     @default(now())
@@ -239,4 +243,14 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([entityType, entityId])
   @@index([action, createdAt])
+}
+
+model BrandSetting {
+  id          String   @id @default("default")
+  settings    Json
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 }

@@ -14,17 +14,17 @@
   <!-- Left panel -->
   <div class="login-left">
     <div class="brand">
-      <img class="hero-brand-logo" src="logo.png?v=20260627" alt="Bright Academy">
+      <img class="hero-brand-logo" data-brand-logo src="logo.png?v=20260627" alt="Bright Academy">
     </div>
     <div class="hero-block">
-      <div class="hero-eyebrow">Secure · Proctored · Verifiable</div>
-      <h1 class="hero-title">Excellence in<br>academic evaluation.</h1>
-      <p class="hero-sub">Bright Academy's secure examination platform. Server-authoritative timing, cryptographic submission integrity, and real-time proctoring — built for high-stakes assessments.</p>
+      <div class="hero-eyebrow" data-brand="login-eyebrow">Secure · Proctored · Verifiable</div>
+      <h1 class="hero-title" data-brand="login-title">Excellence in<br>academic evaluation.</h1>
+      <p class="hero-sub" data-brand="login-subtitle">Bright Academy's secure examination platform. Server-authoritative timing, cryptographic submission integrity, and real-time proctoring — built for high-stakes assessments.</p>
     </div>
     <div class="stat-strip">
-      <div class="stat-item"><span class="stat-n">SHA-256</span><span class="stat-l">Submission hashing</span></div>
-      <div class="stat-item"><span class="stat-n">Live</span><span class="stat-l">Proctor dashboard</span></div>
-      <div class="stat-item"><span class="stat-n">Review</span><span class="stat-l">With teacher remarks</span></div>
+      <div class="stat-item" data-brand-stat><span class="stat-n" data-brand-stat-label>SHA-256</span><span class="stat-l" data-brand-stat-text>Submission hashing</span></div>
+      <div class="stat-item" data-brand-stat><span class="stat-n" data-brand-stat-label>Live</span><span class="stat-l" data-brand-stat-text>Proctor dashboard</span></div>
+      <div class="stat-item" data-brand-stat><span class="stat-n" data-brand-stat-label>Review</span><span class="stat-l" data-brand-stat-text>With teacher remarks</span></div>
     </div>
   </div>
 
@@ -33,12 +33,12 @@
     <!-- Login card -->
     <div class="login-card" id="loginCard">
       <div class="login-card-header">
-        <img class="login-card-logo" src="logo.png?v=20260627" alt="Bright Academy">
+        <img class="login-card-logo" data-brand-logo src="logo.png?v=20260627" alt="Bright Academy">
         <div class="lock-icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </div>
-        <h2>Sign in to your portal</h2>
-        <p>Use your Bright Academy Google account to continue.</p>
+        <h2 data-brand="sign-in-title">Sign in to your portal</h2>
+        <p data-brand="sign-in-subtitle">Use your Gmail account to continue.</p>
       </div>
 
       <div class="role-selector">
@@ -54,12 +54,12 @@
 
       <div class="domain-info">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-        Only <strong>@brightacademy.edu.np</strong> accounts are permitted
+        Only <strong>@gmail.com</strong> accounts are permitted
       </div>
 
       <div class="password-login">
         <label class="login-label" for="loginEmail">Email</label>
-        <input class="login-input" id="loginEmail" type="email" autocomplete="username" placeholder="name@brightacademy.edu.np">
+        <input class="login-input" id="loginEmail" type="email" autocomplete="username" placeholder="name@gmail.com">
         <label class="login-label" for="loginPassword">Password</label>
         <input class="login-input" id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password">
         <button class="google-btn real-login-btn" onclick="loginWithPassword()">Sign in</button>
@@ -69,7 +69,7 @@
         <span>By signing in you agree to the</span>
         <a href="#">Examination Policy</a>
         <span>&</span>
-        <a href="https://brightacademy.edu.np" target="_blank">brightacademy.edu.np</a>
+        <a href="https://brightacademy.edu.np" target="_blank" data-brand="footer-link">brightacademy.edu.np</a>
         <span class="footer-break"></span>
         <button class="link-button" onclick="showCreateAccount()">Create ID</button>
       </div>
@@ -78,12 +78,12 @@
     <!-- Create ID card -->
     <div class="login-card is-hidden" id="createCard">
       <div class="login-card-header">
-        <img class="login-card-logo" src="logo.png?v=20260627" alt="Bright Academy">
+        <img class="login-card-logo" data-brand-logo src="logo.png?v=20260627" alt="Bright Academy">
         <div class="lock-icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         </div>
-        <h2>Create Bright Academy ID</h2>
-        <p>Register a student account for the examination portal.</p>
+        <h2 data-brand="create-title">Create Bright Academy ID</h2>
+        <p data-brand="create-subtitle">Register a student account for the examination portal.</p>
       </div>
 
       <div class="role-selector">
@@ -94,7 +94,7 @@
         <label class="login-label" for="createName">Full name</label>
         <input class="login-input" id="createName" autocomplete="name" placeholder="Full name">
         <label class="login-label" for="createEmail">Email</label>
-        <input class="login-input" id="createEmail" type="email" autocomplete="username" placeholder="name@brightacademy.edu.np">
+        <input class="login-input" id="createEmail" type="email" autocomplete="username" placeholder="name@gmail.com">
         <label class="login-label" for="createPassword">Password</label>
         <input class="login-input" id="createPassword" type="password" autocomplete="new-password" placeholder="At least 10 characters">
         <div class="create-grid">
@@ -117,6 +117,7 @@
 </div>
 <div class="toast-area"></div>
 <script src="js/frontend-config.js?v=20260717-render-1"></script>
+<script src="js/branding.js?v=20260718-1"></script>
 <script src="js/api/http.js?v=20260629-2"></script>
 <script src="js/api/user-normalizers.js?v=20260629-2"></script>
 <script src="js/api/payloads.js?v=20260629-2"></script>
@@ -124,7 +125,7 @@
 <script src="js/api/client.js?v=20260629-2"></script>
 <script src="js/login/state.js?v=20260717-1"></script>
 <script src="js/login/auth.js?v=20260629-2"></script>
-<script src="js/login/create-account.js?v=20260629-2"></script>
+<script src="js/login/create-account.js?v=20260718-1"></script>
 <script src="js/login/ui.js?v=20260629-2"></script>
 <script src="js/login/auto-redirect.js?v=20260629-2"></script>
 </body>

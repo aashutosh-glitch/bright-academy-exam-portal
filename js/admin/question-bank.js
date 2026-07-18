@@ -2,6 +2,7 @@
 let qFilter = '';
 let questionDraftIds = [];
 let questionDraftCounter = 0;
+let questionSaveInFlight = false;
 
 function populateExamDropdowns() {
   const exams = getExams();
@@ -63,7 +64,7 @@ function renderQuestionBank() {
   const countEl = document.getElementById('qBankCount');
   if (titleEl) titleEl.textContent = selectedExam ? selectedExam.title : 'Select an exam folder';
   if (metaEl) metaEl.textContent = selectedExam
-    ? `${selectedExam.subject} · ${selectedExam.duration} min · ${selectedExam.status}`
+    ? `${selectedExam.subject} · ${selectedExam.timerEnabled === false ? 'No timer' : `${selectedExam.duration} min`} · ${selectedExam.status}`
     : 'Create an exam first, then questions can be added inside its folder.';
   if (addBtn) addBtn.disabled = !selectedExam;
   if (editExamBtn) editExamBtn.disabled = !selectedExam;
@@ -87,6 +88,7 @@ function renderQuestionBank() {
       <td class="mono-muted">${i+1}</td>
       <td class="question-text-cell">
         <div class="question-text-line">${q.text}</div>
+        ${q.imageData ? '<div class="question-asset-note">Question image attached</div>' : ''}
         <div class="question-options-line">${Object.entries(q.options).map(([k,v])=>`${k}: ${v}`).join(' · ')}</div>
       </td>
       <td><span class="badge ${q.type==='multi'?'badge-blue':'badge-grey'}">${q.type==='multi'?'Multi':'Single'}</span></td>
@@ -98,6 +100,7 @@ function renderQuestionBank() {
         ${q.remark
           ? `<span class="question-remark-preview" title="${q.remark}">${q.remark.substr(0,50)}…</span>`
           : '<span class="question-no-remark">No remark</span>'}
+        ${q.remarkImageData ? '<span class="question-asset-note">Review image attached</span>' : ''}
       </td>
       <td class="row-actions">
         <button class="btn btn-ghost btn-sm" onclick="openEditQuestion('${q.examId}','${q.id}')">Edit</button>
@@ -116,6 +119,8 @@ function questionDraftTemplate(draftId, number, question={}) {
   const type = question.type || 'single';
   const options = question.options || {};
   const correctKeys = question.correctKeys || ['A'];
+  const imageData = question.imageData || '';
+  const remarkImageData = question.remarkImageData || '';
   const removeButton = questionDraftIds.length > 1
     ? `<button class="btn btn-ghost btn-sm force-logout-btn" onclick="removeQuestionDraft('${draftId}')">Remove</button>`
     : '';
@@ -153,6 +158,8 @@ function questionDraftTemplate(draftId, number, question={}) {
       <textarea class="input-field" id="qText_${draftId}" rows="3" placeholder="Enter the question...">${escapeHTML(question.text || '')}</textarea>
     </div>
 
+    ${questionImageUploadTemplate(draftId, 'imageData', 'Question image / table screenshot', imageData)}
+
     <div class="options-editor-label">Answer options</div>
     <div class="options-editor-grid">${optionRows}</div>
 
@@ -174,7 +181,71 @@ function questionDraftTemplate(draftId, number, question={}) {
       <label class="input-label">Teacher's explanation / remark (shown after exam in review)</label>
       <textarea class="remark-editor-area" id="qRemark_${draftId}" placeholder="Explain why the correct answer(s) are right. This will be shown to students during paper review if review is enabled...">${escapeHTML(question.remark || '')}</textarea>
     </div>
+
+    ${questionImageUploadTemplate(draftId, 'remarkImageData', 'Review explanation image', remarkImageData)}
   </section>`;
+}
+
+function questionImageUploadTemplate(draftId, field, label, value='') {
+  const inputId = `${field}_${draftId}`;
+  const fileId = `${field}File_${draftId}`;
+  const hasImage = Boolean(value);
+  return `<div class="input-group question-image-editor">
+    <label class="input-label">${label}</label>
+    <input type="hidden" id="${inputId}" value="${escapeAttr(value)}">
+    <input class="is-hidden" type="file" accept="image/png,image/jpeg,image/webp" id="${fileId}" onchange="handleQuestionImageFile('${draftId}','${field}',this.files && this.files[0])">
+    <div class="question-dropzone ${hasImage ? 'has-image' : ''}" onclick="document.getElementById('${fileId}').click()" ondragover="event.preventDefault();this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="handleQuestionImageDrop(event,'${draftId}','${field}')">
+      <div class="question-dropzone-copy">${hasImage ? 'Replace image' : 'Drop screenshot here or click to upload'}</div>
+      <div class="question-dropzone-sub">PNG, JPG, or WEBP. Best for accounting tables, diagrams, and worked-solution photos.</div>
+    </div>
+    <div class="question-image-preview" id="${field}Preview_${draftId}" style="${hasImage ? '' : 'display:none'}">
+      ${hasImage ? `<img src="${escapeAttr(value)}" alt="${escapeHTML(label)}">` : ''}
+      <button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="clearQuestionImage('${draftId}','${field}')">Remove image</button>
+    </div>
+  </div>`;
+}
+
+function escapeAttr(value) {
+  return String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+
+function handleQuestionImageDrop(event, draftId, field) {
+  event.preventDefault();
+  event.currentTarget.classList.remove('drag-over');
+  const file = event.dataTransfer?.files?.[0];
+  handleQuestionImageFile(draftId, field, file);
+}
+
+function handleQuestionImageFile(draftId, field, file) {
+  if (!file) return;
+  if (!/^image\/(png|jpe?g|webp)$/i.test(file.type)) {
+    showToast('Please upload PNG, JPG, JPEG, or WEBP image.', 'error');
+    return;
+  }
+  if (file.size > 1_500_000) {
+    showToast('Image is too large. Please keep it under 1.5 MB.', 'error');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => setQuestionImage(draftId, field, String(reader.result || ''));
+  reader.onerror = () => showToast('Could not read image file.', 'error');
+  reader.readAsDataURL(file);
+}
+
+function setQuestionImage(draftId, field, dataUrl) {
+  const input = document.getElementById(`${field}_${draftId}`);
+  const preview = document.getElementById(`${field}Preview_${draftId}`);
+  if (input) input.value = dataUrl;
+  if (preview) {
+    preview.style.display = dataUrl ? 'flex' : 'none';
+    preview.innerHTML = dataUrl
+      ? `<img src="${escapeAttr(dataUrl)}" alt="Question attachment"><button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="clearQuestionImage('${draftId}','${field}')">Remove image</button>`
+      : '';
+  }
+}
+
+function clearQuestionImage(draftId, field) {
+  setQuestionImage(draftId, field, '');
 }
 
 function bindQuestionDraftEnterFlow(draftId) {
@@ -234,6 +305,8 @@ function updateCorrectKeyUI(draftId) {
 function getDraftQuestionData(draftId, index, opts={}) {
   const text = document.getElementById(`qText_${draftId}`)?.value.trim() || '';
   const remark = document.getElementById(`qRemark_${draftId}`)?.value.trim() || '';
+  const imageData = document.getElementById(`imageData_${draftId}`)?.value || '';
+  const remarkImageData = document.getElementById(`remarkImageData_${draftId}`)?.value || '';
   const type = document.getElementById(`qType_${draftId}`)?.value || 'single';
   const options = {};
   ['A','B','C','D'].forEach(key => {
@@ -244,7 +317,7 @@ function getDraftQuestionData(draftId, index, opts={}) {
     const correctKeys = type === 'single'
       ? [document.getElementById(`correctKeySingle_${draftId}`)?.value || 'A']
       : ['A','B','C','D'].filter(key => document.getElementById(`ck_${draftId}_${key}`)?.checked);
-    return { text, type, options, correctKeys, remark };
+    return { text, type, options, correctKeys, remark, imageData, remarkImageData };
   }
 
   const label = `Question ${index + 1}`;
@@ -260,7 +333,7 @@ function getDraftQuestionData(draftId, index, opts={}) {
     if (correctKeys.length < 2) throw new Error(`${label}: select at least 2 correct answers for a multi-answer question.`);
   }
 
-  return { text, type, options, correctKeys, remark };
+  return { text, type, options, correctKeys, remark, imageData, remarkImageData };
 }
 
 function collectQuestionDraftValues(opts={}) {
@@ -305,8 +378,10 @@ function openEditQuestion(examId, qId) {
 }
 
 async function saveQuestion() {
+  if (questionSaveInFlight) return;
   const examId = document.getElementById('qExamAssign').value;
   const editId = document.getElementById('editQuestionId').value;
+  const saveBtn = document.getElementById('saveQuestionBtn');
 
   if (!examId) { showToast('Please select an exam.','error'); return; }
 
@@ -323,6 +398,12 @@ async function saveQuestion() {
   if (!draftQuestions.length) { showToast('Add at least one question.','error'); return; }
 
   try {
+    questionSaveInFlight = true;
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.dataset.originalText = saveBtn.textContent;
+      saveBtn.textContent = editId ? 'Saving...' : 'Saving questions...';
+    }
     const baseOrder = (exam.questions || []).length;
     let savedCount = 0;
     for (const [index, question] of draftQuestions.entries()) {
@@ -347,6 +428,13 @@ async function saveQuestion() {
       : `${savedCount} question${savedCount!==1?'s':''} added to "${exam.title}".`, 'success');
   } catch(e) {
     showToast(e.message || 'Could not save question.', 'error');
+  } finally {
+    questionSaveInFlight = false;
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = saveBtn.dataset.originalText || 'Save Question';
+      delete saveBtn.dataset.originalText;
+    }
   }
 }
 

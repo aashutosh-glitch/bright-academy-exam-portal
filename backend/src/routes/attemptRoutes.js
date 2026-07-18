@@ -20,7 +20,8 @@ function studentQuestionShape(question) {
     text: question.text,
     options: question.options,
     points: question.points,
-    sortOrder: question.sortOrder
+    sortOrder: question.sortOrder,
+    imageData: question.imageData
   };
 }
 
@@ -61,6 +62,7 @@ function attemptResultShape(attempt) {
       title: attempt.exam.title,
       subjectName: attempt.exam.subjectName,
       durationMinutes: attempt.exam.durationMinutes,
+      timerEnabled: attempt.exam.timerEnabled,
       startAt: attempt.exam.startAt,
       endAt: attempt.exam.endAt,
       reviewEnabled: attempt.exam.reviewEnabled,
@@ -90,14 +92,17 @@ function staffAttemptShape(attempt) {
       title: attempt.exam.title,
       subjectName: attempt.exam.subjectName,
       durationMinutes: attempt.exam.durationMinutes,
+      timerEnabled: attempt.exam.timerEnabled,
       reviewEnabled: attempt.exam.reviewEnabled,
       questions: attempt.exam.questions.map(question => ({
         id: question.id,
         type: question.type,
         text: question.text,
+        imageData: question.imageData,
         options: question.options,
         correctKeys: question.correctKeys,
         remark: question.remark,
+        remarkImageData: question.remarkImageData,
         points: question.points,
         sortOrder: question.sortOrder
       }))
@@ -145,17 +150,19 @@ export async function registerAttemptRoutes(app, opts={}) {
       include: { questions: { orderBy: { sortOrder: 'asc' } } }
     });
     if (!exam || exam.status !== 'PUBLISHED') throw notFound('Exam not found');
-    if (now < exam.startAt || now > exam.endAt) throw forbidden('Exam is not open');
+    if (now < exam.startAt || (exam.timerEnabled && now > exam.endAt)) throw forbidden('Exam is not open');
     if (!exam.questions.length) throw badRequest('Exam has no questions');
 
     const durationEnd = new Date(now.getTime() + exam.durationMinutes * 60 * 1000);
-    const serverEndAt = durationEnd < exam.endAt ? durationEnd : exam.endAt;
+    const serverEndAt = exam.timerEnabled
+      ? (durationEnd < exam.endAt ? durationEnd : exam.endAt)
+      : exam.endAt;
 
     const existingAttempt = await prisma.examAttempt.findUnique({
       where: { examId_userId: { examId: exam.id, userId: request.auth.user.id } },
       include: { answers: true }
     });
-    if (existingAttempt && existingAttempt.serverEndAt <= now && !isTerminalAttempt(existingAttempt.status)) {
+    if (existingAttempt && exam.timerEnabled && existingAttempt.serverEndAt <= now && !isTerminalAttempt(existingAttempt.status)) {
       await finalizeAttempt(existingAttempt.id, 'AUTO_SUBMITTED', now);
       throw forbidden('Attempt time has expired and was auto-submitted');
     }
@@ -194,6 +201,7 @@ export async function registerAttemptRoutes(app, opts={}) {
         title: exam.title,
         subjectName: exam.subjectName,
         durationMinutes: exam.durationMinutes,
+        timerEnabled: exam.timerEnabled,
         startAt: exam.startAt,
         endAt: exam.endAt,
         reviewEnabled: exam.reviewEnabled,
@@ -212,7 +220,7 @@ export async function registerAttemptRoutes(app, opts={}) {
     if (!attempt || attempt.userId !== request.auth.user.id) throw notFound('Attempt not found');
     if (!['STARTED', 'IN_PROGRESS'].includes(attempt.status)) throw forbidden('Attempt is locked');
     const now = new Date();
-    if (attempt.serverEndAt <= now) {
+    if (attempt.exam.timerEnabled && attempt.serverEndAt <= now) {
       await finalizeAttempt(attempt.id, 'AUTO_SUBMITTED', now);
       throw forbidden('Attempt time has expired and was auto-submitted');
     }
@@ -244,7 +252,7 @@ export async function registerAttemptRoutes(app, opts={}) {
     });
     if (!attempt || attempt.userId !== request.auth.user.id) throw notFound('Attempt not found');
     const now = new Date();
-    const status = now > attempt.serverEndAt ? 'AUTO_SUBMITTED' : 'SUBMITTED';
+    const status = attempt.exam.timerEnabled && now > attempt.serverEndAt ? 'AUTO_SUBMITTED' : 'SUBMITTED';
     const updated = await finalizeAttempt(attempt.id, status, now);
 
     if (!isTerminalAttempt(attempt.status)) {

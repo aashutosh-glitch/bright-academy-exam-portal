@@ -9,6 +9,7 @@ const examSchema = z.object({
   title: z.string().min(3).max(180),
   subjectName: z.string().min(2).max(120),
   durationMinutes: z.number().int().min(5).max(360),
+  timerEnabled: z.boolean().default(true),
   startAt: z.string().datetime(),
   endAt: z.string().datetime(),
   status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).default('DRAFT'),
@@ -35,10 +36,12 @@ function examPublicShape(exam, includeKeys=false) {
       id: q.id,
       type: q.type,
       text: q.text,
+      imageData: q.imageData,
       options: q.options,
       points: q.points,
       sortOrder: q.sortOrder,
       remark: includeKeys ? q.remark : undefined,
+      remarkImageData: includeKeys ? q.remarkImageData : undefined,
       correctKeys: includeKeys ? q.correctKeys : undefined
     }))
   };
@@ -48,7 +51,13 @@ export async function registerExamRoutes(app, opts={}) {
   app.get(opts.prefix, { preHandler: requireAuth }, async (request) => {
     const isStaff = ['TEACHER', 'ADMIN', 'SUPER_ADMIN'].includes(request.auth.user.role);
     const exams = await prisma.exam.findMany({
-      where: isStaff ? {} : { status: 'PUBLISHED', endAt: { gt: new Date() } },
+      where: isStaff ? {} : {
+        status: 'PUBLISHED',
+        OR: [
+          { endAt: { gt: new Date() } },
+          { timerEnabled: false }
+        ]
+      },
       include: { questions: { orderBy: { sortOrder: 'asc' } } },
       orderBy: { startAt: 'asc' }
     });
@@ -66,6 +75,7 @@ export async function registerExamRoutes(app, opts={}) {
         title: body.title,
         subjectName: body.subjectName,
         durationMinutes: body.durationMinutes,
+        timerEnabled: body.timerEnabled,
         startAt,
         endAt,
         status: body.status,

@@ -4,6 +4,7 @@ import { redis } from '../db/redis.js';
 import { prisma } from '../db/prisma.js';
 import { validate } from '../utils/validation.js';
 import { badRequest, forbidden } from '../utils/errors.js';
+import { assertGmailEmail, normalizeEmail } from '../utils/emailPolicy.js';
 import { assertStrongPassword, hashPassword, verifyPassword } from '../utils/security.js';
 import { audit } from '../utils/audit.js';
 import { csrfTokenForSession } from '../middleware/csrf.js';
@@ -29,9 +30,17 @@ const loginSchema = z.object({
 });
 
 async function rateLimitLogin(email, ip) {
-  const key = `login:${ip}:${email.toLowerCase()}`;
-  const count = await redis.incr(key);
-  if (count === 1) await redis.expire(key, 15 * 60);
+  const key = `login:${ip}:${normalizeEmail(email)}`;
+  const count = await Promise.race([
+    redis.incr(key),
+    new Promise(resolve => setTimeout(() => resolve(1), 1500))
+  ]);
+  if (count === 1) {
+    await Promise.race([
+      redis.expire(key, 15 * 60),
+      new Promise(resolve => setTimeout(resolve, 500))
+    ]);
+  }
   if (count > env.maxLoginAttemptsPer15Min) throw forbidden('Too many login attempts. Try again later.');
 }
 
@@ -53,12 +62,13 @@ export async function registerAuthRoutes(app, opts={}) {
     const body = validate(registerSchema, request.body);
     if (body.role !== 'STUDENT') throw forbidden('Staff accounts must be created by an administrator.');
     try { assertStrongPassword(body.password); } catch (error) { throw badRequest(error.message); }
-    const existing = await prisma.user.findUnique({ where: { email: body.email.toLowerCase() } });
+    const email = assertGmailEmail(body.email);
+    const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) throw badRequest('Email is already registered');
 
     const user = await prisma.user.create({
       data: {
-        email: body.email.toLowerCase(),
+        email,
         name: body.name,
         role: body.role,
         passwordHash: await hashPassword(body.password),
@@ -76,10 +86,11 @@ export async function registerAuthRoutes(app, opts={}) {
 
   app.post(`${opts.prefix}/login`, { config: { rateLimit: authRateLimit } }, async (request, reply) => {
     const body = validate(loginSchema, request.body);
-    await rateLimitLogin(body.email, request.ip);
+    const email = assertGmailEmail(body.email);
+    await rateLimitLogin(email, request.ip);
 
     const user = await prisma.user.findUnique({
-      where: { email: body.email.toLowerCase() },
+      where: { email },
       include: { studentProfile: true, teacherProfile: true }
     });
     if (!user || user.status !== 'ACTIVE') throw forbidden('Invalid email or password');

@@ -88,6 +88,14 @@
   margin-top:2px;
 }
 
+.question-asset-note {
+  display:block;
+  margin-top:3px;
+  font-size:.68rem;
+  color:var(--red-500);
+  font-weight:600;
+}
+
 .correct-key-pill {
   font-family:var(--font-mono);
   font-size:.8rem;

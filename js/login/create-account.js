@@ -13,7 +13,7 @@ async function createAccount() {
   const btn = document.querySelector('#createCard .real-login-btn');
 
   if (!name || !email || !password) { showToast('Fill name, email and password.','error'); return; }
-  if (!email.endsWith('@brightacademy.edu.np')) { showToast('Use a Bright Academy email address.','error'); return; }
+  if (!email.endsWith('@gmail.com')) { showToast('Use a Gmail address.','error'); return; }
   if (password.length < 10) { showToast('Password must be at least 10 characters.','error'); return; }
 
   btn.disabled = true;
