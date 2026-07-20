@@ -63,7 +63,7 @@
   border: 1px solid var(--grey-200);
   border-radius: var(--radius-md);
   background: var(--grey-50);
-  padding: 16px;
+  padding: 14px;
 }
 
 .question-draft-head {
@@ -86,6 +86,28 @@
   color: var(--text-muted);
 }
 
+.question-draft-meta-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px;
+  gap: 10px;
+}
+
+.question-composer {
+  margin: 10px 0 12px;
+}
+
+.question-composer-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.question-composer-text {
+  min-height: 120px;
+  resize: vertical;
+}
+
 .question-add-more-btn {
   margin-top: 14px;
 }
@@ -94,12 +116,24 @@
   margin-top: 12px;
 }
 
+.question-image-editor.compact-upload {
+  margin-top: 0;
+}
+
+.question-image-editor.compact-upload .input-label {
+  display: none;
+}
+
 .question-dropzone {
   border: 1.5px dashed var(--grey-300);
   border-radius: var(--radius-md);
   background: var(--white);
   cursor: pointer;
-  padding: 14px;
+  min-height: 86px;
+  padding: 12px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
   transition: border-color .12s, background .12s;
 }
 
@@ -111,6 +145,20 @@
 
 .question-dropzone.has-image {
   border-style: solid;
+}
+
+.question-upload-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  background: var(--red-50);
+  color: var(--red-600);
+  border: 1px solid var(--red-100);
+  font-weight: 800;
 }
 
 .question-dropzone-copy {
@@ -139,4 +187,44 @@
   border: 1px solid var(--grey-200);
   border-radius: var(--radius-sm);
   background: var(--white);
+}
+
+.question-review-media-editor {
+  margin-top: 12px;
+}
+
+.review-media-dropzone {
+  min-height: 92px;
+}
+
+.question-media-preview {
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.question-media-preview img,
+.question-media-preview video {
+  width: 220px;
+  max-width: 100%;
+  max-height: 150px;
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-sm);
+  object-fit: contain;
+}
+
+.question-media-preview img {
+  background: var(--white);
+}
+
+.question-media-preview video {
+  background: #000;
+}
+
+@media (max-width: 760px) {
+  .question-draft-meta-row,
+  .question-composer-box {
+    grid-template-columns: 1fr;
+  }
 }

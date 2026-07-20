@@ -39,6 +39,7 @@ function normalizeQuestion(question) {
     correctKeys: question.correctKeys || [],
     remark: question.remark || '',
     remarkImageData: question.remarkImageData || '',
+    remarkVideoUrl: question.remarkVideoUrl || '',
     points: question.points || 1,
     sortOrder: question.sortOrder || 0
   };
@@ -85,6 +86,7 @@ function questionPayload(question) {
     correctKeys: question.correctKeys,
     remark: question.remark || '',
     remarkImageData: question.remarkImageData || '',
+    remarkVideoUrl: question.remarkVideoUrl || '',
     points: question.points || 1
   };
   if (question.sortOrder !== undefined) payload.sortOrder = Number(question.sortOrder);

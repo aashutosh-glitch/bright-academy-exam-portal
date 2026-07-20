@@ -20,11 +20,40 @@ function openQuestionFolder(examId) {
   filterQuestions(examId);
 }
 
+function closeQuestionFolderView() {
+  qFilter = '';
+  renderQuestionBank();
+}
+
+function addQuestionsForExam(examId) {
+  qFilter = examId;
+  renderQuestionBank();
+  openQuestionModal(examId);
+}
+
+function questionFolderCard(exam) {
+  const count = exam.questions.length;
+  const duration = exam.timerEnabled === false ? 'No timer' : `${exam.duration} min`;
+  return `<article class="question-folder-card" onclick="openQuestionFolder('${exam.id}')">
+    <div class="question-folder-card-head">
+      <div class="question-folder-card-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      </div>
+      ${statusBadge(exam.status)}
+    </div>
+    <div class="question-folder-card-title">${escapeHTML(exam.title)}</div>
+    <div class="question-folder-card-meta">${escapeHTML(exam.subject)} · ${duration}</div>
+    <div class="question-folder-card-stats">
+      <span>${count} question${count!==1?'s':''}</span>
+      <span>${exam.reviewEnabled ? 'Review open' : 'Review closed'}</span>
+    </div>
+  </article>`;
+}
+
 function renderQuestionBank() {
   populateExamDropdowns();
   const exams = getExams();
   if (qFilter && !exams.some(e=>e.id===qFilter)) qFilter = '';
-  if (!qFilter && exams.length) qFilter = exams[0].id;
 
   const selectedExam = exams.find(e=>e.id===qFilter);
   const filtered = selectedExam ? selectedExam.questions.map(q => ({
@@ -36,7 +65,12 @@ function renderQuestionBank() {
 
   const folderList = document.getElementById('questionFolderList');
   const folderCount = document.getElementById('qFolderCount');
+  const layout = document.getElementById('questionBankLayout');
+  const gallery = document.getElementById('questionFolderGallery');
+  const tableCard = document.getElementById('questionTableCard');
+  const backBtn = document.getElementById('qBackToFoldersBtn');
   if (folderCount) folderCount.textContent = `${exams.length}`;
+  if (layout) layout.classList.toggle('folder-open', Boolean(selectedExam));
   if (folderList) {
     folderList.innerHTML = exams.map(e => {
       const active = e.id === qFilter ? 'active' : '';
@@ -55,6 +89,21 @@ function renderQuestionBank() {
       <button class="btn btn-primary btn-sm" onclick="showPage('exams',document.querySelectorAll('.nav-item')[1]);openExamModal()">Create exam</button>
     </div>`;
   }
+  if (gallery) {
+    gallery.style.display = selectedExam ? 'none' : 'grid';
+    gallery.innerHTML = exams.length
+      ? exams.map(questionFolderCard).join('')
+      : `<div class="question-folder-gallery-empty">
+        <div class="question-folder-card-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        </div>
+        <h3>No exam folders yet</h3>
+        <p>Create an exam first, then add questions continuously inside that folder.</p>
+        <button class="btn btn-primary btn-sm" onclick="showPage('exams',document.querySelectorAll('.nav-item')[1]);openExamModal()">Create Exam</button>
+      </div>`;
+  }
+  if (tableCard) tableCard.style.display = selectedExam ? 'table' : 'none';
+  if (backBtn) backBtn.style.display = selectedExam ? 'inline-flex' : 'none';
 
   const titleEl = document.getElementById('qSelectedExamTitle');
   const metaEl = document.getElementById('qSelectedExamMeta');
@@ -62,10 +111,13 @@ function renderQuestionBank() {
   const editExamBtn = document.getElementById('qEditExamBtn');
   const deleteExamBtn = document.getElementById('qDeleteExamBtn');
   const countEl = document.getElementById('qBankCount');
-  if (titleEl) titleEl.textContent = selectedExam ? selectedExam.title : 'Select an exam folder';
+  if (titleEl) titleEl.textContent = selectedExam ? selectedExam.title : 'Exam folders';
   if (metaEl) metaEl.textContent = selectedExam
     ? `${selectedExam.subject} · ${selectedExam.timerEnabled === false ? 'No timer' : `${selectedExam.duration} min`} · ${selectedExam.status}`
-    : 'Create an exam first, then questions can be added inside its folder.';
+    : 'Select an examination folder to view and manage its questions.';
+  [addBtn, editExamBtn, deleteExamBtn, countEl].forEach(el => {
+    if (el) el.style.display = selectedExam ? '' : 'none';
+  });
   if (addBtn) addBtn.disabled = !selectedExam;
   if (editExamBtn) editExamBtn.disabled = !selectedExam;
   if (deleteExamBtn) deleteExamBtn.disabled = !selectedExam;
@@ -74,11 +126,11 @@ function renderQuestionBank() {
   const tbody = document.getElementById('questionBankRows');
   if (!tbody) return;
   if (!selectedExam) {
-    tbody.innerHTML = '<tr><td colspan="6" class="table-empty-lg">Create an exam folder before adding questions.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="table-empty-lg">Create an exam folder before adding questions.</td></tr>';
     return;
   }
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="table-empty-lg">No questions in this exam yet. Click "+ Add Question" to build this paper.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="table-empty-lg">No questions in this exam yet. Click "+ Add Question" to build this paper.</td></tr>';
     return;
   }
 
@@ -92,6 +144,7 @@ function renderQuestionBank() {
         <div class="question-options-line">${Object.entries(q.options).map(([k,v])=>`${k}: ${v}`).join(' · ')}</div>
       </td>
       <td><span class="badge ${q.type==='multi'?'badge-blue':'badge-grey'}">${q.type==='multi'?'Multi':'Single'}</span></td>
+      <td><span class="badge badge-grey">${Number(q.points || 1)} mark${Number(q.points || 1)!==1?'s':''}</span></td>
       <td>
         <span class="correct-key-pill">${correctDisplay}</span>
         <span class="admin-only-note">admin only</span>
@@ -101,6 +154,7 @@ function renderQuestionBank() {
           ? `<span class="question-remark-preview" title="${q.remark}">${q.remark.substr(0,50)}…</span>`
           : '<span class="question-no-remark">No remark</span>'}
         ${q.remarkImageData ? '<span class="question-asset-note">Review image attached</span>' : ''}
+        ${q.remarkVideoUrl ? '<span class="question-asset-note">Review video attached</span>' : ''}
       </td>
       <td class="row-actions">
         <button class="btn btn-ghost btn-sm" onclick="openEditQuestion('${q.examId}','${q.id}')">Edit</button>
@@ -121,6 +175,8 @@ function questionDraftTemplate(draftId, number, question={}) {
   const correctKeys = question.correctKeys || ['A'];
   const imageData = question.imageData || '';
   const remarkImageData = question.remarkImageData || '';
+  const points = Number(question.points || 1);
+  const remarkVideoUrl = question.remarkVideoUrl || '';
   const removeButton = questionDraftIds.length > 1
     ? `<button class="btn btn-ghost btn-sm force-logout-btn" onclick="removeQuestionDraft('${draftId}')">Remove</button>`
     : '';
@@ -140,25 +196,26 @@ function questionDraftTemplate(draftId, number, question={}) {
     <div class="question-draft-head">
       <div>
         <div class="question-draft-label">Question ${number}</div>
-        <div class="question-draft-subtitle">Fill the complete question, options, answer key, and review remark.</div>
+        <div class="question-draft-subtitle">Question, options, answer key, marks, and review media.</div>
       </div>
       ${removeButton}
     </div>
 
-    <div class="input-group">
-      <label class="input-label">Question type</label>
-      <select class="input-field" id="qType_${draftId}" onchange="updateCorrectKeyUI('${draftId}')">
-        <option value="single" ${type === 'single' ? 'selected' : ''}>Single correct answer</option>
-        <option value="multi" ${type === 'multi' ? 'selected' : ''}>Multiple correct answers</option>
-      </select>
+    <div class="question-draft-meta-row">
+      <div class="input-group">
+        <label class="input-label">Type</label>
+        <select class="input-field" id="qType_${draftId}" onchange="updateCorrectKeyUI('${draftId}')">
+          <option value="single" ${type === 'single' ? 'selected' : ''}>Single answer</option>
+          <option value="multi" ${type === 'multi' ? 'selected' : ''}>Multiple answers</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label class="input-label">Marks *</label>
+        <input class="input-field" id="qPoints_${draftId}" type="number" min="1" max="100" step="1" value="${points}">
+      </div>
     </div>
 
-    <div class="input-group">
-      <label class="input-label">Question text *</label>
-      <textarea class="input-field" id="qText_${draftId}" rows="3" placeholder="Enter the question...">${escapeHTML(question.text || '')}</textarea>
-    </div>
-
-    ${questionImageUploadTemplate(draftId, 'imageData', 'Question image / table screenshot', imageData)}
+    ${questionComposerTemplate(draftId, imageData, question.text || '')}
 
     <div class="options-editor-label">Answer options</div>
     <div class="options-editor-grid">${optionRows}</div>
@@ -178,29 +235,67 @@ function questionDraftTemplate(draftId, number, question={}) {
     </div>
 
     <div class="input-group">
-      <label class="input-label">Teacher's explanation / remark (shown after exam in review)</label>
+      <label class="input-label">Teacher explanation / remark</label>
       <textarea class="remark-editor-area" id="qRemark_${draftId}" placeholder="Explain why the correct answer(s) are right. This will be shown to students during paper review if review is enabled...">${escapeHTML(question.remark || '')}</textarea>
     </div>
 
-    ${questionImageUploadTemplate(draftId, 'remarkImageData', 'Review explanation image', remarkImageData)}
+    ${questionReviewMediaTemplate(draftId, remarkImageData, remarkVideoUrl)}
   </section>`;
 }
 
+function questionComposerTemplate(draftId, imageData, text='') {
+  return `<div class="question-composer">
+    <label class="input-label">Question *</label>
+    <div class="question-composer-box">
+      <textarea class="input-field question-composer-text" id="qText_${draftId}" rows="4" placeholder="Write the question here. Add a table, diagram, or supporting photo when needed.">${escapeHTML(text)}</textarea>
+      ${questionImageUploadTemplate(draftId, 'imageData', 'Question photo', imageData, { compact:true })}
+    </div>
+  </div>`;
+}
+
 function questionImageUploadTemplate(draftId, field, label, value='') {
+  const options = typeof arguments[4] === 'object' ? arguments[4] : {};
   const inputId = `${field}_${draftId}`;
   const fileId = `${field}File_${draftId}`;
   const hasImage = Boolean(value);
-  return `<div class="input-group question-image-editor">
+  const compactClass = options.compact ? 'question-image-editor compact-upload' : 'question-image-editor';
+  return `<div class="input-group ${compactClass}">
     <label class="input-label">${label}</label>
     <input type="hidden" id="${inputId}" value="${escapeAttr(value)}">
     <input class="is-hidden" type="file" accept="image/png,image/jpeg,image/webp" id="${fileId}" onchange="handleQuestionImageFile('${draftId}','${field}',this.files && this.files[0])">
     <div class="question-dropzone ${hasImage ? 'has-image' : ''}" onclick="document.getElementById('${fileId}').click()" ondragover="event.preventDefault();this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="handleQuestionImageDrop(event,'${draftId}','${field}')">
-      <div class="question-dropzone-copy">${hasImage ? 'Replace image' : 'Drop screenshot here or click to upload'}</div>
-      <div class="question-dropzone-sub">PNG, JPG, or WEBP. Best for accounting tables, diagrams, and worked-solution photos.</div>
+      <div class="question-upload-icon" aria-hidden="true">+</div>
+      <div>
+        <div class="question-dropzone-copy">${hasImage ? 'Replace photo' : 'Select photo'}</div>
+        <div class="question-dropzone-sub">PNG, JPG, WEBP. Use for tables and diagrams.</div>
+      </div>
     </div>
     <div class="question-image-preview" id="${field}Preview_${draftId}" style="${hasImage ? '' : 'display:none'}">
       ${hasImage ? `<img src="${escapeAttr(value)}" alt="${escapeHTML(label)}">` : ''}
       <button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="clearQuestionImage('${draftId}','${field}')">Remove image</button>
+    </div>
+  </div>`;
+}
+
+function questionReviewMediaTemplate(draftId, imageValue='', videoValue='') {
+  const fileId = `remarkMediaFile_${draftId}`;
+  const hasMedia = Boolean(imageValue || videoValue);
+  return `<div class="input-group question-review-media-editor">
+    <label class="input-label">Review attachment</label>
+    <input type="hidden" id="remarkImageData_${draftId}" value="${escapeAttr(imageValue)}">
+    <input type="hidden" id="remarkVideoData_${draftId}" value="${escapeAttr(videoValue)}">
+    <input class="is-hidden" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/ogg" id="${fileId}" onchange="handleQuestionReviewMediaFile('${draftId}',this.files && this.files[0])">
+    <div class="question-dropzone review-media-dropzone ${hasMedia ? 'has-image' : ''}" onclick="document.getElementById('${fileId}').click()" ondragover="event.preventDefault();this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="handleQuestionReviewMediaDrop(event,'${draftId}')">
+      <div class="question-upload-icon" aria-hidden="true">+</div>
+      <div>
+        <div class="question-dropzone-copy">${hasMedia ? 'Replace attachment' : 'Select photo or video'}</div>
+        <div class="question-dropzone-sub">Add one explanation photo or video for the review screen.</div>
+      </div>
+    </div>
+    <div class="question-media-preview" id="remarkMediaPreview_${draftId}" style="${hasMedia ? '' : 'display:none'}">
+      ${imageValue ? `<img src="${escapeAttr(imageValue)}" alt="Review attachment">` : ''}
+      ${videoValue ? `<video controls src="${escapeAttr(videoValue)}"></video>` : ''}
+      ${hasMedia ? `<button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="clearQuestionReviewMedia('${draftId}')">Remove attachment</button>` : ''}
     </div>
   </div>`;
 }
@@ -248,8 +343,70 @@ function clearQuestionImage(draftId, field) {
   setQuestionImage(draftId, field, '');
 }
 
+function handleQuestionReviewMediaDrop(event, draftId) {
+  event.preventDefault();
+  event.currentTarget.classList.remove('drag-over');
+  const file = event.dataTransfer?.files?.[0];
+  handleQuestionReviewMediaFile(draftId, file);
+}
+
+function handleQuestionReviewMediaFile(draftId, file) {
+  if (!file) return;
+  if (/^image\/(png|jpe?g|webp)$/i.test(file.type)) {
+    handleQuestionReviewImageFile(draftId, file);
+    return;
+  }
+  if (/^video\/(mp4|webm|ogg)$/i.test(file.type)) {
+    handleQuestionReviewVideoFile(draftId, file);
+    return;
+  }
+  showToast('Please select a PNG, JPG, WEBP, MP4, WEBM, or OGG file.', 'error');
+}
+
+function handleQuestionReviewImageFile(draftId, file) {
+  if (file.size > 1_500_000) {
+    showToast('Photo is too large. Please keep it under 1.5 MB.', 'error');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => setQuestionReviewMedia(draftId, { imageData: String(reader.result || ''), videoData: '' });
+  reader.onerror = () => showToast('Could not read photo file.', 'error');
+  reader.readAsDataURL(file);
+}
+
+function handleQuestionReviewVideoFile(draftId, file) {
+  if (file.size > 20_000_000) {
+    showToast('Video is too large for local storage. Keep it under 20 MB for now.', 'error');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => setQuestionReviewMedia(draftId, { imageData: '', videoData: String(reader.result || '') });
+  reader.onerror = () => showToast('Could not read video file.', 'error');
+  reader.readAsDataURL(file);
+}
+
+function setQuestionReviewMedia(draftId, { imageData='', videoData='' }={}) {
+  const imageInput = document.getElementById(`remarkImageData_${draftId}`);
+  const videoInput = document.getElementById(`remarkVideoData_${draftId}`);
+  const preview = document.getElementById(`remarkMediaPreview_${draftId}`);
+  if (imageInput) imageInput.value = imageData;
+  if (videoInput) videoInput.value = videoData;
+  if (preview) {
+    const hasMedia = Boolean(imageData || videoData);
+    preview.style.display = hasMedia ? 'flex' : 'none';
+    preview.innerHTML = hasMedia
+      ? `${imageData ? `<img src="${escapeAttr(imageData)}" alt="Review attachment">` : ''}${videoData ? `<video controls src="${escapeAttr(videoData)}"></video>` : ''}<button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="clearQuestionReviewMedia('${draftId}')">Remove attachment</button>`
+      : '';
+  }
+}
+
+function clearQuestionReviewMedia(draftId) {
+  setQuestionReviewMedia(draftId);
+}
+
 function bindQuestionDraftEnterFlow(draftId) {
-  bindEnterAdvance(`qType_${draftId}`, `qText_${draftId}`);
+  bindEnterAdvance(`qType_${draftId}`, `qPoints_${draftId}`);
+  bindEnterAdvance(`qPoints_${draftId}`, `qText_${draftId}`);
   bindEnterAdvance(`qText_${draftId}`, `opt_${draftId}_A`, { allowShiftNewline:true });
   bindEnterAdvance(`opt_${draftId}_A`, `opt_${draftId}_B`);
   bindEnterAdvance(`opt_${draftId}_B`, `opt_${draftId}_C`);
@@ -307,6 +464,8 @@ function getDraftQuestionData(draftId, index, opts={}) {
   const remark = document.getElementById(`qRemark_${draftId}`)?.value.trim() || '';
   const imageData = document.getElementById(`imageData_${draftId}`)?.value || '';
   const remarkImageData = document.getElementById(`remarkImageData_${draftId}`)?.value || '';
+  const remarkVideoUrl = document.getElementById(`remarkVideoData_${draftId}`)?.value || '';
+  const points = Number(document.getElementById(`qPoints_${draftId}`)?.value || 1);
   const type = document.getElementById(`qType_${draftId}`)?.value || 'single';
   const options = {};
   ['A','B','C','D'].forEach(key => {
@@ -317,11 +476,12 @@ function getDraftQuestionData(draftId, index, opts={}) {
     const correctKeys = type === 'single'
       ? [document.getElementById(`correctKeySingle_${draftId}`)?.value || 'A']
       : ['A','B','C','D'].filter(key => document.getElementById(`ck_${draftId}_${key}`)?.checked);
-    return { text, type, options, correctKeys, remark, imageData, remarkImageData };
+    return { text, type, options, correctKeys, remark, imageData, remarkImageData, remarkVideoUrl, points };
   }
 
   const label = `Question ${index + 1}`;
   if (!text) throw new Error(`${label}: please enter question text.`);
+  if (!Number.isInteger(points) || points < 1 || points > 100) throw new Error(`${label}: marks must be a whole number from 1 to 100.`);
   const missingOptions = ['A','B','C','D'].filter(key => !options[key]);
   if (missingOptions.length) throw new Error(`${label}: please fill option ${missingOptions.join(', ')}.`);
 
@@ -333,7 +493,7 @@ function getDraftQuestionData(draftId, index, opts={}) {
     if (correctKeys.length < 2) throw new Error(`${label}: select at least 2 correct answers for a multi-answer question.`);
   }
 
-  return { text, type, options, correctKeys, remark, imageData, remarkImageData };
+  return { text, type, options, correctKeys, remark, imageData, remarkImageData, remarkVideoUrl, points };
 }
 
 function collectQuestionDraftValues(opts={}) {

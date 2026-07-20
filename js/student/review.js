@@ -86,17 +86,19 @@ async function openReview(examId) {
     const remarkImageHTML = q.remarkImageData
       ? `<img class="review-remark-image" src="${escapeAttr(q.remarkImageData)}" alt="Teacher explanation attachment">`
       : '';
+    const remarkVideoHTML = q.remarkVideoUrl ? reviewVideoHTML(q.remarkVideoUrl) : '';
 
-    const remarkHTML = q.remark || q.remarkImageData ? `
+    const remarkHTML = q.remark || q.remarkImageData || q.remarkVideoUrl ? `
       <div class="review-remark-box">
         <div class="review-remark-label">Teacher's explanation / remark</div>
         ${q.remark ? `<div class="review-remark-text">${escapeHTML(q.remark)}</div>` : ''}
         ${remarkImageHTML}
+        ${remarkVideoHTML}
       </div>` : '';
 
     return `<div class="review-question-card ${result}">
       <div class="review-q-header">
-        <div class="review-q-num">Question ${i+1} ${q.type==='multi'?'· Multiple correct':''}</div>
+        <div class="review-q-num">Question ${i+1} · ${Number(q.points || 1)} mark${Number(q.points || 1)!==1?'s':''} ${q.type==='multi'?'· Multiple correct':''}</div>
         ${resultBadge}
       </div>
       <div class="review-q-text">${escapeHTML(q.text)}</div>
@@ -117,4 +119,37 @@ function escapeHTML(value) {
 
 function escapeAttr(value) {
   return escapeHTML(value);
+}
+
+function reviewVideoHTML(url) {
+  if (/^data:video\/(mp4|webm|ogg);base64,/i.test(url)) {
+    return `<video class="review-video-player" controls src="${escapeAttr(url)}"></video>`;
+  }
+  const embedUrl = videoEmbedUrl(url);
+  if (embedUrl) {
+    return `<div class="review-video-wrap"><iframe src="${escapeAttr(embedUrl)}" title="Teacher video explanation" allowfullscreen loading="lazy"></iframe></div>`;
+  }
+  if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) {
+    return `<video class="review-video-player" controls src="${escapeAttr(url)}"></video>`;
+  }
+  return `<a class="review-video-link" href="${escapeAttr(url)}" target="_blank" rel="noopener">Open teacher video explanation</a>`;
+}
+
+function videoEmbedUrl(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname.includes('youtube.com')) {
+      const id = parsed.searchParams.get('v') || parsed.pathname.split('/').filter(Boolean).pop();
+      return id ? `https://www.youtube.com/embed/${encodeURIComponent(id)}` : '';
+    }
+    if (parsed.hostname === 'youtu.be') {
+      const id = parsed.pathname.split('/').filter(Boolean)[0];
+      return id ? `https://www.youtube.com/embed/${encodeURIComponent(id)}` : '';
+    }
+    if (parsed.hostname.includes('vimeo.com')) {
+      const id = parsed.pathname.split('/').filter(Boolean).pop();
+      return id ? `https://player.vimeo.com/video/${encodeURIComponent(id)}` : '';
+    }
+  } catch(e) {}
+  return '';
 }

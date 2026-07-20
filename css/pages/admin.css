@@ -2,8 +2,8 @@
 @import url("admin/question-editor.css");
 @import url("admin/proctor.css");
 @import url("admin/analytics.css");
-@import url("admin/question-bank.css");
+@import url("admin/question-bank.css?v=20260719-folder-bank-3");
 @import url("admin/records.css");
 @import url("admin/answer-review.css");
 @import url("admin/toggles.css");
-@import url("admin/branding.css");
+@import url("admin/branding.css?v=20260719-branding-preview-fix-2");

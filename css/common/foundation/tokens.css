@@ -47,6 +47,34 @@ Theme: Crimson Red #C0181A + White + Light greys
   --font-mono: 'JetBrains Mono', 'Courier New', monospace;
 }
 
+:root[data-theme="dark"] {
+  --red-100: rgba(192, 24, 26, .24);
+  --red-50: rgba(192, 24, 26, .16);
+  --navy-900: #f8fafc;
+  --navy-800: #e2e8f0;
+  --grey-900: #f8fafc;
+  --grey-800: #e2e8f0;
+  --grey-700: #cbd5e1;
+  --grey-600: #94a3b8;
+  --grey-500: #64748b;
+  --grey-400: #475569;
+  --grey-300: #334155;
+  --grey-200: #1e293b;
+  --grey-100: #111827;
+  --grey-50: #0f172a;
+  --white: #111827;
+  --surface: #0f172a;
+  --border: rgba(255,255,255,0.10);
+  --border-md: rgba(255,255,255,0.18);
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.35);
+  --shadow-md: 0 8px 24px rgba(0,0,0,0.32);
+  --shadow-lg: 0 18px 48px rgba(0,0,0,0.42);
+  color-scheme: dark;
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;

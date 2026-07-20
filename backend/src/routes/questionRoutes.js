@@ -13,6 +13,7 @@ const questionSchema = z.object({
   correctKeys: z.array(z.string().min(1).max(8)).min(1),
   remark: z.string().max(4000).optional().nullable(),
   remarkImageData: imageDataSchema().optional().nullable(),
+  remarkVideoUrl: videoDataSchema().optional().nullable().or(z.literal('')),
   points: z.number().int().min(1).max(100).default(1),
   sortOrder: z.number().int().min(0).default(0)
 });
@@ -21,6 +22,12 @@ function imageDataSchema() {
   return z.string()
     .max(1_500_000, 'Image must be under 1.5 MB after compression')
     .refine(value => !value || /^data:image\/(png|jpe?g|webp);base64,/i.test(value), 'Image must be PNG, JPG, JPEG, or WEBP');
+}
+
+function videoDataSchema() {
+  return z.string()
+    .max(27_000_000, 'Video must be under 20 MB')
+    .refine(value => !value || /^data:video\/(mp4|webm|ogg);base64,/i.test(value), 'Video must be MP4, WEBM, or OGG');
 }
 
 function validateCorrectKeys(body) {

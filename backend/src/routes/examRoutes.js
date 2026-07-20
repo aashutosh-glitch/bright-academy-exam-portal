@@ -42,6 +42,7 @@ function examPublicShape(exam, includeKeys=false) {
       sortOrder: q.sortOrder,
       remark: includeKeys ? q.remark : undefined,
       remarkImageData: includeKeys ? q.remarkImageData : undefined,
+      remarkVideoUrl: includeKeys ? q.remarkVideoUrl : undefined,
       correctKeys: includeKeys ? q.correctKeys : undefined
     }))
   };

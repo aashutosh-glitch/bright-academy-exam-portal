@@ -3,14 +3,16 @@
 .app-shell {
   display: grid;
   grid-template-columns: 230px 1fr;
+  height: 100vh;
   min-height: 100vh;
+  overflow: hidden;
 }
 
 /* Sidebar */
 
 .sidebar {
-  background: var(--white);
-  border-right: 1px solid var(--border);
+  background: var(--portal-sidebar, var(--white));
+  border-right: 1px solid var(--portal-border, var(--border));
   display: flex;
   flex-direction: column;
   position: sticky;
@@ -143,14 +145,15 @@
 /* Main content */
 
 .main-content {
-  background: var(--surface);
+  background: var(--portal-background, var(--surface));
+  min-height: 0;
   overflow-y: auto;
 }
 
 .page-header {
-  background: var(--white);
+  background: var(--portal-header, var(--white));
   padding: 20px 28px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--portal-border, var(--border));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -177,8 +180,8 @@
 }
 
 .stat-card-block {
-  background: var(--white);
-  border: 1px solid var(--border);
+  background: var(--portal-card, var(--white));
+  border: 1px solid var(--portal-border, var(--border));
   border-radius: var(--radius-lg);
   padding: 16px 18px;
 }

@@ -38,6 +38,7 @@ export async function registerReviewRoutes(app, opts={}) {
           correctKeys: q.correctKeys,
           remark: q.remark,
           remarkImageData: q.remarkImageData,
+          remarkVideoUrl: q.remarkVideoUrl,
           points: q.points
         }))
       },

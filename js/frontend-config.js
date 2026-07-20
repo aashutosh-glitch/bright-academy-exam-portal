@@ -1,6 +1,9 @@
 // Bright Academy frontend runtime configuration.
-// For production, set apiBase to your deployed API URL, for example:
-// window.BRIGHT_CONFIG = { apiBase: 'https://api.exam.brightacademy.edu.np/api' };
-window.BRIGHT_CONFIG = {
-  apiBase: 'https://bright-academy-exam-backend.onrender.com/api'
-};
+// Local runs use the local backend. Render runs use the deployed API.
+(function configureBrightAcademyFrontend() {
+  const isLocalFrontend = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
+
+  window.BRIGHT_CONFIG = {
+    apiBase: isLocalFrontend ? 'http://127.0.0.1:4000/api' : 'https://bright-academy-exam-backend.onrender.com/api'
+  };
+})();

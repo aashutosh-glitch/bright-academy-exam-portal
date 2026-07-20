@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bright Academy — Examination Portal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/common/shared.css?v=20260627">
-<link rel="stylesheet" href="css/pages/login.css?v=20260627-3">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Lato:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/common/shared.css?v=20260719-portal-palette-1">
+<link rel="stylesheet" href="css/pages/login.css?v=20260719-portal-palette-1">
 </head>
 <body>
 <div class="login-shell">
@@ -58,6 +58,7 @@
       </div>
 
       <div class="password-login">
+        <button class="google-btn secondary-login-btn" type="button" onclick="continueWithGoogleAccount()">Continue with Google account</button>
         <label class="login-label" for="loginEmail">Email</label>
         <input class="login-input" id="loginEmail" type="email" autocomplete="username" placeholder="name@gmail.com">
         <label class="login-label" for="loginPassword">Password</label>
@@ -88,9 +89,11 @@
 
       <div class="role-selector">
         <button class="role-btn active" data-create-role="student" onclick="selectCreateRole('student', this)">Student</button>
+        <button class="role-btn" data-create-role="teacher" onclick="selectCreateRole('teacher', this)">Teacher request</button>
       </div>
 
       <div class="password-login">
+        <button class="google-btn secondary-login-btn" type="button" onclick="continueWithGoogleAccount()">Continue with Google account</button>
         <label class="login-label" for="createName">Full name</label>
         <input class="login-input" id="createName" autocomplete="name" placeholder="Full name">
         <label class="login-label" for="createEmail">Email</label>
@@ -99,14 +102,15 @@
         <input class="login-input" id="createPassword" type="password" autocomplete="new-password" placeholder="At least 10 characters">
         <div class="create-grid">
           <div>
-            <label class="login-label" for="createClass">Class / Grade</label>
+            <label class="login-label" for="createClass" id="createClassLabel">Class / Grade</label>
             <input class="login-input" id="createClass" placeholder="Grade 12">
           </div>
           <div>
-            <label class="login-label" for="createSection">Section</label>
+            <label class="login-label" for="createSection" id="createSectionLabel">Section</label>
             <input class="login-input" id="createSection" placeholder="A">
           </div>
         </div>
+        <div class="input-help" id="teacherRequestHelp">Teacher accounts are reviewed by an admin before access is opened.</div>
         <button class="google-btn real-login-btn" onclick="createAccount()">Create ID</button>
       </div>
 
@@ -116,17 +120,17 @@
   </div>
 </div>
 <div class="toast-area"></div>
-<script src="js/frontend-config.js?v=20260717-render-1"></script>
-<script src="js/branding.js?v=20260718-1"></script>
+<script src="js/frontend-config.js?v=20260719-local-direct-2"></script>
+<script src="js/branding.js?v=20260719-branding-preview-fix-2"></script>
 <script src="js/api/http.js?v=20260629-2"></script>
 <script src="js/api/user-normalizers.js?v=20260629-2"></script>
 <script src="js/api/payloads.js?v=20260629-2"></script>
 <script src="js/api/attempt-normalizers.js?v=20260629-2"></script>
-<script src="js/api/client.js?v=20260629-2"></script>
-<script src="js/login/state.js?v=20260717-1"></script>
+<script src="js/api/client.js?v=20260719-teacher-request-1"></script>
+<script src="js/login/state.js?v=20260719-teacher-request-1"></script>
 <script src="js/login/auth.js?v=20260629-2"></script>
-<script src="js/login/create-account.js?v=20260718-1"></script>
-<script src="js/login/ui.js?v=20260629-2"></script>
+<script src="js/login/create-account.js?v=20260719-teacher-request-1"></script>
+<script src="js/login/ui.js?v=20260719-teacher-request-1"></script>
 <script src="js/login/auto-redirect.js?v=20260629-2"></script>
 </body>
 </html>

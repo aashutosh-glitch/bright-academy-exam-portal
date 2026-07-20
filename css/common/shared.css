@@ -2,11 +2,11 @@
 @import url("foundation/tokens.css");
 @import url("components/badges.css");
 @import url("components/buttons.css");
-@import url("components/cards.css");
+@import url("components/cards.css?v=20260719-portal-palette-1");
 @import url("components/forms.css");
-@import url("components/tables.css");
+@import url("components/tables.css?v=20260719-portal-palette-1");
 @import url("components/toasts.css");
-@import url("layout/app-shell.css");
+@import url("layout/app-shell.css?v=20260720-sticky-preview-1");
 @import url("components/modals.css");
 @import url("components/progress.css");
 @import url("utilities/divider.css");

@@ -88,6 +88,23 @@
   margin-bottom:4px;
 }
 
+.answer-video-link {
+  display:inline-flex;
+  margin-top:10px;
+  font-weight:700;
+}
+
+.answer-video-player {
+  display:block;
+  width:100%;
+  max-width:520px;
+  max-height:300px;
+  margin-top:10px;
+  border:1px solid var(--border);
+  border-radius:var(--radius-md);
+  background:#000;
+}
+
 .proctor-event-row {
   display:flex;
   justify-content:space-between;

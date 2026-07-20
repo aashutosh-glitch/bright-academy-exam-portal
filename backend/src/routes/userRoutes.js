@@ -12,7 +12,7 @@ const userSchema = z.object({
   email: z.string().email().max(255),
   role: z.enum(['STUDENT', 'TEACHER']).default('STUDENT'),
   password: z.string().min(10).max(160).optional(),
-  status: z.enum(['ACTIVE', 'DISABLED', 'LOCKED']).optional(),
+  status: z.enum(['PENDING', 'ACTIVE', 'DISABLED', 'LOCKED']).optional(),
   profile: z.object({
     className: z.string().max(80).optional().nullable(),
     section: z.string().max(20).optional().nullable(),
@@ -105,7 +105,7 @@ export async function registerUserRoutes(app, opts={}) {
         ]
       } : {}),
       ...(['STUDENT', 'TEACHER', 'ADMIN', 'SUPER_ADMIN'].includes(role) ? { role } : {}),
-      ...(['ACTIVE', 'DISABLED', 'LOCKED'].includes(status) ? { status } : {})
+      ...(['PENDING', 'ACTIVE', 'DISABLED', 'LOCKED'].includes(status) ? { status } : {})
     };
 
     const users = await prisma.user.findMany({
@@ -174,6 +174,27 @@ export async function registerUserRoutes(app, opts={}) {
     });
     await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
     await audit({ actorId: request.auth.user.id, action: 'PASSWORD_RESET', entityType: 'User', entityId: user.id, request });
+    return { user: userShape(user) };
+  });
+
+  app.post(`${opts.prefix}/:id/approve`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const existing = await prisma.user.findUnique({ where: { id: request.params.id } });
+    if (!existing) throw notFound('User not found');
+    if (existing.role !== 'TEACHER') throw badRequest('Only teacher accounts require approval.');
+
+    const user = await prisma.user.update({
+      where: { id: existing.id },
+      data: { status: 'ACTIVE' },
+      include: userInclude()
+    });
+    await audit({
+      actorId: request.auth.user.id,
+      action: 'TEACHER_APPROVED',
+      entityType: 'User',
+      entityId: user.id,
+      request,
+      before: existing
+    });
     return { user: userShape(user) };
   });
 

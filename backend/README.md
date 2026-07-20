@@ -122,3 +122,5 @@ The integrity check verifies server-side scoring, submission hashes, locked subm
 ## Notes
 
 The frontend now uses the backend API for authentication, exams, attempts, reviews, audit logs, and live proctor presence. Keep seed credentials temporary: use them only for first bootstrap, then rotate or replace those users from the admin portal.
+
+If a deployment has no active staff users yet, the first teacher account created from the public Create ID screen is automatically promoted to an active initial admin. After that bootstrap admin exists, later teacher signups stay pending until an existing admin approves them.

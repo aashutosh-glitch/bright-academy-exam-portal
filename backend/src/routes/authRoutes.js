@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Prisma } from '@prisma/client';
 import { env } from '../config/env.js';
 import { redis } from '../db/redis.js';
 import { prisma } from '../db/prisma.js';
@@ -20,7 +21,8 @@ const registerSchema = z.object({
     section: z.string().max(20).optional(),
     phone: z.string().max(40).optional(),
     guardian: z.string().max(120).optional(),
-    address: z.string().max(240).optional()
+    address: z.string().max(240).optional(),
+    department: z.string().max(120).optional()
   }).optional()
 });
 
@@ -50,6 +52,7 @@ function publicUser(user) {
     email: user.email,
     name: user.name,
     role: user.role,
+    status: user.status,
     studentProfile: user.studentProfile,
     teacherProfile: user.teacherProfile
   };
@@ -60,28 +63,62 @@ export async function registerAuthRoutes(app, opts={}) {
 
   app.post(`${opts.prefix}/register`, { config: { rateLimit: authRateLimit } }, async (request, reply) => {
     const body = validate(registerSchema, request.body);
-    if (body.role !== 'STUDENT') throw forbidden('Staff accounts must be created by an administrator.');
     try { assertStrongPassword(body.password); } catch (error) { throw badRequest(error.message); }
     const email = assertGmailEmail(body.email);
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) throw badRequest('Email is already registered');
+    const isTeacherRequest = body.role === 'TEACHER';
+    const passwordHash = await hashPassword(body.password);
 
-    const user = await prisma.user.create({
-      data: {
-        email,
-        name: body.name,
-        role: body.role,
-        passwordHash: await hashPassword(body.password),
-        studentProfile: body.role === 'STUDENT' ? { create: body.profile || {} } : undefined,
-        teacherProfile: body.role === 'TEACHER' ? { create: {} } : undefined
-      },
-      include: { studentProfile: true, teacherProfile: true }
+    const { user, bootstrapAdmin } = await prisma.$transaction(async tx => {
+      const activeStaffCount = isTeacherRequest
+        ? await tx.user.count({
+          where: {
+            role: { in: ['TEACHER', 'ADMIN', 'SUPER_ADMIN'] },
+            status: 'ACTIVE'
+          }
+        })
+        : 0;
+      const shouldBootstrapAdmin = isTeacherRequest && activeStaffCount === 0;
+      const createdUser = await tx.user.create({
+        data: {
+          email,
+          name: body.name,
+          role: shouldBootstrapAdmin ? 'ADMIN' : body.role,
+          status: shouldBootstrapAdmin || !isTeacherRequest ? 'ACTIVE' : 'PENDING',
+          passwordHash,
+          studentProfile: body.role === 'STUDENT' ? { create: body.profile || {} } : undefined,
+          teacherProfile: isTeacherRequest ? { create: {
+            department: body.profile?.department,
+            phone: body.profile?.phone
+          } } : undefined
+        },
+        include: { studentProfile: true, teacherProfile: true }
+      });
+      return { user: createdUser, bootstrapAdmin: shouldBootstrapAdmin };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+    await audit({
+      actorId: user.id,
+      action: bootstrapAdmin ? 'INITIAL_ADMIN_CREATED' : isTeacherRequest ? 'TEACHER_REQUESTED' : 'USER_REGISTERED',
+      entityType: 'User',
+      entityId: user.id,
+      request
     });
-
-    await audit({ actorId: user.id, action: 'USER_REGISTERED', entityType: 'User', entityId: user.id, request });
+    if (isTeacherRequest && !bootstrapAdmin) {
+      return {
+        pending: true,
+        message: 'Teacher account request submitted. An administrator must approve it before sign in.',
+        user: publicUser(user)
+      };
+    }
     const session = await createSession({ userId: user.id, request });
     setSessionCookie(reply, session.rawToken, session.expiresAt);
-    return { user: publicUser(user) };
+    return {
+      user: publicUser(user),
+      bootstrapAdmin,
+      message: bootstrapAdmin ? 'Initial administrator account created.' : undefined
+    };
   });
 
   app.post(`${opts.prefix}/login`, { config: { rateLimit: authRateLimit } }, async (request, reply) => {

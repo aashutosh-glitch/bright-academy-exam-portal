@@ -1,19 +1,19 @@
 /* Question bank folders */
 
 .question-bank-layout {
-  display:grid;
-  grid-template-columns:300px minmax(0,1fr);
-  gap:16px;
-  align-items:start;
+  display:block;
 }
 
-.question-folder-panel,
 .question-bank-workspace {
   background:var(--white);
   border:1px solid var(--border);
   border-radius:var(--radius-lg);
   box-shadow:var(--shadow-sm);
   overflow:hidden;
+}
+
+.question-bank-layout .question-folder-panel {
+  display:none !important;
 }
 
 .question-folder-panel-head,
@@ -25,6 +25,12 @@
   padding:14px 16px;
   border-bottom:1px solid var(--border);
   background:var(--grey-50);
+}
+
+.question-bank-toolbar {
+  position:sticky;
+  top:0;
+  z-index:2;
 }
 
 .question-folder-panel-head span {
@@ -155,4 +161,134 @@
 .question-context-box span {
   font-size:.74rem;
   color:var(--text-muted);
+}
+
+.question-folder-gallery {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+  gap:14px;
+  padding:16px;
+}
+
+.question-folder-card {
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  min-height:190px;
+  padding:16px;
+  border:1px solid var(--border);
+  border-radius:var(--radius-lg);
+  background:linear-gradient(180deg,var(--white) 0%,var(--grey-50) 100%);
+  box-shadow:var(--shadow-sm);
+  cursor:pointer;
+  transition:border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+
+.question-folder-card:hover {
+  border-color:var(--red-200);
+  box-shadow:var(--shadow-md);
+  transform:translateY(-1px);
+}
+
+.question-folder-card-head {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+
+.question-folder-card-icon {
+  width:44px;
+  height:44px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:var(--radius-md);
+  background:var(--red-50);
+  color:var(--red-600);
+}
+
+.question-folder-card-title {
+  font-size:1rem;
+  font-weight:800;
+  color:var(--text-primary);
+  line-height:1.35;
+}
+
+.question-folder-card-meta {
+  font-size:.8rem;
+  color:var(--text-muted);
+}
+
+.question-folder-card-stats {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-top:auto;
+  font-size:.75rem;
+  color:var(--text-secondary);
+}
+
+.question-folder-card-stats span {
+  padding:5px 8px;
+  border:1px solid var(--border);
+  border-radius:999px;
+  background:var(--white);
+}
+
+.question-folder-back-btn {
+  border-color:var(--red-200);
+  color:var(--red-700);
+  font-weight:700;
+  background:var(--white);
+}
+
+.question-folder-back-btn:hover {
+  border-color:var(--red-500);
+  background:var(--red-50);
+}
+
+.question-folder-gallery-empty {
+  grid-column:1 / -1;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:10px;
+  padding:28px;
+  border:1px dashed var(--border);
+  border-radius:var(--radius-lg);
+  background:var(--grey-50);
+}
+
+.question-folder-gallery-empty h3 {
+  margin:0;
+  font-size:1rem;
+  color:var(--text-primary);
+}
+
+.question-folder-gallery-empty p {
+  max-width:520px;
+  margin:0;
+  color:var(--text-muted);
+  font-size:.86rem;
+}
+
+.question-table-card {
+  width:100%;
+}
+
+@media (max-width:760px) {
+  .question-bank-toolbar {
+    align-items:flex-start;
+    flex-direction:column;
+  }
+
+  .question-bank-actions {
+    justify-content:flex-start;
+  }
+
+  .question-folder-gallery {
+    grid-template-columns:1fr;
+  }
 }

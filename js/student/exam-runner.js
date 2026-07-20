@@ -1,5 +1,6 @@
 // ===================== EXAM RUNNER =====================
 let activeExam = null, activeAttempt = null, currentQ = 0, answers = {}, violations = 0;
+let questionVisitState = {};
 let timerInterval = null, autoSaveInterval = null, proctorHeartbeatInterval = null, proctorActive = false;
 let saveDebounceTimer = null, saveInFlight = false, pendingBackendSave = false;
 let lastBackendHeartbeatAt = 0, heartbeatInFlight = false;
@@ -13,7 +14,7 @@ async function startExam(examId) {
   if (data.submissions[examId] && data.submissions[examId][session.userId]) {
     showToast('You have already submitted this exam.', 'warning'); return;
   }
-  currentQ = 0; answers = {}; violations = 0; activeAttempt = null;
+  currentQ = 0; answers = {}; violations = 0; activeAttempt = null; questionVisitState = {};
 
   if (await window.BrightAPI.isReady()) {
     try {
@@ -50,15 +51,18 @@ async function startExam(examId) {
 function renderQuestionNav() {
   const nav = document.getElementById('questionNav');
   nav.innerHTML = activeExam.questions.map((q,i) => {
-    const ans = answers[q.id];
-    const answered = ans && (Array.isArray(ans) ? ans.length > 0 : ans !== '');
-    return `<button class="q-nav-btn ${answered?'answered':''} ${i===currentQ?'current':''}" onclick="jumpToQuestion(${i})">${i+1}</button>`;
+    const status = questionStatus(q);
+    return `<button class="q-nav-btn ${status} ${i===currentQ?'current':''}" title="Question ${i+1}: ${status}" onclick="jumpToQuestion(${i})">${i+1}</button>`;
   }).join('');
+  renderQuestionNavigatorRows();
 }
 
 function renderQuestion() {
   const q = activeExam.questions[currentQ];
+  questionVisitState[q.id] = true;
   document.getElementById('questionNumber').textContent = `Question ${currentQ+1} of ${activeExam.questions.length}`;
+  const markText = Number(q.points || 1) === 1 ? '1 mark' : `${Number(q.points || 1)} marks`;
+  document.getElementById('questionNumber').textContent = `Question ${currentQ+1} of ${activeExam.questions.length} · ${markText}`;
   document.getElementById('questionText').textContent = q.text;
   const imageWrap = document.getElementById('questionImageWrap');
   if (imageWrap) {
@@ -102,6 +106,16 @@ function renderQuestion() {
   renderQuestionNav();
 }
 
+function answerComplete(qId) {
+  const ans = answers[qId];
+  return Array.isArray(ans) ? ans.length > 0 : Boolean(ans);
+}
+
+function questionStatus(question) {
+  if (answerComplete(question.id)) return 'complete';
+  return questionVisitState[question.id] ? 'incomplete' : 'unseen';
+}
+
 function selectAnswer(qId, key, el, type) {
   const q = activeExam.questions.find(q => q.id === qId);
   if (type === 'multi') {
@@ -128,3 +142,33 @@ function nextQuestion() {
 }
 function prevQuestion() { if (currentQ > 0) { currentQ--; renderQuestion(); updateProctorSession(); } }
 function jumpToQuestion(i) { currentQ = i; renderQuestion(); updateProctorSession(); }
+
+function openQuestionNavigator() {
+  renderQuestionNavigatorRows();
+  document.getElementById('questionNavigatorModal').style.display = 'flex';
+}
+
+function closeQuestionNavigator() {
+  document.getElementById('questionNavigatorModal').style.display = 'none';
+}
+
+function jumpFromNavigator(index) {
+  closeQuestionNavigator();
+  jumpToQuestion(index);
+}
+
+function renderQuestionNavigatorRows() {
+  const body = document.getElementById('questionNavigatorRows');
+  if (!body || !activeExam) return;
+  body.innerHTML = activeExam.questions.map((q, index) => {
+    const status = questionStatus(q);
+    const statusLabel = status === 'complete' ? 'Complete' : status === 'incomplete' ? 'Incomplete' : 'Unseen';
+    const markText = Number(q.points || 1) === 1 ? '1 mark' : `${Number(q.points || 1)} marks`;
+    return `<tr class="${index === currentQ ? 'current' : ''}" onclick="jumpFromNavigator(${index})">
+      <td>Question ${index + 1}</td>
+      <td><span class="navigator-status ${status}">${statusLabel}</span></td>
+      <td>${markText}</td>
+      <td><button class="btn btn-ghost btn-sm" type="button">Go</button></td>
+    </tr>`;
+  }).join('');
+}

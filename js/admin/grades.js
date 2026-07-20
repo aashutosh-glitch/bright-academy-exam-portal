@@ -184,12 +184,13 @@ function openAttemptReview(examId, attemptId) {
     const remarkImageHTML = q.remarkImageData
       ? `<img class="answer-remark-image" src="${escapeHTML(q.remarkImageData)}" alt="Teacher remark attachment">`
       : '';
-    const remarkHTML = q.remark || q.remarkImageData
-      ? `<div class="answer-remark"><strong class="answer-remark-label">Teacher remark</strong>${q.remark ? escapeHTML(q.remark) : ''}${remarkImageHTML}</div>`
+    const remarkVideoHTML = q.remarkVideoUrl ? adminReviewVideoHTML(q.remarkVideoUrl) : '';
+    const remarkHTML = q.remark || q.remarkImageData || q.remarkVideoUrl
+      ? `<div class="answer-remark"><strong class="answer-remark-label">Teacher remark</strong>${q.remark ? escapeHTML(q.remark) : ''}${remarkImageHTML}${remarkVideoHTML}</div>`
       : '';
     return `<div class="answer-review-card">
       <div class="answer-review-head">
-        <strong>Question ${index + 1}${String(q.type || '').toLowerCase()==='multi'?' · Multiple correct':''}</strong>
+        <strong>Question ${index + 1} · ${Number(q.points || 1)} mark${Number(q.points || 1)!==1?'s':''}${String(q.type || '').toLowerCase()==='multi'?' · Multiple correct':''}</strong>
         ${badge}
       </div>
       <div class="answer-review-text">${escapeHTML(q.text)}</div>
@@ -220,4 +221,11 @@ function openAttemptReview(examId, attemptId) {
     <div class="attempt-review-section-spaced"><div class="section-title">Proctor events</div><div class="proctor-events-box">${eventsHTML}</div></div>
   `;
   document.getElementById('attemptReviewModal').style.display = 'flex';
+}
+
+function adminReviewVideoHTML(value) {
+  if (/^data:video\/(mp4|webm|ogg);base64,/i.test(value)) {
+    return `<video class="answer-video-player" controls src="${escapeHTML(value)}"></video>`;
+  }
+  return `<a class="answer-video-link" href="${escapeHTML(value)}" target="_blank" rel="noopener">Open video explanation</a>`;
 }

@@ -103,6 +103,7 @@ function staffAttemptShape(attempt) {
         correctKeys: question.correctKeys,
         remark: question.remark,
         remarkImageData: question.remarkImageData,
+        remarkVideoUrl: question.remarkVideoUrl,
         points: question.points,
         sortOrder: question.sortOrder
       }))

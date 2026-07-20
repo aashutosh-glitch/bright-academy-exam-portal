@@ -23,6 +23,7 @@ function renderDashboard() {
         : '<span class="badge badge-grey badge-dot">Closed</span>'}</td>
       <td class="row-actions">
         <button class="btn btn-outline btn-sm" onclick="openQuestionFolder('${e.id}')">Questions</button>
+        <button class="btn btn-primary btn-sm" onclick="addQuestionsForExam('${e.id}')">Add Questions</button>
         <button class="btn btn-ghost btn-sm" onclick="openReviewControl('${e.id}')">Review</button>
         <button class="btn btn-ghost btn-sm" onclick="openEditExam('${e.id}')">Edit</button>
         <button class="btn btn-ghost btn-sm force-logout-btn" onclick="deleteExam('${e.id}')">Delete</button>

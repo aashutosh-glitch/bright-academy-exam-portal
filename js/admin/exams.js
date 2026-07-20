@@ -15,6 +15,7 @@ function renderExamPage() {
       <td><strong>${qCount}</strong> <button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${e.id}')">view</button></td>
       <td>${e.reviewEnabled?'<span class="badge badge-green badge-dot">Open</span>':'<span class="badge badge-grey badge-dot">Closed</span>'}</td>
       <td class="row-actions">
+        <button class="btn btn-outline btn-sm" onclick="addQuestionsForExam('${e.id}')">Add Questions</button>
         <button class="btn btn-outline btn-sm" onclick="openEditExam('${e.id}')">Edit</button>
         <button class="btn btn-ghost btn-sm" onclick="openReviewControl('${e.id}')">Review ctrl</button>
         ${e.status==='draft'?`<button class="btn btn-green btn-sm" onclick="publishExam('${e.id}')">Publish</button>`:''}
@@ -94,7 +95,7 @@ function toggleExamTimerFields() {
   }
 }
 
-async function saveExam() {
+async function saveExam(options={}) {
   const title    = document.getElementById('newExamTitle').value.trim();
   const subject  = document.getElementById('newExamSubject').value.trim();
   const timerEnabled = !document.getElementById('newExamNoTimer')?.checked;
@@ -136,6 +137,9 @@ async function saveExam() {
     showToast(editId ? 'Exam updated.' : `"${title}" created. Now add questions in Question Bank.`, 'success');
     closeModal('examModal');
     refreshAll();
+    if (options.continueToQuestions) {
+      setTimeout(() => addQuestionsForExam(savedExam.id), 80);
+    }
   } catch(e) {
     showToast(e.message || 'Could not save exam.', 'error');
   }
@@ -177,7 +181,7 @@ async function deleteExam(id) {
     await window.BrightAPI.deleteExam(id);
     data.exams = data.exams.filter(e=>e.id!==id);
     if (data.submissions) delete data.submissions[id];
-    if (qFilter === id) qFilter = data.exams[0] ? data.exams[0].id : '';
+    if (qFilter === id) qFilter = '';
     saveSharedData(data);
     addAuditEntry('EXAM_DELETED', id);
     showToast(`"${exam.title}" deleted.`, 'success');

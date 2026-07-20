@@ -46,6 +46,18 @@
   z-index: 1;
 }
 
+:root[data-brand-hero-align="center"] .brand,
+:root[data-brand-hero-align="center"] .hero-block {
+  align-items: center;
+  text-align: center;
+}
+
+:root[data-brand-hero-align="right"] .brand,
+:root[data-brand-hero-align="right"] .hero-block {
+  align-items: flex-end;
+  text-align: right;
+}
+
 .brand img {
   height: 42px;
   object-fit: contain;
@@ -77,7 +89,7 @@
 
 .hero-title {
   font-size: 2.4rem;
-  font-weight: 700;
+  font-weight: var(--brand-title-weight, 700);
   color: #fff;
   line-height: 1.15;
   letter-spacing: -.02em;
@@ -86,9 +98,42 @@
 
 .hero-sub {
   font-size: .88rem;
+  font-weight: var(--brand-body-weight, 400);
   color: rgba(255,255,255,0.75);
   line-height: 1.7;
   max-width: 360px;
+}
+
+:root[data-brand-text-scale="compact"] .hero-title {
+  font-size: 2.08rem;
+}
+
+:root[data-brand-text-scale="compact"] .hero-sub {
+  font-size: .8rem;
+}
+
+:root[data-brand-text-scale="compact"] .stat-n {
+  font-size: .84rem;
+}
+
+:root[data-brand-text-scale="compact"] .stat-l {
+  font-size: .64rem;
+}
+
+:root[data-brand-text-scale="large"] .hero-title {
+  font-size: 2.72rem;
+}
+
+:root[data-brand-text-scale="large"] .hero-sub {
+  font-size: .96rem;
+}
+
+:root[data-brand-text-scale="large"] .stat-n {
+  font-size: 1.05rem;
+}
+
+:root[data-brand-text-scale="large"] .stat-l {
+  font-size: .76rem;
 }
 
 .stat-strip {

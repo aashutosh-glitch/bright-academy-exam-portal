@@ -8,6 +8,14 @@
   background: var(--surface);
 }
 
+:root[data-brand-card-align="left"] .login-right {
+  justify-content: flex-start;
+}
+
+:root[data-brand-card-align="right"] .login-right {
+  justify-content: flex-end;
+}
+
 .login-card {
   background: var(--white);
   border: 1px solid var(--border);
@@ -43,12 +51,46 @@
 }
 
 .login-card-header h2 {
+  font-weight: var(--brand-title-weight, 700);
   margin-bottom: 6px;
 }
 
 .login-card-header p {
   font-size: .85rem;
+  font-weight: var(--brand-body-weight, 400);
   color: var(--text-secondary);
+}
+
+:root[data-brand-text-scale="compact"] .login-card {
+  max-width: 370px;
+  padding: 30px;
+}
+
+:root[data-brand-text-scale="compact"] .login-card-header h2 {
+  font-size: 1.22rem;
+}
+
+:root[data-brand-text-scale="compact"] .login-card-header p,
+:root[data-brand-text-scale="compact"] .role-btn,
+:root[data-brand-text-scale="compact"] .google-btn,
+:root[data-brand-text-scale="compact"] .login-input {
+  font-size: .8rem;
+}
+
+:root[data-brand-text-scale="large"] .login-card {
+  max-width: 430px;
+  padding: 38px;
+}
+
+:root[data-brand-text-scale="large"] .login-card-header h2 {
+  font-size: 1.5rem;
+}
+
+:root[data-brand-text-scale="large"] .login-card-header p,
+:root[data-brand-text-scale="large"] .role-btn,
+:root[data-brand-text-scale="large"] .google-btn,
+:root[data-brand-text-scale="large"] .login-input {
+  font-size: .94rem;
 }
 
 .role-selector {
@@ -158,6 +200,17 @@
   box-shadow: var(--shadow-sm);
 }
 
+.secondary-login-btn {
+  color: var(--red-500);
+  border-color: var(--red-100);
+  background: var(--red-50);
+}
+
+.secondary-login-btn:hover {
+  border-color: var(--red-300);
+  background: var(--white);
+}
+
 .real-login-btn {
   background: var(--red-500);
   border-color: var(--red-500);
@@ -206,4 +259,11 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+
+.input-help {
+  display: none;
+  color: var(--text-muted);
+  font-size: .76rem;
+  line-height: 1.4;
 }

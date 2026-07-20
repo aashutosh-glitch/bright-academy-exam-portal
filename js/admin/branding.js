@@ -1,7 +1,8 @@
 let brandLogoData = '';
+let savedBrandingSnapshot = '';
 
 async function loadBrandingSettings() {
-  const brand = window.Branding?.current || window.Branding?.defaults;
+  const brand = await window.Branding?.load?.() || window.Branding?.current || window.Branding?.defaults;
   fillBrandingForm(brand);
 }
 
@@ -9,11 +10,18 @@ function fillBrandingForm(brand) {
   if (!brand) return;
   brandLogoData = brand.logoData || '';
   document.getElementById('brandInstituteName').value = brand.instituteName || '';
+  document.getElementById('brandThemeMode').value = brand.theme?.mode || 'light';
   document.getElementById('brandPrimary').value = brand.theme?.primary || '#C0181A';
   document.getElementById('brandPrimaryDark').value = brand.theme?.primaryDark || '#a01315';
   document.getElementById('brandPrimaryLight').value = brand.theme?.primaryLight || '#fff5f5';
   document.getElementById('brandSurface').value = brand.theme?.surface || '#f9fafb';
   document.getElementById('brandText').value = brand.theme?.text || '#111827';
+  document.getElementById('brandFontFamily').value = brand.design?.fontFamily || 'Inter';
+  document.getElementById('brandTextScale').value = brand.design?.textScale || 'normal';
+  document.getElementById('brandTitleWeight').value = brand.design?.titleWeight || '700';
+  document.getElementById('brandBodyWeight').value = brand.design?.bodyWeight || '400';
+  document.getElementById('brandHeroAlign').value = brand.design?.heroAlign || 'left';
+  document.getElementById('brandCardAlign').value = brand.design?.cardAlign || 'center';
   document.getElementById('brandEyebrow').value = brand.login?.eyebrow || '';
   document.getElementById('brandTitle').value = brand.login?.title || '';
   document.getElementById('brandSubtitle').value = brand.login?.subtitle || '';
@@ -28,6 +36,9 @@ function fillBrandingForm(brand) {
     document.getElementById(`brandStat${index + 1}Text`).value = stat.text || '';
   });
   previewBrandLogo();
+  savedBrandingSnapshot = JSON.stringify(brandingPayloadFromForm());
+  renderBrandingPreview();
+  updateBrandDraftState();
 }
 
 function brandingPayloadFromForm() {
@@ -35,11 +46,20 @@ function brandingPayloadFromForm() {
     instituteName: document.getElementById('brandInstituteName').value.trim(),
     logoData: brandLogoData,
     theme: {
+      mode: document.getElementById('brandThemeMode').value,
       primary: document.getElementById('brandPrimary').value,
       primaryDark: document.getElementById('brandPrimaryDark').value,
       primaryLight: document.getElementById('brandPrimaryLight').value,
       surface: document.getElementById('brandSurface').value,
       text: document.getElementById('brandText').value
+    },
+    design: {
+      fontFamily: document.getElementById('brandFontFamily').value,
+      textScale: document.getElementById('brandTextScale').value,
+      titleWeight: document.getElementById('brandTitleWeight').value,
+      bodyWeight: document.getElementById('brandBodyWeight').value,
+      heroAlign: document.getElementById('brandHeroAlign').value,
+      cardAlign: document.getElementById('brandCardAlign').value
     },
     login: {
       eyebrow: document.getElementById('brandEyebrow').value.trim(),
@@ -91,18 +111,111 @@ function previewBrandLogo() {
 }
 
 function previewBrandingSettings() {
-  window.Branding?.apply(brandingPayloadFromForm());
+  renderBrandingPreview();
+  updateBrandDraftState();
+}
+
+function renderBrandingPreview() {
+  if (!document.getElementById('brandingPreviewDevice')) return;
+  const brand = brandingPayloadFromForm();
+  const logoSrc = brand.logoData || 'logo.png?v=20260627';
+  const mode = brand.theme.mode === 'dark' ? 'dark' : 'light';
+  const device = document.getElementById('brandingPreviewDevice');
+  const fontMap = {
+    Inter: "'Inter', system-ui, sans-serif",
+    Poppins: "'Poppins', 'Inter', system-ui, sans-serif",
+    Roboto: "'Roboto', 'Inter', system-ui, sans-serif",
+    Lato: "'Lato', 'Inter', system-ui, sans-serif",
+    Montserrat: "'Montserrat', 'Inter', system-ui, sans-serif",
+    Merriweather: "'Merriweather', Georgia, serif",
+    'Playfair Display': "'Playfair Display', Georgia, serif"
+  };
+  device.dataset.previewTheme = mode;
+  device.dataset.previewTextScale = brand.design.textScale;
+  device.dataset.previewHeroAlign = brand.design.heroAlign;
+  device.dataset.previewCardAlign = brand.design.cardAlign;
+  device.style.setProperty('--preview-primary', brand.theme.primary);
+  device.style.setProperty('--preview-primary-dark', brand.theme.primaryDark);
+  device.style.setProperty('--preview-primary-light', brand.theme.primaryLight);
+  device.style.setProperty('--preview-surface', mode === 'dark' ? '#0f172a' : brand.theme.surface);
+  device.style.setProperty('--preview-text', mode === 'dark' ? '#f8fafc' : brand.theme.text);
+  device.style.setProperty('--preview-card', mode === 'dark' ? '#111827' : '#ffffff');
+  device.style.setProperty('--preview-border', mode === 'dark' ? '#334155' : '#e5e7eb');
+  device.style.setProperty('--preview-font', fontMap[brand.design.fontFamily] || fontMap.Inter);
+  device.style.setProperty('--preview-title-weight', brand.design.titleWeight);
+  device.style.setProperty('--preview-body-weight', brand.design.bodyWeight);
+
+  setPreviewImage('previewLogoHero', logoSrc, brand.instituteName);
+  setPreviewImage('previewLogoCard', logoSrc, brand.instituteName);
+  setPreviewText('previewEyebrow', brand.login.eyebrow);
+  const title = document.getElementById('previewTitle');
+  if (title) title.innerHTML = escapeHTML(brand.login.title || '').split('\n').join('<br>');
+  setPreviewText('previewSubtitle', brand.login.subtitle);
+  setPreviewText('previewSignInTitle', brand.login.signInTitle);
+  setPreviewText('previewSignInSubtitle', brand.login.signInSubtitle);
+  setPreviewText('previewFooter', brand.login.footerLinkText);
+
+  const stats = document.getElementById('previewStats');
+  if (stats) {
+    stats.innerHTML = (brand.login.stats || []).map(stat => `<div>
+      <strong>${escapeHTML(stat.label || '')}</strong>
+      <span>${escapeHTML(stat.text || '')}</span>
+    </div>`).join('');
+  }
+}
+
+function setPreviewText(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = value || '';
+}
+
+function setPreviewImage(id, src, alt) {
+  const img = document.getElementById(id);
+  if (!img) return;
+  img.src = src;
+  img.alt = alt || 'Logo';
+}
+
+function updateBrandDraftState() {
+  const badge = document.getElementById('brandDraftBadge');
+  if (!badge) return;
+  const hasChanges = savedBrandingSnapshot !== JSON.stringify(brandingPayloadFromForm());
+  badge.textContent = hasChanges ? 'Unsaved draft' : 'Saved';
+  badge.className = hasChanges ? 'badge badge-blue' : 'badge badge-grey';
 }
 
 async function saveBrandingSettings() {
+  const saveBtn = document.getElementById('saveBrandingBtn');
+  const originalLabel = saveBtn?.textContent || 'Save Branding';
   try {
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+    }
     const result = await window.BrightAPI.saveBranding(brandingPayloadFromForm());
     window.Branding?.apply(result.branding);
     fillBrandingForm(result.branding);
-    showToast('Branding settings saved.', 'success');
+    savedBrandingSnapshot = JSON.stringify(brandingPayloadFromForm());
+    renderBrandingPreview();
+    updateBrandDraftState();
+    showToast('Branding saved and applied.', 'success');
   } catch(e) {
     showToast(e.message || 'Could not save branding settings.', 'error');
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = originalLabel;
+    }
   }
+}
+
+function setBrandingPreviewPosition(value) {
+  const studio = document.querySelector('.branding-studio');
+  const mode = ['sticky', 'lower', 'inline'].includes(value) ? value : 'sticky';
+  const select = document.getElementById('brandingPreviewPosition');
+  if (studio) studio.dataset.previewPosition = mode;
+  if (select && select.value !== mode) select.value = mode;
+  localStorage.setItem('baBrandingPreviewPosition', mode);
 }
 
 document.addEventListener('branding:ready', event => {
@@ -110,9 +223,19 @@ document.addEventListener('branding:ready', event => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-  if (document.getElementById('brandInstituteName')) loadBrandingSettings();
+  if (document.getElementById('brandInstituteName')) {
+    const previewMode = localStorage.getItem('baBrandingPreviewPosition') || 'sticky';
+    const previewSelect = document.getElementById('brandingPreviewPosition');
+    if (previewSelect) previewSelect.value = previewMode;
+    setBrandingPreviewPosition(previewMode);
+    loadBrandingSettings();
+  }
 });
 
 document.addEventListener('input', event => {
+  if (event.target?.id?.startsWith('brand')) previewBrandingSettings();
+});
+
+document.addEventListener('change', event => {
   if (event.target?.id?.startsWith('brand')) previewBrandingSettings();
 });

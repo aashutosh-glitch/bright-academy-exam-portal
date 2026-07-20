@@ -3,11 +3,25 @@
     instituteName: 'Bright Academy',
     logoData: '',
     theme: {
+      mode: 'light',
       primary: '#C0181A',
       primaryDark: '#a01315',
       primaryLight: '#fff5f5',
       surface: '#f9fafb',
-      text: '#111827'
+      text: '#111827',
+      portalBackground: '#f9fafb',
+      portalSidebar: '#ffffff',
+      portalHeader: '#ffffff',
+      portalCard: '#ffffff',
+      portalBorder: '#e5e7eb'
+    },
+    design: {
+      fontFamily: 'Inter',
+      textScale: 'normal',
+      titleWeight: '700',
+      bodyWeight: '400',
+      heroAlign: 'left',
+      cardAlign: 'center'
     },
     login: {
       eyebrow: 'Secure · Proctored · Verifiable',
@@ -36,6 +50,7 @@
       ...defaults,
       ...settings,
       theme: { ...defaults.theme, ...(settings.theme || {}) },
+      design: { ...defaults.design, ...(settings.design || {}) },
       login: {
         ...defaults.login,
         ...(settings.login || {}),
@@ -52,11 +67,44 @@
   function applyBranding(settings) {
     const brand = merge(settings);
     const root = document.documentElement;
+    const themeMode = brand.theme.mode === 'dark' ? 'dark' : 'light';
+    const fontMap = {
+      Inter: "'Inter', system-ui, sans-serif",
+      Poppins: "'Poppins', 'Inter', system-ui, sans-serif",
+      Roboto: "'Roboto', 'Inter', system-ui, sans-serif",
+      Lato: "'Lato', 'Inter', system-ui, sans-serif",
+      Montserrat: "'Montserrat', 'Inter', system-ui, sans-serif",
+      Merriweather: "'Merriweather', Georgia, serif",
+      'Playfair Display': "'Playfair Display', Georgia, serif"
+    };
+    root.dataset.theme = themeMode;
+    root.dataset.brandTextScale = brand.design.textScale || 'normal';
+    root.dataset.brandHeroAlign = brand.design.heroAlign || 'left';
+    root.dataset.brandCardAlign = brand.design.cardAlign || 'center';
+    root.style.setProperty('--font-ui', fontMap[brand.design.fontFamily] || fontMap.Inter);
+    root.style.setProperty('--brand-title-weight', brand.design.titleWeight || '700');
+    root.style.setProperty('--brand-body-weight', brand.design.bodyWeight || '400');
     root.style.setProperty('--red-500', brand.theme.primary);
     root.style.setProperty('--red-600', brand.theme.primaryDark);
-    root.style.setProperty('--red-50', brand.theme.primaryLight);
-    root.style.setProperty('--surface', brand.theme.surface);
-    root.style.setProperty('--text-primary', brand.theme.text);
+    root.style.setProperty('--portal-background', brand.theme.portalBackground || brand.theme.surface);
+    root.style.setProperty('--portal-sidebar', brand.theme.portalSidebar || '#ffffff');
+    root.style.setProperty('--portal-header', brand.theme.portalHeader || '#ffffff');
+    root.style.setProperty('--portal-card', brand.theme.portalCard || '#ffffff');
+    root.style.setProperty('--portal-border', brand.theme.portalBorder || '#e5e7eb');
+    if (themeMode === 'dark') {
+      root.style.setProperty('--red-50', 'rgba(192, 24, 26, .16)');
+      root.style.setProperty('--surface', '#0f172a');
+      root.style.setProperty('--text-primary', '#f8fafc');
+      root.style.setProperty('--portal-background', '#0f172a');
+      root.style.setProperty('--portal-sidebar', '#111827');
+      root.style.setProperty('--portal-header', '#111827');
+      root.style.setProperty('--portal-card', '#111827');
+      root.style.setProperty('--portal-border', '#334155');
+    } else {
+      root.style.setProperty('--red-50', brand.theme.primaryLight);
+      root.style.setProperty('--surface', brand.theme.surface);
+      root.style.setProperty('--text-primary', brand.theme.text);
+    }
     document.title = `${brand.instituteName} — Examination Portal`;
 
     const logoSrc = brand.logoData || 'logo.png?v=20260627';
@@ -90,7 +138,7 @@
 
   async function loadBranding() {
     try {
-      const response = await fetch(`${apiBase()}/branding`, { credentials: 'include' });
+      const response = await fetch(`${apiBase()}/branding`, { credentials: 'include', cache: 'no-store' });
       const data = response.ok ? await response.json() : {};
       applyBranding(data.branding || defaults);
       return window.Branding.current;

@@ -1,8 +1,8 @@
 /* Cards */
 
 .card {
-  background: var(--white);
-  border: 1px solid var(--border);
+  background: var(--portal-card, var(--white));
+  border: 1px solid var(--portal-border, var(--border));
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
 }

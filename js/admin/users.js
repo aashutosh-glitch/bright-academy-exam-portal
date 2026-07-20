@@ -21,8 +21,11 @@ async function renderStudents() {
   }
   tbody.innerHTML = managedUsers.map(u=>{
     const isActive = u.status === 'ACTIVE';
-    const statusCls = u.status === 'ACTIVE' ? 'badge-green' : u.status === 'LOCKED' ? 'badge-amber' : 'badge-red';
+    const statusCls = u.status === 'ACTIVE' ? 'badge-green' : u.status === 'PENDING' || u.status === 'LOCKED' ? 'badge-amber' : 'badge-red';
     const lastLogin = u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : 'Never';
+    const approveAction = u.roleRaw === 'TEACHER' && u.status === 'PENDING'
+      ? `<button class="btn btn-green btn-sm" onclick="approveTeacherAccount('${u.id}')">Approve</button>`
+      : '';
     return `<tr>
     <td><strong>${escapeHTML(u.name)}</strong></td>
     <td class="user-email-cell">${escapeHTML(u.email)}</td>
@@ -32,6 +35,7 @@ async function renderStudents() {
     <td>${u.violationCount>0?`<span class="badge ${u.violationCount>=3?'badge-red':'badge-amber'} badge-dot">${u.violationCount}</span>`:'<span class="badge badge-grey">0</span>'}</td>
     <td class="table-muted">${lastLogin}</td>
     <td class="user-actions-cell">
+      ${approveAction}
       <button class="btn btn-ghost btn-sm" onclick="openUserModal('${u.id}')">Edit</button>
       <button class="btn btn-ghost btn-sm" onclick="resetManagedPassword('${u.id}')">Reset</button>
       <button class="btn btn-ghost btn-sm force-logout-btn" onclick="forceLogout('${u.id}','${escapeHTML(u.name)}')">Logout</button>
@@ -112,6 +116,20 @@ async function toggleUserStatus(id) {
     renderStudents();
   } catch(e) {
     showToast(e.message || 'Could not update status.', 'error');
+  }
+}
+
+async function approveTeacherAccount(id) {
+  const user = userById(id);
+  if (!user) return;
+  if (!confirm(`Approve teacher access for ${user.name}?`)) return;
+  try {
+    await window.BrightAPI.approveTeacher(id);
+    addAuditEntry('TEACHER_APPROVED', id);
+    showToast('Teacher approved. They can sign in now.', 'success');
+    renderStudents();
+  } catch(e) {
+    showToast(e.message || 'Could not approve teacher.', 'error');
   }
 }
 

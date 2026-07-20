@@ -31,7 +31,11 @@ window.BrightAPI = {
       body: { name, email, password, role: apiRole, profile }
     });
     csrfToken = '';
-    return { user: normalizeUser(result.user) };
+    return {
+      pending: Boolean(result.pending),
+      message: result.message || '',
+      user: normalizeUser(result.user)
+    };
   },
 
   async logout() {
@@ -207,6 +211,12 @@ window.BrightAPI = {
       method: 'POST',
       body: { password }
     });
+    return { user: normalizeManagedUser(result.user) };
+  },
+
+  async approveTeacher(id) {
+    if (!await apiAuthenticated()) throw new Error('Backend login is required.');
+    const result = await apiRequest(`/users/${id}/approve`, { method: 'POST' });
     return { user: normalizeManagedUser(result.user) };
   },
 

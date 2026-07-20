@@ -6,8 +6,8 @@
 <title>Bright Academy — Student Portal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/common/shared.css?v=20260627">
-<link rel="stylesheet" href="css/pages/student.css?v=20260718-1">
+<link rel="stylesheet" href="css/common/shared.css?v=20260719-portal-palette-1">
+<link rel="stylesheet" href="css/pages/student.css?v=20260719-portal-palette-1">
 </head>
 <body>
 
@@ -27,6 +27,10 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> My Results
       </button>
       <div class="sidebar-section-label">Account</div>
+      <button class="nav-item" id="studentThemeToggle" onclick="toggleStudentThemeMode()">
+        <svg id="studentThemeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 7.5A9 9 0 1 1 12 3z"/></svg>
+        <span id="studentThemeLabel">Dark Mode</span>
+      </button>
       <button class="nav-item" onclick="logout()">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> Sign Out
       </button>
@@ -126,6 +130,9 @@
         <div class="options-list" id="optionsList"></div>
         <div class="exam-nav-btns">
           <button class="btn btn-outline" id="prevBtn" onclick="prevQuestion()">← Previous</button>
+          <button class="btn btn-outline exam-navigator-btn" type="button" onclick="openQuestionNavigator()">
+            <span>⌖</span> Navigator
+          </button>
           <button class="btn btn-primary" id="nextBtn" onclick="nextQuestion()">Next →</button>
         </div>
       </div>
@@ -134,6 +141,30 @@
     <div class="exam-footer">
       <div class="exam-footer-status"><span id="answeredCount">0</span> of <span id="totalCount">0</span> answered</div>
       <button class="btn btn-primary btn-lg" onclick="confirmSubmit()">Submit Exam</button>
+    </div>
+  </div>
+</div>
+
+<!-- Question navigator -->
+<div class="modal-backdrop is-hidden" id="questionNavigatorModal">
+  <div class="modal modal-wide question-navigator-modal">
+    <div class="modal-header">
+      <div>
+        <h2>Navigator</h2>
+        <p class="modal-subtitle">Click a question to go directly to it.</p>
+      </div>
+      <button class="modal-close" onclick="closeQuestionNavigator()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <table class="data-table question-navigator-table">
+        <thead><tr><th>Question</th><th>Status</th><th>Marks</th><th>Action</th></tr></thead>
+        <tbody id="questionNavigatorRows"></tbody>
+      </table>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeQuestionNavigator()">Close</button>
     </div>
   </div>
 </div>
@@ -212,21 +243,21 @@
 </div>
 
 <div class="toast-area"></div>
-<script src="js/frontend-config.js?v=20260717-render-1"></script>
-<script src="js/branding.js?v=20260718-1"></script>
+<script src="js/frontend-config.js?v=20260719-local-direct-2"></script>
+<script src="js/branding.js?v=20260719-branding-preview-fix-2"></script>
 <script src="js/api/http.js?v=20260629-2"></script>
 <script src="js/api/user-normalizers.js?v=20260629-2"></script>
-<script src="js/api/payloads.js?v=20260718-1"></script>
+<script src="js/api/payloads.js?v=20260718-2"></script>
 <script src="js/api/attempt-normalizers.js?v=20260629-2"></script>
 <script src="js/api/client.js?v=20260718-1"></script>
-<script src="js/student/core.js?v=20260718-1"></script>
+<script src="js/student/core.js?v=20260720-student-dark-mode-1"></script>
 <script src="js/student/dashboard.js?v=20260718-1"></script>
-<script src="js/student/exam-runner.js?v=20260718-1"></script>
+<script src="js/student/exam-runner.js?v=20260718-2"></script>
 <script src="js/student/timer-autosave.js?v=20260718-1"></script>
 <script src="js/student/proctor.js?v=20260629-2"></script>
 <script src="js/student/grading.js?v=20260629-2"></script>
 <script src="js/student/submission.js?v=20260718-1"></script>
-<script src="js/student/review.js?v=20260718-1"></script>
+<script src="js/student/review.js?v=20260719-question-editor-1"></script>
 <script src="js/student/ui.js?v=20260629-2"></script>
 </body>
 </html>
