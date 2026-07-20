@@ -38,6 +38,11 @@ window.BrightAPI = {
     };
   },
 
+  async bootstrapStatus() {
+    if (!await apiAvailable()) return { initialAdminRequired: false, activeAdminCount: null };
+    return apiRequest('/auth/bootstrap-status');
+  },
+
   async logout() {
     if (await apiAvailable()) {
       try { await apiRequest('/auth/logout', { method: 'POST' }); } catch(e) {}

@@ -61,6 +61,19 @@ function publicUser(user) {
 export async function registerAuthRoutes(app, opts={}) {
   const authRateLimit = { max: env.authRateLimitPerMinute, timeWindow: '1 minute' };
 
+  app.get(`${opts.prefix}/bootstrap-status`, async () => {
+    const activeAdminCount = await prisma.user.count({
+      where: {
+        role: { in: ['ADMIN', 'SUPER_ADMIN'] },
+        status: 'ACTIVE'
+      }
+    });
+    return {
+      initialAdminRequired: activeAdminCount === 0,
+      activeAdminCount
+    };
+  });
+
   app.post(`${opts.prefix}/register`, { config: { rateLimit: authRateLimit } }, async (request, reply) => {
     const body = validate(registerSchema, request.body);
     try { assertStrongPassword(body.password); } catch (error) { throw badRequest(error.message); }
@@ -71,15 +84,15 @@ export async function registerAuthRoutes(app, opts={}) {
     const passwordHash = await hashPassword(body.password);
 
     const { user, bootstrapAdmin } = await prisma.$transaction(async tx => {
-      const activeStaffCount = isTeacherRequest
+      const activeAdminCount = isTeacherRequest
         ? await tx.user.count({
           where: {
-            role: { in: ['TEACHER', 'ADMIN', 'SUPER_ADMIN'] },
+            role: { in: ['ADMIN', 'SUPER_ADMIN'] },
             status: 'ACTIVE'
           }
         })
         : 0;
-      const shouldBootstrapAdmin = isTeacherRequest && activeStaffCount === 0;
+      const shouldBootstrapAdmin = isTeacherRequest && activeAdminCount === 0;
       const createdUser = await tx.user.create({
         data: {
           email,

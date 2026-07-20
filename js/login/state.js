@@ -2,6 +2,7 @@
 
 let selectedRole = 'student';
 let createRole = 'student';
+let initialAdminRequired = false;
 
 function selectRole(role, btn) {
   selectedRole = role;
@@ -13,12 +14,17 @@ function selectCreateRole(role, btn) {
   createRole = role === 'teacher' ? 'teacher' : 'student';
   document.querySelectorAll('[data-create-role]').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
+  refreshCreateRoleCopy();
+}
+
+function refreshCreateRoleCopy() {
   const classField = document.getElementById('createClass');
   const sectionField = document.getElementById('createSection');
   const classLabel = document.getElementById('createClassLabel');
   const sectionLabel = document.getElementById('createSectionLabel');
   const help = document.getElementById('teacherRequestHelp');
   const submit = document.querySelector('#createCard .real-login-btn');
+  const teacherRoleBtn = document.querySelector('[data-create-role="teacher"]');
   if (createRole === 'teacher') {
     if (classLabel) classLabel.textContent = 'Department / Subject';
     if (classField) classField.placeholder = 'Accounting';
@@ -27,8 +33,14 @@ function selectCreateRole(role, btn) {
       sectionField.placeholder = 'Optional phone number';
       sectionField.disabled = false;
     }
-    if (help) help.style.display = 'block';
-    if (submit) submit.textContent = 'Request Teacher Access';
+    if (teacherRoleBtn) teacherRoleBtn.textContent = initialAdminRequired ? 'Initial admin' : 'Teacher request';
+    if (help) {
+      help.textContent = initialAdminRequired
+        ? 'No active admin exists yet. This teacher account will become the initial admin immediately.'
+        : 'Teacher accounts are reviewed by an admin before access is opened.';
+      help.style.display = 'block';
+    }
+    if (submit) submit.textContent = initialAdminRequired ? 'Create Admin Account' : 'Request Teacher Access';
     return;
   }
   if (classLabel) classLabel.textContent = 'Class / Grade';
@@ -39,6 +51,7 @@ function selectCreateRole(role, btn) {
     sectionField.disabled = false;
   }
   if (help) help.style.display = 'none';
+  if (teacherRoleBtn) teacherRoleBtn.textContent = initialAdminRequired ? 'Initial admin' : 'Teacher request';
   if (submit) submit.textContent = 'Create ID';
 }
 
@@ -49,3 +62,16 @@ function redirectForRole(role) {
 function continueWithGoogleAccount() {
   showToast('Google one-tap needs Google OAuth keys before it can be activated. For now, use your Gmail address and password here.', 'warning');
 }
+
+async function loadBootstrapStatus() {
+  try {
+    const status = await window.BrightAPI.bootstrapStatus();
+    initialAdminRequired = Boolean(status.initialAdminRequired);
+    refreshCreateRoleCopy();
+  } catch(e) {
+    initialAdminRequired = false;
+    refreshCreateRoleCopy();
+  }
+}
+
+window.addEventListener('DOMContentLoaded', loadBootstrapStatus);

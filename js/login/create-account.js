@@ -18,7 +18,9 @@ async function createAccount() {
   if (password.length < 10) { showToast('Password must be at least 10 characters.','error'); return; }
 
   btn.disabled = true;
-  btn.textContent = role === 'teacher' ? 'Requesting...' : 'Creating...';
+  btn.textContent = role === 'teacher'
+    ? initialAdminRequired ? 'Creating admin...' : 'Requesting...'
+    : 'Creating...';
   try {
     const result = await window.BrightAPI.register({
       name,
@@ -35,14 +37,14 @@ async function createAccount() {
       document.getElementById('loginEmail').value = email;
       document.getElementById('loginPassword').value = '';
       btn.disabled = false;
-      btn.textContent = 'Request Teacher Access';
+      refreshCreateRoleCopy();
       return;
     }
     redirectForRole(result.user.role);
   } catch(e) {
     showToast(e.message || 'Could not create ID.','error');
     btn.disabled = false;
-    btn.textContent = role === 'teacher' ? 'Request Teacher Access' : 'Create ID';
+    refreshCreateRoleCopy();
   }
 }
 
