@@ -53,6 +53,19 @@ export async function registerQuestionRoutes(app, opts={}) {
     const exam = await prisma.exam.findUnique({ where: { id: request.params.examId } });
     if (!exam) throw notFound('Exam not found');
 
+    const recentDuplicate = await prisma.question.findFirst({
+      where: {
+        examId: exam.id,
+        type: body.type,
+        text: body.text,
+        options: { equals: body.options },
+        correctKeys: { equals: body.correctKeys },
+        createdAt: { gte: new Date(Date.now() - 30_000) }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+    if (recentDuplicate) return { question: recentDuplicate, duplicateSuppressed: true };
+
     const question = await prisma.question.create({
       data: { ...body, examId: exam.id }
     });

@@ -71,6 +71,14 @@ function openUserModal(id='') {
 
 async function saveManagedUser() {
   const id = document.getElementById('editUserId').value;
+  return runAdminActionOnce(`user:save:${id || 'new'}`, () => saveManagedUserUnlocked(), {
+    buttonSelector: '#userModal .btn-primary',
+    busyText: id ? 'Saving...' : 'Creating...'
+  });
+}
+
+async function saveManagedUserUnlocked() {
+  const id = document.getElementById('editUserId').value;
   const role = document.getElementById('userRole').value;
   const classOrDepartment = document.getElementById('userClass').value.trim();
   const sectionOrRoll = document.getElementById('userSection').value.trim();
@@ -105,58 +113,66 @@ async function saveManagedUser() {
 }
 
 async function toggleUserStatus(id) {
-  const user = userById(id);
-  if (!user) return;
-  const next = user.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
-  if (!confirm(`${next === 'DISABLED' ? 'Disable' : 'Enable'} ${user.name}?`)) return;
-  try {
-    await window.BrightAPI.saveUser({ ...user, role: user.roleRaw, status: next });
-    addAuditEntry(next === 'DISABLED' ? 'USER_DISABLED' : 'USER_ENABLED', id);
-    showToast(`User ${next.toLowerCase()}.`, 'success');
-    renderStudents();
-  } catch(e) {
-    showToast(e.message || 'Could not update status.', 'error');
-  }
+  return runAdminActionOnce(`user:status:${id}`, async () => {
+    const user = userById(id);
+    if (!user) return;
+    const next = user.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
+    if (!confirm(`${next === 'DISABLED' ? 'Disable' : 'Enable'} ${user.name}?`)) return;
+    try {
+      await window.BrightAPI.saveUser({ ...user, role: user.roleRaw, status: next });
+      addAuditEntry(next === 'DISABLED' ? 'USER_DISABLED' : 'USER_ENABLED', id);
+      showToast(`User ${next.toLowerCase()}.`, 'success');
+      renderStudents();
+    } catch(e) {
+      showToast(e.message || 'Could not update status.', 'error');
+    }
+  }, { busyText: 'Updating...' });
 }
 
 async function approveTeacherAccount(id) {
-  const user = userById(id);
-  if (!user) return;
-  if (!confirm(`Approve teacher access for ${user.name}?`)) return;
-  try {
-    await window.BrightAPI.approveTeacher(id);
-    addAuditEntry('TEACHER_APPROVED', id);
-    showToast('Teacher approved. They can sign in now.', 'success');
-    renderStudents();
-  } catch(e) {
-    showToast(e.message || 'Could not approve teacher.', 'error');
-  }
+  return runAdminActionOnce(`user:approve:${id}`, async () => {
+    const user = userById(id);
+    if (!user) return;
+    if (!confirm(`Approve teacher access for ${user.name}?`)) return;
+    try {
+      await window.BrightAPI.approveTeacher(id);
+      addAuditEntry('TEACHER_APPROVED', id);
+      showToast('Teacher approved. They can sign in now.', 'success');
+      renderStudents();
+    } catch(e) {
+      showToast(e.message || 'Could not approve teacher.', 'error');
+    }
+  }, { busyText: 'Approving...' });
 }
 
 async function resetManagedPassword(id) {
-  const user = userById(id);
-  if (!user) return;
-  const password = prompt(`New temporary password for ${user.name} (10+ chars with uppercase, lowercase, and number):`);
-  if (!password) return;
-  if (!isStrongPassword(password)) { showToast('Password needs 10+ chars with uppercase, lowercase, and number.', 'error'); return; }
-  try {
-    await window.BrightAPI.resetUserPassword(id, password);
-    addAuditEntry('PASSWORD_RESET', id);
-    showToast('Password reset and sessions revoked.', 'success');
-  } catch(e) {
-    showToast(e.message || 'Could not reset password.', 'error');
-  }
+  return runAdminActionOnce(`user:reset:${id}`, async () => {
+    const user = userById(id);
+    if (!user) return;
+    const password = prompt(`New temporary password for ${user.name} (10+ chars with uppercase, lowercase, and number):`);
+    if (!password) return;
+    if (!isStrongPassword(password)) { showToast('Password needs 10+ chars with uppercase, lowercase, and number.', 'error'); return; }
+    try {
+      await window.BrightAPI.resetUserPassword(id, password);
+      addAuditEntry('PASSWORD_RESET', id);
+      showToast('Password reset and sessions revoked.', 'success');
+    } catch(e) {
+      showToast(e.message || 'Could not reset password.', 'error');
+    }
+  }, { busyText: 'Resetting...' });
 }
 
 async function forceLogout(id,name) {
-  if(!confirm(`Force logout ${name}?`)) return;
-  try {
-    await window.BrightAPI.forceLogoutUser(id);
-    addAuditEntry('FORCE_LOGOUT',id);
-    showToast(`${name}'s sessions revoked.`,'success');
-  } catch(e) {
-    showToast(e.message || 'Could not force logout.', 'error');
-  }
+  return runAdminActionOnce(`user:logout:${id}`, async () => {
+    if(!confirm(`Force logout ${name}?`)) return;
+    try {
+      await window.BrightAPI.forceLogoutUser(id);
+      addAuditEntry('FORCE_LOGOUT',id);
+      showToast(`${name}'s sessions revoked.`,'success');
+    } catch(e) {
+      showToast(e.message || 'Could not force logout.', 'error');
+    }
+  }, { busyText: 'Logging out...' });
 }
 
 function openBulkUserModal() {
@@ -197,6 +213,13 @@ function parseCsv(text) {
 }
 
 async function importUsersFromCsv() {
+  return runAdminActionOnce('user:bulk-import', importUsersFromCsvUnlocked, {
+    buttonSelector: '#bulkUserModal .btn-primary',
+    busyText: 'Importing...'
+  });
+}
+
+async function importUsersFromCsvUnlocked() {
   const users = parseCsv(document.getElementById('bulkUserCsv').value);
   if (!users.length) { showToast('Paste at least one CSV user row.', 'error'); return; }
   try {

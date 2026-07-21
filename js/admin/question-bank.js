@@ -599,27 +599,29 @@ async function saveQuestion() {
 }
 
 async function deleteQuestion(examId, qId) {
-  const data = getData();
-  const exam = data.exams.find(e=>e.id===examId);
-  if (!exam) return;
-  const question = exam.questions.find(q=>q.id===qId);
-  if (!question) return;
-  const warning = [
-    'Delete this question?',
-    '',
-    question.text,
-    exam.status === 'published' ? 'This exam is published, so the question will be removed from the live paper.' : '',
-    'This cannot be undone.'
-  ].filter(Boolean).join('\n');
-  if (!confirm(warning)) return;
-  try {
-    await window.BrightAPI.deleteQuestion(qId, examId);
-    exam.questions = exam.questions.filter(q=>q.id!==qId);
-    saveSharedData(data);
-    addAuditEntry('QUESTION_DELETED', qId);
-    showToast('Question deleted.','success');
-    refreshAll();
-  } catch(e) {
-    showToast(e.message || 'Could not delete question.', 'error');
-  }
+  return runAdminActionOnce(`question:delete:${qId}`, async () => {
+    const data = getData();
+    const exam = data.exams.find(e=>e.id===examId);
+    if (!exam) return;
+    const question = exam.questions.find(q=>q.id===qId);
+    if (!question) return;
+    const warning = [
+      'Delete this question?',
+      '',
+      question.text,
+      exam.status === 'published' ? 'This exam is published, so the question will be removed from the live paper.' : '',
+      'This cannot be undone.'
+    ].filter(Boolean).join('\n');
+    if (!confirm(warning)) return;
+    try {
+      await window.BrightAPI.deleteQuestion(qId, examId);
+      exam.questions = exam.questions.filter(q=>q.id!==qId);
+      saveSharedData(data);
+      addAuditEntry('QUESTION_DELETED', qId);
+      showToast('Question deleted.','success');
+      refreshAll();
+    } catch(e) {
+      showToast(e.message || 'Could not delete question.', 'error');
+    }
+  }, { busyText: 'Deleting...' });
 }

@@ -7,7 +7,7 @@
 }
 
 .login-left {
-  background: var(--red-500);
+  background: linear-gradient(180deg, var(--red-500) 0%, var(--red-600) 100%);
   padding: 48px 52px;
   display: flex;
   flex-direction: column;

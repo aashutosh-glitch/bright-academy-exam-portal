@@ -71,6 +71,21 @@ export async function registerExamRoutes(app, opts={}) {
     const endAt = new Date(body.endAt);
     assertReasonableExamDates(startAt, endAt);
 
+    const recentDuplicate = await prisma.exam.findFirst({
+      where: {
+        createdById: request.auth.user.id,
+        title: body.title,
+        subjectName: body.subjectName,
+        durationMinutes: body.durationMinutes,
+        timerEnabled: body.timerEnabled,
+        startAt,
+        endAt,
+        createdAt: { gte: new Date(Date.now() - 30_000) }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+    if (recentDuplicate) return { exam: recentDuplicate, duplicateSuppressed: true };
+
     const exam = await prisma.exam.create({
       data: {
         title: body.title,

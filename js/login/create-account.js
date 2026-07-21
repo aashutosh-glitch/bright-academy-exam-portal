@@ -1,3 +1,5 @@
+let createAccountInFlight = false;
+
 function showCreateAccount() {
   document.getElementById('loginCard').style.display = 'none';
   document.getElementById('createCard').style.display = 'block';
@@ -5,6 +7,7 @@ function showCreateAccount() {
 }
 
 async function createAccount() {
+  if (createAccountInFlight) return;
   const name = document.getElementById('createName').value.trim();
   const email = document.getElementById('createEmail').value.trim().toLowerCase();
   const password = document.getElementById('createPassword').value;
@@ -17,6 +20,7 @@ async function createAccount() {
   if (!email.endsWith('@gmail.com')) { showToast('Use a Gmail address.','error'); return; }
   if (password.length < 10) { showToast('Password must be at least 10 characters.','error'); return; }
 
+  createAccountInFlight = true;
   btn.disabled = true;
   btn.textContent = role === 'teacher'
     ? initialAdminRequired ? 'Creating admin...' : 'Requesting...'
@@ -36,6 +40,7 @@ async function createAccount() {
       showLogin();
       document.getElementById('loginEmail').value = email;
       document.getElementById('loginPassword').value = '';
+      createAccountInFlight = false;
       btn.disabled = false;
       refreshCreateRoleCopy();
       return;
@@ -43,6 +48,7 @@ async function createAccount() {
     redirectForRole(result.user.role);
   } catch(e) {
     showToast(e.message || 'Could not create ID.','error');
+    createAccountInFlight = false;
     btn.disabled = false;
     refreshCreateRoleCopy();
   }

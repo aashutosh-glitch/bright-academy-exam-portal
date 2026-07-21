@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Lato:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/common/shared.css?v=20260720-sticky-preview-1">
-<link rel="stylesheet" href="css/pages/admin.css?v=20260720-sticky-preview-1">
+<link rel="stylesheet" href="css/pages/admin.css?v=20260721-eyedropper-1">
 </head>
 <body>
 
@@ -264,11 +264,51 @@
                     <option value="dark">Dark</option>
                   </select>
                 </div>
-                <div class="input-group"><label class="input-label">Primary</label><input class="input-field color-field" id="brandPrimary" type="color"></div>
-                <div class="input-group"><label class="input-label">Primary dark</label><input class="input-field color-field" id="brandPrimaryDark" type="color"></div>
-                <div class="input-group"><label class="input-label">Primary light</label><input class="input-field color-field" id="brandPrimaryLight" type="color"></div>
-                <div class="input-group"><label class="input-label">Page background</label><input class="input-field color-field" id="brandSurface" type="color"></div>
-                <div class="input-group"><label class="input-label">Main text</label><input class="input-field color-field" id="brandText" type="color"></div>
+                <div class="input-group">
+                  <label class="input-label">Primary</label>
+                  <div class="brand-color-control">
+                    <input class="input-field color-field" id="brandPrimary" type="color">
+                    <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick primary color from screen" onclick="pickBrandColor('brandPrimary')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3-3a2.1 2.1 0 0 1 3 3l-3 3"/><path d="m13 8 3 3"/><path d="M7 17h4"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Primary dark</label>
+                  <div class="brand-color-control">
+                    <input class="input-field color-field" id="brandPrimaryDark" type="color">
+                    <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick primary dark color from screen" onclick="pickBrandColor('brandPrimaryDark')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3-3a2.1 2.1 0 0 1 3 3l-3 3"/><path d="m13 8 3 3"/><path d="M7 17h4"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Primary light</label>
+                  <div class="brand-color-control">
+                    <input class="input-field color-field" id="brandPrimaryLight" type="color">
+                    <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick primary light color from screen" onclick="pickBrandColor('brandPrimaryLight')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3-3a2.1 2.1 0 0 1 3 3l-3 3"/><path d="m13 8 3 3"/><path d="M7 17h4"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Page background</label>
+                  <div class="brand-color-control">
+                    <input class="input-field color-field" id="brandSurface" type="color">
+                    <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick page background color from screen" onclick="pickBrandColor('brandSurface')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3-3a2.1 2.1 0 0 1 3 3l-3 3"/><path d="m13 8 3 3"/><path d="M7 17h4"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Main text</label>
+                  <div class="brand-color-control">
+                    <input class="input-field color-field" id="brandText" type="color">
+                    <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick main text color from screen" onclick="pickBrandColor('brandText')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3-3a2.1 2.1 0 0 1 3 3l-3 3"/><path d="m13 8 3 3"/><path d="M7 17h4"/></svg>
+                    </button>
+                  </div>
+                </div>
               </div>
               </details>
             </div>
@@ -633,22 +673,22 @@
 
 <div class="toast-area"></div>
 <script src="js/frontend-config.js?v=20260719-local-direct-2"></script>
-<script src="js/branding.js?v=20260719-branding-preview-fix-2"></script>
+<script src="js/branding.js?v=20260721-branding-palette-1"></script>
 <script src="js/api/http.js?v=20260629-2"></script>
 <script src="js/api/user-normalizers.js?v=20260629-2"></script>
 <script src="js/api/payloads.js?v=20260718-2"></script>
 <script src="js/api/attempt-normalizers.js?v=20260629-2"></script>
 <script src="js/api/client.js?v=20260719-teacher-approval-1"></script>
-<script src="js/admin/core.js?v=20260718-2"></script>
+<script src="js/admin/core.js?v=20260721-action-guard-1"></script>
 <script src="js/admin/dashboard.js?v=20260719-folder-bank-1"></script>
-<script src="js/admin/exams.js?v=20260719-folder-bank-1"></script>
-<script src="js/admin/question-bank.js?v=20260719-folder-bank-3"></script>
-<script src="js/admin/review-settings.js?v=20260629-2"></script>
-<script src="js/admin/users.js?v=20260719-teacher-approval-1"></script>
+<script src="js/admin/exams.js?v=20260721-action-guard-1"></script>
+<script src="js/admin/question-bank.js?v=20260721-action-guard-1"></script>
+<script src="js/admin/review-settings.js?v=20260721-action-guard-1"></script>
+<script src="js/admin/users.js?v=20260721-action-guard-1"></script>
 <script src="js/admin/proctor.js?v=20260629-2"></script>
 <script src="js/admin/grades.js?v=20260719-question-editor-1"></script>
 <script src="js/admin/audit.js?v=20260629-2"></script>
-<script src="js/admin/branding.js?v=20260719-branding-preview-fix-2"></script>
+<script src="js/admin/branding.js?v=20260721-eyedropper-1"></script>
 <script src="js/admin/ui.js?v=20260629-2"></script>
 </body>
 </html>

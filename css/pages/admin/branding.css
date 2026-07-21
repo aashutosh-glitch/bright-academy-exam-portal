@@ -139,8 +139,25 @@
 }
 
 .color-field {
+  flex: 1;
   min-height: 44px;
   padding: 4px;
+}
+
+.brand-color-control {
+  align-items: stretch;
+  display: flex;
+  gap: 8px;
+}
+
+.brand-eyedropper-btn {
+  align-items: center;
+  aspect-ratio: 1;
+  display: inline-flex;
+  flex: 0 0 44px;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0;
 }
 
 .branding-device {

@@ -86,24 +86,21 @@
     root.style.setProperty('--brand-body-weight', brand.design.bodyWeight || '400');
     root.style.setProperty('--red-500', brand.theme.primary);
     root.style.setProperty('--red-600', brand.theme.primaryDark);
+    root.style.setProperty('--red-100', brand.theme.primaryLight);
+    root.style.setProperty('--red-50', brand.theme.primaryLight);
+    root.style.setProperty('--surface', brand.theme.surface);
+    root.style.setProperty('--text-primary', brand.theme.text);
     root.style.setProperty('--portal-background', brand.theme.portalBackground || brand.theme.surface);
     root.style.setProperty('--portal-sidebar', brand.theme.portalSidebar || '#ffffff');
     root.style.setProperty('--portal-header', brand.theme.portalHeader || '#ffffff');
     root.style.setProperty('--portal-card', brand.theme.portalCard || '#ffffff');
     root.style.setProperty('--portal-border', brand.theme.portalBorder || '#e5e7eb');
     if (themeMode === 'dark') {
-      root.style.setProperty('--red-50', 'rgba(192, 24, 26, .16)');
-      root.style.setProperty('--surface', '#0f172a');
-      root.style.setProperty('--text-primary', '#f8fafc');
-      root.style.setProperty('--portal-background', '#0f172a');
-      root.style.setProperty('--portal-sidebar', '#111827');
-      root.style.setProperty('--portal-header', '#111827');
-      root.style.setProperty('--portal-card', '#111827');
-      root.style.setProperty('--portal-border', '#334155');
-    } else {
-      root.style.setProperty('--red-50', brand.theme.primaryLight);
-      root.style.setProperty('--surface', brand.theme.surface);
-      root.style.setProperty('--text-primary', brand.theme.text);
+      root.style.setProperty('--portal-background', brand.theme.portalBackground || brand.theme.surface || '#0f172a');
+      root.style.setProperty('--portal-sidebar', brand.theme.portalSidebar || '#111827');
+      root.style.setProperty('--portal-header', brand.theme.portalHeader || '#111827');
+      root.style.setProperty('--portal-card', brand.theme.portalCard || '#111827');
+      root.style.setProperty('--portal-border', brand.theme.portalBorder || '#334155');
     }
     document.title = `${brand.instituteName} — Examination Portal`;
 

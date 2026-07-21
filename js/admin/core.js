@@ -17,6 +17,7 @@ function initSharedData() {
 let session = null;
 let proctorRefreshInterval = null;
 let gradeAttemptCache = {};
+const adminActionLocks = new Set();
 
 document.addEventListener('DOMContentLoaded', async () => {
   const auth = await window.BrightAPI.me();
@@ -79,6 +80,33 @@ function bindEnterAdvance(fromId, toId, opts={}) {
     if (typeof toId === 'function') toId();
     else focusField(toId);
   });
+}
+
+async function runAdminActionOnce(key, action, options={}) {
+  if (adminActionLocks.has(key)) return null;
+  adminActionLocks.add(key);
+  const buttons = [
+    ...(options.buttonSelector ? Array.from(document.querySelectorAll(options.buttonSelector)) : []),
+    ...(document.activeElement?.tagName === 'BUTTON' ? [document.activeElement] : [])
+  ].filter(Boolean);
+  const uniqueButtons = [...new Set(buttons)];
+  uniqueButtons.forEach(button => {
+    button.dataset.originalText = button.dataset.originalText || button.textContent;
+    button.disabled = true;
+    if (options.busyText) button.textContent = options.busyText;
+  });
+  try {
+    return await action();
+  } finally {
+    adminActionLocks.delete(key);
+    uniqueButtons.forEach(button => {
+      button.disabled = false;
+      if (button.dataset.originalText) {
+        button.textContent = button.dataset.originalText;
+        delete button.dataset.originalText;
+      }
+    });
+  }
 }
 
 function initFormEnterFlow() {

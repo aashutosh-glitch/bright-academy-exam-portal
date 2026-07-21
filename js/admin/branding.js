@@ -1,5 +1,6 @@
 let brandLogoData = '';
 let savedBrandingSnapshot = '';
+let savedThemeSettings = {};
 
 async function loadBrandingSettings() {
   const brand = await window.Branding?.load?.() || window.Branding?.current || window.Branding?.defaults;
@@ -9,6 +10,7 @@ async function loadBrandingSettings() {
 function fillBrandingForm(brand) {
   if (!brand) return;
   brandLogoData = brand.logoData || '';
+  savedThemeSettings = { ...(brand.theme || {}) };
   document.getElementById('brandInstituteName').value = brand.instituteName || '';
   document.getElementById('brandThemeMode').value = brand.theme?.mode || 'light';
   document.getElementById('brandPrimary').value = brand.theme?.primary || '#C0181A';
@@ -46,6 +48,7 @@ function brandingPayloadFromForm() {
     instituteName: document.getElementById('brandInstituteName').value.trim(),
     logoData: brandLogoData,
     theme: {
+      ...savedThemeSettings,
       mode: document.getElementById('brandThemeMode').value,
       primary: document.getElementById('brandPrimary').value,
       primaryDark: document.getElementById('brandPrimaryDark').value,
@@ -113,6 +116,28 @@ function previewBrandLogo() {
 function previewBrandingSettings() {
   renderBrandingPreview();
   updateBrandDraftState();
+}
+
+async function pickBrandColor(inputId) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  if (!window.EyeDropper) {
+    input.click();
+    showToast('Screen color picker is not supported in this browser. Use the color field instead.', 'warning');
+    return;
+  }
+  try {
+    const picker = new EyeDropper();
+    const result = await picker.open();
+    if (!/^#[0-9a-f]{6}$/i.test(result.sRGBHex || '')) return;
+    input.value = result.sRGBHex.toLowerCase();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  } catch(e) {
+    if (!String(e?.name || '').includes('Abort')) {
+      showToast('Could not pick that color. Try the color field instead.', 'error');
+    }
+  }
 }
 
 function renderBrandingPreview() {
@@ -185,6 +210,13 @@ function updateBrandDraftState() {
 }
 
 async function saveBrandingSettings() {
+  return runAdminActionOnce('branding:save', saveBrandingSettingsUnlocked, {
+    buttonSelector: '#saveBrandingBtn',
+    busyText: 'Saving...'
+  });
+}
+
+async function saveBrandingSettingsUnlocked() {
   const saveBtn = document.getElementById('saveBrandingBtn');
   const originalLabel = saveBtn?.textContent || 'Save Branding';
   try {

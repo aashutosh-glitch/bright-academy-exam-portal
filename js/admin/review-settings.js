@@ -10,6 +10,14 @@ function openReviewControl(examId) {
 
 async function saveReviewSettings() {
   const examId = document.getElementById('reviewControlExamId').value;
+  return runAdminActionOnce(`review:save:${examId}`, () => saveReviewSettingsUnlocked(), {
+    buttonSelector: '#reviewControlModal .btn-primary',
+    busyText: 'Saving...'
+  });
+}
+
+async function saveReviewSettingsUnlocked() {
+  const examId = document.getElementById('reviewControlExamId').value;
   const enabled = document.getElementById('reviewToggle').checked;
   try {
     const result = await window.BrightAPI.updateReview(examId, enabled);

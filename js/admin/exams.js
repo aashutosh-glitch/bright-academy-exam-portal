@@ -96,6 +96,14 @@ function toggleExamTimerFields() {
 }
 
 async function saveExam(options={}) {
+  const editId = document.getElementById('editExamId').value;
+  return runAdminActionOnce(`exam:save:${editId || 'new'}`, () => saveExamUnlocked(options), {
+    buttonSelector: '#examModal .btn-primary, #examModal .btn-outline',
+    busyText: editId ? 'Saving...' : 'Creating...'
+  });
+}
+
+async function saveExamUnlocked(options={}) {
   const title    = document.getElementById('newExamTitle').value.trim();
   const subject  = document.getElementById('newExamSubject').value.trim();
   const timerEnabled = !document.getElementById('newExamNoTimer')?.checked;
@@ -146,47 +154,51 @@ async function saveExam(options={}) {
 }
 
 async function publishExam(id) {
-  const exam = getExams().find(e=>e.id===id);
-  if (!exam) return;
-  if (exam.questions.length === 0) { showToast('Add at least 1 question before publishing.','error'); return; }
-  if (!confirm(`Publish "${exam.title}"?`)) return;
-  try {
-    const result = await window.BrightAPI.publishExam(id);
-    upsertExamLocal(result.exam);
-    addAuditEntry('EXAM_PUBLISHED', id);
-    showToast(`"${exam.title}" is now published.`,'success');
-    refreshAll();
-  } catch(e) {
-    showToast(e.message || 'Could not publish exam.', 'error');
-  }
+  return runAdminActionOnce(`exam:publish:${id}`, async () => {
+    const exam = getExams().find(e=>e.id===id);
+    if (!exam) return;
+    if (exam.questions.length === 0) { showToast('Add at least 1 question before publishing.','error'); return; }
+    if (!confirm(`Publish "${exam.title}"?`)) return;
+    try {
+      const result = await window.BrightAPI.publishExam(id);
+      upsertExamLocal(result.exam);
+      addAuditEntry('EXAM_PUBLISHED', id);
+      showToast(`"${exam.title}" is now published.`,'success');
+      refreshAll();
+    } catch(e) {
+      showToast(e.message || 'Could not publish exam.', 'error');
+    }
+  }, { busyText: 'Publishing...' });
 }
 
 async function deleteExam(id) {
-  const data = getData();
-  const exam = data.exams.find(e=>e.id===id);
-  if (!exam) return;
+  return runAdminActionOnce(`exam:delete:${id}`, async () => {
+    const data = getData();
+    const exam = data.exams.find(e=>e.id===id);
+    if (!exam) return;
 
-  const subCount = Object.keys((data.submissions && data.submissions[id]) || {}).length;
-  const warning = [
-    `Delete "${exam.title}"?`,
-    '',
-    `This will permanently remove ${exam.questions.length} question${exam.questions.length!==1?'s':''}.`,
-    subCount ? `It will also remove ${subCount} submission${subCount!==1?'s':''} for this exam.` : '',
-    exam.status === 'published' ? 'This exam is published, so students will no longer see it.' : ''
-  ].filter(Boolean).join('\n');
+    const subCount = Object.keys((data.submissions && data.submissions[id]) || {}).length;
+    const warning = [
+      `Delete "${exam.title}"?`,
+      '',
+      `This will permanently remove ${exam.questions.length} question${exam.questions.length!==1?'s':''}.`,
+      subCount ? `It will also remove ${subCount} submission${subCount!==1?'s':''} for this exam.` : '',
+      exam.status === 'published' ? 'This exam is published, so students will no longer see it.' : ''
+    ].filter(Boolean).join('\n');
 
-  if (!confirm(warning)) return;
+    if (!confirm(warning)) return;
 
-  try {
-    await window.BrightAPI.deleteExam(id);
-    data.exams = data.exams.filter(e=>e.id!==id);
-    if (data.submissions) delete data.submissions[id];
-    if (qFilter === id) qFilter = '';
-    saveSharedData(data);
-    addAuditEntry('EXAM_DELETED', id);
-    showToast(`"${exam.title}" deleted.`, 'success');
-    refreshAll();
-  } catch(e) {
-    showToast(e.message || 'Could not delete exam.', 'error');
-  }
+    try {
+      await window.BrightAPI.deleteExam(id);
+      data.exams = data.exams.filter(e=>e.id!==id);
+      if (data.submissions) delete data.submissions[id];
+      if (qFilter === id) qFilter = '';
+      saveSharedData(data);
+      addAuditEntry('EXAM_DELETED', id);
+      showToast(`"${exam.title}" deleted.`, 'success');
+      refreshAll();
+    } catch(e) {
+      showToast(e.message || 'Could not delete exam.', 'error');
+    }
+  }, { busyText: 'Deleting...' });
 }
