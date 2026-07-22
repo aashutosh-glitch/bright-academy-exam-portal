@@ -135,15 +135,20 @@ function renderQuestionBank() {
   }
 
   tbody.innerHTML = filtered.map((q,i) => {
-    const correctDisplay = q.correctKeys.join(', ');
+    const type = normalizeQuestionType(q.type);
+    const typeMeta = questionTypeMeta(type);
+    const correctDisplay = type === 'written' ? 'Manual review' : (q.correctKeys || []).join(', ');
+    const optionsDisplay = type === 'written'
+      ? 'Student writes an answer'
+      : Object.entries(q.options || {}).map(([k,v])=>`${k}: ${v}`).join(' · ');
     return `<tr>
       <td class="mono-muted">${i+1}</td>
       <td class="question-text-cell">
         <div class="question-text-line">${q.text}</div>
         ${q.imageData ? '<div class="question-asset-note">Question image attached</div>' : ''}
-        <div class="question-options-line">${Object.entries(q.options).map(([k,v])=>`${k}: ${v}`).join(' · ')}</div>
+        <div class="question-options-line">${optionsDisplay}</div>
       </td>
-      <td><span class="badge ${q.type==='multi'?'badge-blue':'badge-grey'}">${q.type==='multi'?'Multi':'Single'}</span></td>
+      <td><span class="badge ${typeMeta.badgeClass}">${typeMeta.label}</span></td>
       <td><span class="badge badge-grey">${Number(q.points || 1)} mark${Number(q.points || 1)!==1?'s':''}</span></td>
       <td>
         <span class="correct-key-pill">${correctDisplay}</span>
@@ -169,8 +174,21 @@ function filterQuestions(val) {
   renderQuestionBank();
 }
 
+function normalizeQuestionType(type) {
+  const value = String(type || 'single').toLowerCase();
+  return value === 'true_false' || value === 'true-false' ? 'true_false' : value;
+}
+
+function questionTypeMeta(type) {
+  const normalized = normalizeQuestionType(type);
+  if (normalized === 'multi') return { label:'Multi', badgeClass:'badge-blue' };
+  if (normalized === 'written') return { label:'Written', badgeClass:'badge-amber' };
+  if (normalized === 'true_false') return { label:'True/False', badgeClass:'badge-green' };
+  return { label:'Single', badgeClass:'badge-grey' };
+}
+
 function questionDraftTemplate(draftId, number, question={}) {
-  const type = question.type || 'single';
+  const type = normalizeQuestionType(question.type);
   const options = question.options || {};
   const correctKeys = question.correctKeys || ['A'];
   const imageData = question.imageData || '';
@@ -207,6 +225,8 @@ function questionDraftTemplate(draftId, number, question={}) {
         <select class="input-field" id="qType_${draftId}" onchange="updateCorrectKeyUI('${draftId}')">
           <option value="single" ${type === 'single' ? 'selected' : ''}>Single answer</option>
           <option value="multi" ${type === 'multi' ? 'selected' : ''}>Multiple answers</option>
+          <option value="written" ${type === 'written' ? 'selected' : ''}>Written response</option>
+          <option value="true_false" ${type === 'true_false' ? 'selected' : ''}>True / False</option>
         </select>
       </div>
       <div class="input-group">
@@ -217,8 +237,10 @@ function questionDraftTemplate(draftId, number, question={}) {
 
     ${questionComposerTemplate(draftId, imageData, question.text || '')}
 
-    <div class="options-editor-label">Answer options</div>
-    <div class="options-editor-grid">${optionRows}</div>
+    <div id="answerOptionsUI_${draftId}" class="answer-options-panel">
+      <div class="options-editor-label">Answer options</div>
+      <div class="options-editor-grid">${optionRows}</div>
+    </div>
 
     <div id="singleKeyUI_${draftId}">
       <div class="input-group">
@@ -232,6 +254,25 @@ function questionDraftTemplate(draftId, number, question={}) {
     <div id="multiKeyUI_${draftId}" class="multi-key-panel is-hidden">
       <div class="options-editor-label">Correct answers (select all that apply) *</div>
       <div class="multi-key-options">${multiChecks}</div>
+    </div>
+
+    <div id="trueFalseKeyUI_${draftId}" class="true-false-key-panel is-hidden">
+      <div class="options-editor-label">Correct answer *</div>
+      <div class="true-false-choice-grid">
+        <label class="true-false-choice">
+          <input type="radio" name="tf_${draftId}" id="tf_${draftId}_TRUE" value="TRUE" ${!correctKeys.includes('FALSE') ? 'checked' : ''}>
+          <span>True</span>
+        </label>
+        <label class="true-false-choice">
+          <input type="radio" name="tf_${draftId}" id="tf_${draftId}_FALSE" value="FALSE" ${correctKeys.includes('FALSE') ? 'checked' : ''}>
+          <span>False</span>
+        </label>
+      </div>
+    </div>
+
+    <div id="writtenAnswerUI_${draftId}" class="written-answer-panel is-hidden">
+      <strong>Written response</strong>
+      <span>Students will type their own answer. It is saved with the submission and shown in review for teacher assessment.</span>
     </div>
 
     <div class="input-group">
@@ -413,7 +454,9 @@ function bindQuestionDraftEnterFlow(draftId) {
   bindEnterAdvance(`opt_${draftId}_C`, `opt_${draftId}_D`);
   bindEnterAdvance(`opt_${draftId}_D`, () => {
     const typeEl = document.getElementById(`qType_${draftId}`);
-    focusField(typeEl?.value === 'multi' ? `ck_${draftId}_A` : `correctKeySingle_${draftId}`);
+    if (typeEl?.value === 'multi') focusField(`ck_${draftId}_A`);
+    else if (typeEl?.value === 'true_false') focusField(`tf_${draftId}_TRUE`);
+    else focusField(typeEl?.value === 'written' ? `qRemark_${draftId}` : `correctKeySingle_${draftId}`);
   });
   bindEnterAdvance(`correctKeySingle_${draftId}`, `qRemark_${draftId}`);
   ['A','B','C'].forEach((key, index) => bindEnterAdvance(`ck_${draftId}_${key}`, `ck_${draftId}_${['B','C','D'][index]}`));
@@ -452,11 +495,17 @@ function removeQuestionDraft(draftId) {
 
 function updateCorrectKeyUI(draftId) {
   const typeEl = document.getElementById(`qType_${draftId}`);
+  const optionsEl = document.getElementById(`answerOptionsUI_${draftId}`);
   const singleEl = document.getElementById(`singleKeyUI_${draftId}`);
   const multiEl = document.getElementById(`multiKeyUI_${draftId}`);
-  if (!typeEl || !singleEl || !multiEl) return;
+  const writtenEl = document.getElementById(`writtenAnswerUI_${draftId}`);
+  const trueFalseEl = document.getElementById(`trueFalseKeyUI_${draftId}`);
+  if (!typeEl || !singleEl || !multiEl || !writtenEl || !trueFalseEl || !optionsEl) return;
   singleEl.style.display = typeEl.value === 'single' ? 'block' : 'none';
   multiEl.style.display = typeEl.value === 'multi' ? 'block' : 'none';
+  trueFalseEl.style.display = typeEl.value === 'true_false' ? 'block' : 'none';
+  writtenEl.style.display = typeEl.value === 'written' ? 'flex' : 'none';
+  optionsEl.style.display = (typeEl.value === 'single' || typeEl.value === 'multi') ? 'block' : 'none';
 }
 
 function getDraftQuestionData(draftId, index, opts={}) {
@@ -466,13 +515,18 @@ function getDraftQuestionData(draftId, index, opts={}) {
   const remarkImageData = document.getElementById(`remarkImageData_${draftId}`)?.value || '';
   const remarkVideoUrl = document.getElementById(`remarkVideoData_${draftId}`)?.value || '';
   const points = Number(document.getElementById(`qPoints_${draftId}`)?.value || 1);
-  const type = document.getElementById(`qType_${draftId}`)?.value || 'single';
+  const type = normalizeQuestionType(document.getElementById(`qType_${draftId}`)?.value || 'single');
   const options = {};
   ['A','B','C','D'].forEach(key => {
     options[key] = document.getElementById(`opt_${draftId}_${key}`)?.value.trim() || '';
   });
 
   if (opts.allowPartial) {
+    if (type === 'written') return { text, type, options: {}, correctKeys: [], remark, imageData, remarkImageData, remarkVideoUrl, points };
+    if (type === 'true_false') {
+      const tfKey = document.querySelector(`input[name="tf_${draftId}"]:checked`)?.value || 'TRUE';
+      return { text, type, options: { TRUE:'True', FALSE:'False' }, correctKeys: [tfKey], remark, imageData, remarkImageData, remarkVideoUrl, points };
+    }
     const correctKeys = type === 'single'
       ? [document.getElementById(`correctKeySingle_${draftId}`)?.value || 'A']
       : ['A','B','C','D'].filter(key => document.getElementById(`ck_${draftId}_${key}`)?.checked);
@@ -482,6 +536,17 @@ function getDraftQuestionData(draftId, index, opts={}) {
   const label = `Question ${index + 1}`;
   if (!text) throw new Error(`${label}: please enter question text.`);
   if (!Number.isInteger(points) || points < 1 || points > 100) throw new Error(`${label}: marks must be a whole number from 1 to 100.`);
+
+  if (type === 'written') {
+    return { text, type, options: {}, correctKeys: [], remark, imageData, remarkImageData, remarkVideoUrl, points };
+  }
+
+  if (type === 'true_false') {
+    const correctKey = document.querySelector(`input[name="tf_${draftId}"]:checked`)?.value;
+    if (!correctKey) throw new Error(`${label}: select whether the answer is True or False.`);
+    return { text, type, options: { TRUE:'True', FALSE:'False' }, correctKeys: [correctKey], remark, imageData, remarkImageData, remarkVideoUrl, points };
+  }
+
   const missingOptions = ['A','B','C','D'].filter(key => !options[key]);
   if (missingOptions.length) throw new Error(`${label}: please fill option ${missingOptions.join(', ')}.`);
 

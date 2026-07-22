@@ -6,6 +6,26 @@
   min-height: 100vh;
 }
 
+:root[data-brand-layout="reverse"] .login-left {
+  order: 2;
+}
+
+:root[data-brand-layout="reverse"] .login-right {
+  order: 1;
+}
+
+:root[data-brand-layout="centered"],
+:root[data-brand-layout="hero-card"],
+:root[data-brand-layout="minimal"] {
+  color-scheme: light;
+}
+
+:root[data-brand-layout="centered"] .login-shell,
+:root[data-brand-layout="hero-card"] .login-shell,
+:root[data-brand-layout="minimal"] .login-shell {
+  grid-template-columns: 1fr;
+}
+
 .login-left {
   background: linear-gradient(180deg, var(--red-500) 0%, var(--red-600) 100%);
   padding: 48px 52px;
@@ -14,6 +34,24 @@
   justify-content: space-between;
   position: relative;
   overflow: hidden;
+}
+
+:root[data-brand-layout="centered"] .login-left {
+  align-items: center;
+  gap: 26px;
+  justify-content: center;
+  min-height: 36vh;
+  padding: 42px;
+  text-align: center;
+}
+
+:root[data-brand-layout="hero-card"] .login-left {
+  min-height: 100vh;
+  padding-right: min(48vw, 680px);
+}
+
+:root[data-brand-layout="minimal"] .login-left {
+  display: none;
 }
 
 .login-left::before {
@@ -71,6 +109,21 @@
   background: #fff;
   border-radius: var(--radius-sm);
   box-shadow: 0 12px 30px rgba(80, 0, 0, 0.14);
+}
+
+:root[data-brand-logo-frame="plain"] .brand .hero-brand-logo,
+:root[data-brand-logo-frame="plain"] .login-card-logo {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+
+:root[data-brand-logo-size="small"] .brand .hero-brand-logo {
+  width: 190px;
+}
+
+:root[data-brand-logo-size="large"] .brand .hero-brand-logo {
+  width: 340px;
 }
 
 .hero-block {
@@ -143,6 +196,17 @@
   z-index: 1;
   padding-top: 20px;
   border-top: 1px solid rgba(255,255,255,0.2);
+}
+
+:root[data-brand-stats-layout="vertical"] .stat-strip {
+  flex-direction: column;
+  gap: 12px;
+}
+
+:root[data-brand-layout="centered"] .stat-strip {
+  justify-content: center;
+  max-width: 680px;
+  width: 100%;
 }
 
 .stat-n {

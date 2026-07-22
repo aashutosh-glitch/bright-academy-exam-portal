@@ -30,6 +30,8 @@ enum ExamStatus {
 enum QuestionType {
   SINGLE
   MULTI
+  WRITTEN
+  TRUE_FALSE
 }
 
 enum AttemptStatus {

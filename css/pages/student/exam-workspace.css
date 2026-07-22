@@ -194,6 +194,49 @@
   line-height: 1.5;
 }
 
+.written-answer-box {
+  max-width: 720px;
+  padding: 14px;
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-md);
+  background: var(--white);
+}
+
+.written-answer-label {
+  display: block;
+  font-size: .72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.written-answer-input {
+  width: 100%;
+  min-height: 180px;
+  resize: vertical;
+  border: 1.5px solid var(--grey-300);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--surface);
+  line-height: 1.55;
+}
+
+.written-answer-input:focus {
+  outline: none;
+  border-color: var(--red-500);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, .12);
+}
+
+.written-answer-help {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: .76rem;
+}
+
 .multi-hint {
   font-size: .72rem;
   color: var(--text-muted);

@@ -7,6 +7,8 @@ export function gradeAttempt(exam, answers) {
 
   for (const question of exam.questions) {
     possible += question.points;
+    if (question.type === 'WRITTEN') continue;
+
     const selected = byQuestion.get(question.id) || '';
     const correct = question.correctKeys.slice().sort().join(',');
     if (selected === correct) earned += question.points;

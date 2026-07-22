@@ -6,11 +6,11 @@ import { badRequest, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
 
 const questionSchema = z.object({
-  type: z.enum(['SINGLE', 'MULTI']).default('SINGLE'),
+  type: z.enum(['SINGLE', 'MULTI', 'WRITTEN', 'TRUE_FALSE']).default('SINGLE'),
   text: z.string().min(3).max(4000),
   imageData: imageDataSchema().optional().nullable(),
-  options: z.record(z.string().min(1).max(8), z.string().min(1).max(1000)),
-  correctKeys: z.array(z.string().min(1).max(8)).min(1),
+  options: z.record(z.string().min(1).max(12), z.string().max(1000)).default({}),
+  correctKeys: z.array(z.string().min(1).max(12)).default([]),
   remark: z.string().max(4000).optional().nullable(),
   remarkImageData: imageDataSchema().optional().nullable(),
   remarkVideoUrl: videoDataSchema().optional().nullable().or(z.literal('')),
@@ -31,7 +31,24 @@ function videoDataSchema() {
 }
 
 function validateCorrectKeys(body) {
+  if (body.type === 'WRITTEN') {
+    body.options = {};
+    body.correctKeys = [];
+    return;
+  }
+
+  if (body.type === 'TRUE_FALSE') {
+    body.options = { TRUE: 'True', FALSE: 'False' };
+    const validKeys = new Set(['TRUE', 'FALSE']);
+    if (body.correctKeys.length !== 1 || !validKeys.has(body.correctKeys[0])) {
+      throw badRequest('True/False questions need exactly one correct answer: True or False');
+    }
+    return;
+  }
+
   const optionKeys = Object.keys(body.options);
+  const emptyOptions = optionKeys.filter(key => !String(body.options[key] || '').trim());
+  if (emptyOptions.length) throw badRequest(`Option text is required for: ${emptyOptions.join(', ')}`);
   const missing = body.correctKeys.filter(key => !optionKeys.includes(key));
   if (missing.length) throw badRequest(`Correct key not found in options: ${missing.join(', ')}`);
   if (body.type === 'SINGLE' && body.correctKeys.length !== 1) throw badRequest('Single-answer questions need exactly one correct key');

@@ -8,6 +8,26 @@
   background: var(--surface);
 }
 
+:root[data-brand-layout="centered"] .login-right {
+  align-items: flex-start;
+  min-height: 64vh;
+  padding-top: 34px;
+}
+
+:root[data-brand-layout="hero-card"] .login-right {
+  background: transparent;
+  inset: 0 0 0 auto;
+  justify-content: center;
+  padding: 40px 6vw;
+  position: fixed;
+  width: min(48vw, 680px);
+  z-index: 4;
+}
+
+:root[data-brand-layout="minimal"] .login-right {
+  min-height: 100vh;
+}
+
 :root[data-brand-card-align="left"] .login-right {
   justify-content: flex-start;
 }
@@ -36,6 +56,14 @@
   max-width: 70%;
   height: auto;
   margin-bottom: 20px;
+}
+
+:root[data-brand-logo-size="small"] .login-card-logo {
+  width: 140px;
+}
+
+:root[data-brand-logo-size="large"] .login-card-logo {
+  width: 230px;
 }
 
 .lock-icon {

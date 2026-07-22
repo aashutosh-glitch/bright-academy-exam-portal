@@ -107,9 +107,10 @@ function renderScoreChart(entries, exam) {
       const total = subList.length;
       if (!total) return { text:q.text, failRate:'—' };
       const correct = subList.filter(sub=>{
+        if (q.type === 'written') return false;
         const ans = (sub.answers||{})[q.id];
         const studentKeys = q.type==='multi' ? (ans||[]).sort().join(',') : (ans||'');
-        const correctKeys = q.correctKeys.sort().join(',');
+        const correctKeys = q.correctKeys.slice().sort().join(',');
         return studentKeys===correctKeys;
       }).length;
       return { text:q.text, failRate: (((total-correct)/total)*100).toFixed(0)+'%' };
@@ -134,6 +135,7 @@ function answerKeysFor(sub, q) {
 }
 
 function isQuestionCorrect(sub, q) {
+  if (String(q.type || '').toLowerCase() === 'written') return false;
   const studentKeys = answerKeysFor(sub, q).sort().join(',');
   const correctKeys = (q.correctKeys || []).slice().sort().join(',');
   return studentKeys && studentKeys === correctKeys;
@@ -158,16 +160,25 @@ function openAttemptReview(examId, attemptId) {
   document.getElementById('attemptReviewMeta').textContent = `${reviewExam.title || exam.title} · ${submittedAt} · ${score.toFixed(1)}/100`;
 
   const questionHTML = questions.map((q, index) => {
+    const type = String(q.type || 'single').toLowerCase();
     const studentKeys = answerKeysFor(attempt, q);
     const correctKeys = q.correctKeys || [];
     const answered = studentKeys.length > 0;
     const correct = isQuestionCorrect(attempt, q);
     const badge = !answered
       ? '<span class="badge badge-grey">Skipped</span>'
+      : type === 'written'
+      ? '<span class="badge badge-amber">For review</span>'
       : correct
       ? '<span class="badge badge-green badge-dot">Correct</span>'
       : '<span class="badge badge-red badge-dot">Incorrect</span>';
-    const optionsHTML = Object.entries(q.options || {}).map(([key, text]) => {
+    const options = type === 'true_false' ? { TRUE:'True', FALSE:'False' } : (q.options || {});
+    const optionsHTML = type === 'written'
+      ? `<div class="answer-review-written">
+          <strong>Student response</strong>
+          <span>${answered ? escapeHTML(studentKeys[0]) : 'No answer written.'}</span>
+        </div>`
+      : Object.entries(options).map(([key, text]) => {
       const picked = studentKeys.includes(key);
       const right = correctKeys.includes(key);
       const optionClass = right ? 'correct' : picked ? 'picked' : '';
@@ -177,7 +188,7 @@ function openAttemptReview(examId, attemptId) {
         ${right ? '<span class="badge badge-green">Correct</span>' : ''}
         ${picked && !right ? '<span class="badge badge-red">Student</span>' : picked ? '<span class="badge badge-grey">Picked</span>' : ''}
       </div>`;
-    }).join('');
+      }).join('');
     const questionImageHTML = q.imageData
       ? `<div class="answer-review-image"><img src="${escapeHTML(q.imageData)}" alt="Question attachment"></div>`
       : '';
@@ -190,7 +201,7 @@ function openAttemptReview(examId, attemptId) {
       : '';
     return `<div class="answer-review-card">
       <div class="answer-review-head">
-        <strong>Question ${index + 1} · ${Number(q.points || 1)} mark${Number(q.points || 1)!==1?'s':''}${String(q.type || '').toLowerCase()==='multi'?' · Multiple correct':''}</strong>
+        <strong>Question ${index + 1} · ${Number(q.points || 1)} mark${Number(q.points || 1)!==1?'s':''}${type==='multi'?' · Multiple correct':type==='written'?' · Written response':type==='true_false'?' · True/False':''}</strong>
         ${badge}
       </div>
       <div class="answer-review-text">${escapeHTML(q.text)}</div>

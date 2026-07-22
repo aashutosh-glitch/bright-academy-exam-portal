@@ -75,6 +75,10 @@
   border-left: 4px solid var(--grey-300);
 }
 
+.review-question-card.review {
+  border-left: 4px solid var(--amber-500);
+}
+
 .review-q-header {
   display: flex;
   align-items: flex-start;
@@ -204,6 +208,28 @@
 .review-option.student-picked:not(.correct-answer) .review-option-key {
   background: var(--red-500);
   color: #fff;
+}
+
+.review-written-answer {
+  padding: 12px 14px;
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-md);
+  background: var(--grey-50);
+}
+
+.review-written-label {
+  font-size: .68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.review-written-text {
+  white-space: pre-wrap;
+  color: var(--text-primary);
+  line-height: 1.6;
 }
 
 .review-remark-box {

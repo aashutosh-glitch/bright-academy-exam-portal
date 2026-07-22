@@ -15,6 +15,48 @@
   min-width: 0;
 }
 
+.branding-tabbar {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-bottom: 14px;
+  padding: 6px;
+}
+
+.branding-tab {
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: .78rem;
+  font-weight: 800;
+  min-height: 38px;
+  padding: 8px 10px;
+}
+
+.branding-tab.active {
+  background: var(--red-50);
+  color: var(--red-500);
+}
+
+.branding-panel {
+  display: none;
+}
+
+.branding-panel.active {
+  display: block;
+}
+
+.branding-preview-panel [hidden] {
+  display: none !important;
+}
+
 .branding-control-group {
   display: block;
 }
@@ -51,15 +93,11 @@
   overflow: hidden;
 }
 
-.branding-studio[data-preview-position="lower"] .branding-preview-panel {
-  top: 180px;
-}
-
-.branding-studio[data-preview-position="inline"] {
+.branding-studio[data-preview-position="below"] {
   grid-template-columns: 1fr;
 }
 
-.branding-studio[data-preview-position="inline"] .branding-preview-panel {
+.branding-studio[data-preview-position="below"] .branding-preview-panel {
   max-height: none;
   position: static;
 }
@@ -160,6 +198,31 @@
   padding: 0;
 }
 
+.branding-checklist {
+  background: var(--grey-50);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 14px;
+}
+
+.brand-highlight-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.brand-highlight-card {
+  background: var(--grey-50);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
 .branding-device {
   --preview-primary: #c0181a;
   --preview-primary-dark: #a01315;
@@ -178,6 +241,51 @@
   grid-template-columns: 1fr 1fr;
   min-height: 500px;
   overflow: auto;
+}
+
+.branding-device[data-preview-layout="reverse"] .branding-preview-left {
+  order: 2;
+}
+
+.branding-device[data-preview-layout="reverse"] .branding-preview-right {
+  order: 1;
+}
+
+.branding-device[data-preview-layout="centered"],
+.branding-device[data-preview-layout="hero-card"],
+.branding-device[data-preview-layout="minimal"] {
+  grid-template-columns: 1fr;
+}
+
+.branding-device[data-preview-layout="centered"] .branding-preview-left {
+  align-items: center;
+  min-height: 250px;
+  text-align: center;
+}
+
+.branding-device[data-preview-layout="hero-card"] {
+  position: relative;
+}
+
+.branding-device[data-preview-layout="hero-card"] .branding-preview-left {
+  min-height: 500px;
+  padding-right: 42%;
+}
+
+.branding-device[data-preview-layout="hero-card"] .branding-preview-right {
+  bottom: 0;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 44%;
+}
+
+.branding-device[data-preview-layout="minimal"] .branding-preview-left {
+  display: none;
+}
+
+.branding-device[data-preview-layout="minimal"] .branding-preview-right {
+  min-height: 500px;
 }
 
 .branding-preview-left {
@@ -211,6 +319,20 @@
   min-height: 48px;
   padding: 8px 12px;
   width: 170px;
+}
+
+.branding-device[data-preview-logo-frame="plain"] .branding-preview-logo-wrap {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+
+.branding-device[data-preview-logo-size="small"] .branding-preview-logo-wrap {
+  width: 130px;
+}
+
+.branding-device[data-preview-logo-size="large"] .branding-preview-logo-wrap {
+  width: 220px;
 }
 
 .branding-preview-logo-wrap img,
@@ -253,8 +375,12 @@
   border-top: 1px solid rgba(255,255,255,.28);
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
   padding-top: 18px;
+}
+
+.branding-device[data-preview-stats-layout="vertical"] .branding-preview-stats {
+  grid-template-columns: 1fr;
 }
 
 .branding-preview-stats div {
@@ -309,6 +435,14 @@
   max-width: 70%;
   width: 150px;
   object-position: left center;
+}
+
+.branding-device[data-preview-logo-size="small"] .branding-preview-card img {
+  width: 120px;
+}
+
+.branding-device[data-preview-logo-size="large"] .branding-preview-card img {
+  width: 190px;
 }
 
 .branding-preview-lock {
@@ -434,6 +568,11 @@
   }
 
   .branding-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .branding-tabbar,
+  .branding-checklist {
     grid-template-columns: 1fr;
   }
 }

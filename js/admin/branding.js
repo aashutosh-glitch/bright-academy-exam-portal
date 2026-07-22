@@ -2,6 +2,16 @@ let brandLogoData = '';
 let savedBrandingSnapshot = '';
 let savedThemeSettings = {};
 
+function setFieldValue(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.value = value;
+}
+
+function setFieldChecked(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.checked = Boolean(value);
+}
+
 async function loadBrandingSettings() {
   const brand = await window.Branding?.load?.() || window.Branding?.current || window.Branding?.defaults;
   fillBrandingForm(brand);
@@ -22,8 +32,18 @@ function fillBrandingForm(brand) {
   document.getElementById('brandTextScale').value = brand.design?.textScale || 'normal';
   document.getElementById('brandTitleWeight').value = brand.design?.titleWeight || '700';
   document.getElementById('brandBodyWeight').value = brand.design?.bodyWeight || '400';
+  setFieldValue('brandLayoutPreset', brand.design?.layoutPreset || 'classic');
   document.getElementById('brandHeroAlign').value = brand.design?.heroAlign || 'left';
   document.getElementById('brandCardAlign').value = brand.design?.cardAlign || 'center';
+  setFieldValue('brandLogoFrame', brand.design?.logoFrame || 'boxed');
+  setFieldValue('brandLogoSize', brand.design?.logoSize || 'medium');
+  setFieldChecked('brandShowHeroLogo', brand.design?.showHeroLogo !== false);
+  setFieldChecked('brandShowCardLogo', brand.design?.showCardLogo !== false);
+  setFieldChecked('brandShowEyebrow', brand.design?.showEyebrow !== false);
+  setFieldChecked('brandShowTitle', brand.design?.showTitle !== false);
+  setFieldChecked('brandShowSubtitle', brand.design?.showSubtitle !== false);
+  setFieldChecked('brandShowStats', brand.design?.showStats !== false);
+  setFieldValue('brandStatsLayout', brand.design?.statsLayout || 'horizontal');
   document.getElementById('brandEyebrow').value = brand.login?.eyebrow || '';
   document.getElementById('brandTitle').value = brand.login?.title || '';
   document.getElementById('brandSubtitle').value = brand.login?.subtitle || '';
@@ -33,9 +53,12 @@ function fillBrandingForm(brand) {
   document.getElementById('brandCreateSubtitle').value = brand.login?.createSubtitle || '';
   document.getElementById('brandFooterText').value = brand.login?.footerLinkText || '';
   document.getElementById('brandFooterUrl').value = brand.login?.footerLinkUrl || '';
-  (brand.login?.stats || []).forEach((stat, index) => {
-    document.getElementById(`brandStat${index + 1}Label`).value = stat.label || '';
-    document.getElementById(`brandStat${index + 1}Text`).value = stat.text || '';
+  [1, 2, 3, 4].forEach(index => {
+    const stat = (brand.login?.stats || [])[index - 1] || {};
+    const hasContent = Boolean((stat.label || '').trim() || (stat.text || '').trim());
+    setFieldChecked(`brandStat${index}Enabled`, typeof stat.enabled === 'boolean' ? stat.enabled : hasContent);
+    setFieldValue(`brandStat${index}Label`, stat.label || '');
+    setFieldValue(`brandStat${index}Text`, stat.text || '');
   });
   previewBrandLogo();
   savedBrandingSnapshot = JSON.stringify(brandingPayloadFromForm());
@@ -44,6 +67,29 @@ function fillBrandingForm(brand) {
 }
 
 function brandingPayloadFromForm() {
+  const design = {
+    fontFamily: document.getElementById('brandFontFamily').value,
+    textScale: document.getElementById('brandTextScale').value,
+    titleWeight: document.getElementById('brandTitleWeight').value,
+    bodyWeight: document.getElementById('brandBodyWeight').value,
+    layoutPreset: document.getElementById('brandLayoutPreset').value,
+    heroAlign: document.getElementById('brandHeroAlign').value,
+    cardAlign: document.getElementById('brandCardAlign').value,
+    logoFrame: document.getElementById('brandLogoFrame').value,
+    logoSize: document.getElementById('brandLogoSize').value,
+    showHeroLogo: document.getElementById('brandShowHeroLogo').checked,
+    showCardLogo: document.getElementById('brandShowCardLogo').checked,
+    showEyebrow: document.getElementById('brandShowEyebrow').checked,
+    showTitle: document.getElementById('brandShowTitle').checked,
+    showSubtitle: document.getElementById('brandShowSubtitle').checked,
+    showStats: document.getElementById('brandShowStats').checked,
+    statsLayout: document.getElementById('brandStatsLayout').value
+  };
+  const stats = [1, 2, 3, 4].map(index => ({
+    label: document.getElementById(`brandStat${index}Label`).value.trim(),
+    text: document.getElementById(`brandStat${index}Text`).value.trim(),
+    enabled: document.getElementById(`brandStat${index}Enabled`)?.checked === true
+  }));
   return {
     instituteName: document.getElementById('brandInstituteName').value.trim(),
     logoData: brandLogoData,
@@ -56,14 +102,7 @@ function brandingPayloadFromForm() {
       surface: document.getElementById('brandSurface').value,
       text: document.getElementById('brandText').value
     },
-    design: {
-      fontFamily: document.getElementById('brandFontFamily').value,
-      textScale: document.getElementById('brandTextScale').value,
-      titleWeight: document.getElementById('brandTitleWeight').value,
-      bodyWeight: document.getElementById('brandBodyWeight').value,
-      heroAlign: document.getElementById('brandHeroAlign').value,
-      cardAlign: document.getElementById('brandCardAlign').value
-    },
+    design,
     login: {
       eyebrow: document.getElementById('brandEyebrow').value.trim(),
       title: document.getElementById('brandTitle').value.trim(),
@@ -74,12 +113,15 @@ function brandingPayloadFromForm() {
       createSubtitle: document.getElementById('brandCreateSubtitle').value.trim(),
       footerLinkText: document.getElementById('brandFooterText').value.trim(),
       footerLinkUrl: document.getElementById('brandFooterUrl').value.trim(),
-      stats: [1, 2, 3].map(index => ({
-        label: document.getElementById(`brandStat${index}Label`).value.trim(),
-        text: document.getElementById(`brandStat${index}Text`).value.trim()
-      }))
+      stats
     }
   };
+}
+
+function syncHighlightEnabledFromText(input) {
+  const match = input?.id?.match(/^brandStat([1-4])(Label|Text)$/);
+  if (!match || !input.value.trim()) return;
+  setFieldChecked(`brandStat${match[1]}Enabled`, true);
 }
 
 function handleBrandLogoFile(file) {
@@ -156,9 +198,13 @@ function renderBrandingPreview() {
     'Playfair Display': "'Playfair Display', Georgia, serif"
   };
   device.dataset.previewTheme = mode;
+  device.dataset.previewLayout = brand.design.layoutPreset;
   device.dataset.previewTextScale = brand.design.textScale;
   device.dataset.previewHeroAlign = brand.design.heroAlign;
   device.dataset.previewCardAlign = brand.design.cardAlign;
+  device.dataset.previewLogoFrame = brand.design.logoFrame;
+  device.dataset.previewLogoSize = brand.design.logoSize;
+  device.dataset.previewStatsLayout = brand.design.statsLayout;
   device.style.setProperty('--preview-primary', brand.theme.primary);
   device.style.setProperty('--preview-primary-dark', brand.theme.primaryDark);
   device.style.setProperty('--preview-primary-light', brand.theme.primaryLight);
@@ -182,11 +228,17 @@ function renderBrandingPreview() {
 
   const stats = document.getElementById('previewStats');
   if (stats) {
-    stats.innerHTML = (brand.login.stats || []).map(stat => `<div>
+    stats.hidden = brand.design.showStats === false;
+    stats.innerHTML = (brand.login.stats || []).filter(stat => stat.enabled !== false && (stat.label || stat.text)).map(stat => `<div>
       <strong>${escapeHTML(stat.label || '')}</strong>
       <span>${escapeHTML(stat.text || '')}</span>
     </div>`).join('');
   }
+  setPreviewHidden('previewLogoHero', brand.design.showHeroLogo === false, '.branding-preview-logo-wrap');
+  setPreviewHidden('previewLogoCard', brand.design.showCardLogo === false);
+  setPreviewHidden('previewEyebrow', brand.design.showEyebrow === false);
+  setPreviewHidden('previewTitle', brand.design.showTitle === false);
+  setPreviewHidden('previewSubtitle', brand.design.showSubtitle === false);
 }
 
 function setPreviewText(id, value) {
@@ -199,6 +251,22 @@ function setPreviewImage(id, src, alt) {
   if (!img) return;
   img.src = src;
   img.alt = alt || 'Logo';
+}
+
+function setPreviewHidden(id, hidden, closestSelector='') {
+  const el = document.getElementById(id);
+  const target = closestSelector ? el?.closest(closestSelector) : el;
+  if (target) target.hidden = Boolean(hidden);
+}
+
+function showBrandingPanel(panel, tab) {
+  document.querySelectorAll('[data-brand-panel]').forEach(el => {
+    el.classList.toggle('active', el.dataset.brandPanel === panel);
+  });
+  document.querySelectorAll('[data-brand-tab]').forEach(el => {
+    el.classList.toggle('active', el === tab || el.dataset.brandTab === panel);
+  });
+  localStorage.setItem('baBrandingPanel', panel);
 }
 
 function updateBrandDraftState() {
@@ -243,7 +311,8 @@ async function saveBrandingSettingsUnlocked() {
 
 function setBrandingPreviewPosition(value) {
   const studio = document.querySelector('.branding-studio');
-  const mode = ['sticky', 'lower', 'inline'].includes(value) ? value : 'sticky';
+  const normalized = value === 'inline' ? 'below' : value;
+  const mode = ['side', 'below'].includes(normalized) ? normalized : 'side';
   const select = document.getElementById('brandingPreviewPosition');
   if (studio) studio.dataset.previewPosition = mode;
   if (select && select.value !== mode) select.value = mode;
@@ -256,18 +325,26 @@ document.addEventListener('branding:ready', event => {
 
 document.addEventListener('DOMContentLoaded', () => {
   if (document.getElementById('brandInstituteName')) {
-    const previewMode = localStorage.getItem('baBrandingPreviewPosition') || 'sticky';
+    const previewMode = localStorage.getItem('baBrandingPreviewPosition') || 'side';
+    const activePanel = localStorage.getItem('baBrandingPanel') || 'template';
     const previewSelect = document.getElementById('brandingPreviewPosition');
     if (previewSelect) previewSelect.value = previewMode;
     setBrandingPreviewPosition(previewMode);
+    showBrandingPanel(activePanel, document.querySelector(`[data-brand-tab="${activePanel}"]`));
     loadBrandingSettings();
   }
 });
 
 document.addEventListener('input', event => {
-  if (event.target?.id?.startsWith('brand')) previewBrandingSettings();
+  if (event.target?.id?.startsWith('brand')) {
+    syncHighlightEnabledFromText(event.target);
+    previewBrandingSettings();
+  }
 });
 
 document.addEventListener('change', event => {
-  if (event.target?.id?.startsWith('brand')) previewBrandingSettings();
+  if (event.target?.id?.startsWith('brand')) {
+    syncHighlightEnabledFromText(event.target);
+    previewBrandingSettings();
+  }
 });

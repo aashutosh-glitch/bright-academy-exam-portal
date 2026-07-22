@@ -9,7 +9,7 @@ import { autoSubmitExpiredAttempts, finalizeAttempt, isTerminalAttempt } from '.
 const answerSaveSchema = z.object({
   answers: z.array(z.object({
     questionId: z.string(),
-    selected: z.array(z.string()).max(20)
+    selected: z.array(z.string().max(8000)).max(20)
   })).min(1)
 });
 
@@ -37,7 +37,14 @@ function validateAttemptAnswers(questions, answers) {
 
     const uniqueSelected = new Set(answer.selected);
     if (uniqueSelected.size !== answer.selected.length) throw badRequest('Duplicate option selected');
-    if (question.type === 'SINGLE' && answer.selected.length > 1) throw badRequest('Single-answer questions accept only one option');
+    if (question.type === 'WRITTEN') {
+      if (answer.selected.length > 1) throw badRequest('Written-answer questions accept one response');
+      continue;
+    }
+
+    if ((question.type === 'SINGLE' || question.type === 'TRUE_FALSE') && answer.selected.length > 1) {
+      throw badRequest('Single-answer questions accept only one option');
+    }
 
     const optionKeys = new Set(Object.keys(question.options || {}));
     const invalidKeys = answer.selected.filter(key => !optionKeys.has(key));

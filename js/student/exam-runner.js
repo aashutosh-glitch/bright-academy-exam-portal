@@ -83,6 +83,12 @@ function renderQuestion() {
   if (q.type === 'multi') {
     typeHint.textContent = '★ Select ALL correct answers';
     typeHint.style.display = 'block';
+  } else if (q.type === 'written') {
+    typeHint.textContent = 'Type your answer in the response box';
+    typeHint.style.display = 'block';
+  } else if (q.type === 'true_false') {
+    typeHint.textContent = 'Select True or False';
+    typeHint.style.display = 'block';
   } else {
     typeHint.style.display = 'none';
   }
@@ -90,7 +96,17 @@ function renderQuestion() {
   const opts = document.getElementById('optionsList');
   const currentAns = answers[q.id] || (q.type==='multi' ? [] : '');
 
-  opts.innerHTML = Object.entries(q.options).map(([key, text]) => {
+  if (q.type === 'written') {
+    opts.innerHTML = `<div class="written-answer-box">
+      <label class="written-answer-label" for="writtenAnswer_${q.id}">Your answer</label>
+      <textarea id="writtenAnswer_${q.id}" class="written-answer-input" rows="8" maxlength="8000" placeholder="Write your answer here..." oninput="writeAnswer('${q.id}', this.value)">${escapeAttr(currentAns)}</textarea>
+      <div class="written-answer-help">Saved with your submission for teacher review.</div>
+    </div>`;
+  } else {
+    const options = q.type === 'true_false'
+      ? { TRUE: 'True', FALSE: 'False' }
+      : (q.options || {});
+    opts.innerHTML = Object.entries(options).map(([key, text]) => {
     const isSelected = q.type === 'multi'
       ? (currentAns.includes(key))
       : (currentAns === key);
@@ -99,7 +115,8 @@ function renderQuestion() {
       <div class="option-text">${text}</div>
       ${q.type==='multi' ? `<div class="option-check-wrap"><input type="checkbox" class="option-check" ${isSelected?'checked':''} readonly onclick="return false"></div>` : ''}
     </div>`;
-  }).join('');
+    }).join('');
+  }
 
   document.getElementById('prevBtn').disabled = currentQ === 0;
   document.getElementById('nextBtn').textContent = currentQ === activeExam.questions.length-1 ? 'Review & Submit' : 'Next →';
@@ -127,6 +144,13 @@ function selectAnswer(qId, key, el, type) {
     answers[qId] = key;
   }
   renderQuestion();
+  queueBackendSave();
+  updateProctorSession();
+}
+
+function writeAnswer(qId, value) {
+  answers[qId] = value.trim() ? value : '';
+  renderQuestionNav();
   queueBackendSave();
   updateProctorSession();
 }

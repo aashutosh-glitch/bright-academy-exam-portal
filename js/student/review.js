@@ -45,14 +45,17 @@ async function openReview(examId) {
     return;
   }
   body.innerHTML = questions.map((q, i) => {
-    const studentAns = sub.answers[q.id] || (q.type==='multi'?[]:null);
+    const type = String(q.type || 'single').toLowerCase();
+    const studentAns = sub.answers[q.id] || (type==='multi'?[]:null);
     const correctKeys = Array.isArray(q.correctKeys) ? q.correctKeys : [];
 
     // Determine result
     let result = 'skipped';
-    if (q.type === 'multi') {
+    if (type === 'written') {
+      if (studentAns) result = 'review';
+    } else if (type === 'multi') {
       if (studentAns.length > 0) {
-        const correct = studentAns.sort().join(',') === correctKeys.sort().join(',');
+        const correct = studentAns.slice().sort().join(',') === correctKeys.slice().sort().join(',');
         result = correct ? 'correct' : 'incorrect';
       }
     } else {
@@ -63,10 +66,18 @@ async function openReview(examId) {
       ? '<span class="badge badge-green badge-dot">Correct</span>'
       : result==='incorrect'
       ? '<span class="badge badge-red badge-dot">Incorrect</span>'
+      : result==='review'
+      ? '<span class="badge badge-amber badge-dot">For review</span>'
       : '<span class="badge badge-grey badge-dot">Skipped</span>';
 
-    const optionsHTML = Object.entries(q.options || {}).map(([key, text]) => {
-      const isStudentPick = q.type==='multi' ? studentAns.includes(key) : studentAns===key;
+    const options = type === 'true_false' ? { TRUE:'True', FALSE:'False' } : (q.options || {});
+    const optionsHTML = type === 'written'
+      ? `<div class="review-written-answer">
+          <div class="review-written-label">Student response</div>
+          <div class="review-written-text">${studentAns ? escapeHTML(studentAns) : 'No answer written.'}</div>
+        </div>`
+      : Object.entries(options).map(([key, text]) => {
+      const isStudentPick = type==='multi' ? studentAns.includes(key) : studentAns===key;
       const isCorrect = correctKeys.includes(key);
       let cls = '';
       if (isCorrect) cls += ' correct-answer';
@@ -77,7 +88,7 @@ async function openReview(examId) {
         ${isCorrect ? '<span class="review-label-correct">✓ Correct</span>' : ''}
         ${isStudentPick && !isCorrect ? '<span class="review-label-wrong">✗ Your answer</span>' : ''}
       </div>`;
-    }).join('');
+      }).join('');
 
     const questionImageHTML = q.imageData
       ? `<div class="review-question-image"><img src="${escapeAttr(q.imageData)}" alt="Question attachment"></div>`
@@ -96,9 +107,17 @@ async function openReview(examId) {
         ${remarkVideoHTML}
       </div>` : '';
 
+    const typeLabel = type === 'multi'
+      ? ' · Multiple correct'
+      : type === 'written'
+      ? ' · Written response'
+      : type === 'true_false'
+      ? ' · True/False'
+      : '';
+
     return `<div class="review-question-card ${result}">
       <div class="review-q-header">
-        <div class="review-q-num">Question ${i+1} · ${Number(q.points || 1)} mark${Number(q.points || 1)!==1?'s':''} ${q.type==='multi'?'· Multiple correct':''}</div>
+        <div class="review-q-num">Question ${i+1} · ${Number(q.points || 1)} mark${Number(q.points || 1)!==1?'s':''}${typeLabel}</div>
         ${resultBadge}
       </div>
       <div class="review-q-text">${escapeHTML(q.text)}</div>

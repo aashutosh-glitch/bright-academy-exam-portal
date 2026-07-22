@@ -20,8 +20,18 @@
       textScale: 'normal',
       titleWeight: '700',
       bodyWeight: '400',
+      layoutPreset: 'classic',
       heroAlign: 'left',
-      cardAlign: 'center'
+      cardAlign: 'center',
+      logoFrame: 'boxed',
+      logoSize: 'medium',
+      showHeroLogo: true,
+      showCardLogo: true,
+      showEyebrow: true,
+      showTitle: true,
+      showSubtitle: true,
+      showStats: true,
+      statsLayout: 'horizontal'
     },
     login: {
       eyebrow: 'Secure · Proctored · Verifiable',
@@ -34,9 +44,10 @@
       footerLinkText: 'brightacademy.edu.np',
       footerLinkUrl: 'https://brightacademy.edu.np',
       stats: [
-        { label: 'SHA-256', text: 'Submission hashing' },
-        { label: 'Live', text: 'Proctor dashboard' },
-        { label: 'Review', text: 'With teacher remarks' }
+        { label: 'SHA-256', text: 'Submission hashing', enabled: true },
+        { label: 'Live', text: 'Proctor dashboard', enabled: true },
+        { label: 'Review', text: 'With teacher remarks', enabled: true },
+        { label: '', text: '', enabled: false }
       ]
     }
   };
@@ -54,7 +65,7 @@
       login: {
         ...defaults.login,
         ...(settings.login || {}),
-        stats: Array.isArray(settings.login?.stats) && settings.login.stats.length === 3 ? settings.login.stats : defaults.login.stats
+        stats: normalizeStats(settings.login?.stats)
       }
     };
   }
@@ -62,6 +73,26 @@
   function setText(selector, value) {
     const el = document.querySelector(selector);
     if (el) el.textContent = value || '';
+  }
+
+  function escapeHTML(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  }
+
+  function normalizeStats(stats) {
+    const incoming = Array.isArray(stats) ? stats : defaults.login.stats;
+    return [0, 1, 2, 3].map(index => {
+      const fallback = defaults.login.stats[index] || { label: '', text: '', enabled: false };
+      const stat = incoming[index] || {};
+      const label = typeof stat.label === 'string' ? stat.label : fallback.label;
+      const text = typeof stat.text === 'string' ? stat.text : fallback.text;
+      const hasContent = Boolean(label.trim() || text.trim());
+      return {
+        label,
+        text,
+        enabled: typeof stat.enabled === 'boolean' ? stat.enabled : hasContent
+      };
+    });
   }
 
   function applyBranding(settings) {
@@ -78,9 +109,13 @@
       'Playfair Display': "'Playfair Display', Georgia, serif"
     };
     root.dataset.theme = themeMode;
+    root.dataset.brandLayout = brand.design.layoutPreset || 'classic';
     root.dataset.brandTextScale = brand.design.textScale || 'normal';
     root.dataset.brandHeroAlign = brand.design.heroAlign || 'left';
     root.dataset.brandCardAlign = brand.design.cardAlign || 'center';
+    root.dataset.brandLogoFrame = brand.design.logoFrame || 'boxed';
+    root.dataset.brandLogoSize = brand.design.logoSize || 'medium';
+    root.dataset.brandStatsLayout = brand.design.statsLayout || 'horizontal';
     root.style.setProperty('--font-ui', fontMap[brand.design.fontFamily] || fontMap.Inter);
     root.style.setProperty('--brand-title-weight', brand.design.titleWeight || '700');
     root.style.setProperty('--brand-body-weight', brand.design.bodyWeight || '400');
@@ -109,6 +144,11 @@
       img.src = logoSrc;
       img.alt = brand.instituteName;
     });
+    document.querySelectorAll('[data-brand-block]').forEach(block => {
+      const key = block.dataset.brandBlock;
+      const settingKey = `show${key.charAt(0).toUpperCase()}${key.slice(1)}`;
+      block.hidden = brand.design[settingKey] === false;
+    });
 
     setText('[data-brand="login-eyebrow"]', brand.login.eyebrow);
     setText('[data-brand="login-title"]', brand.login.title);
@@ -124,10 +164,11 @@
       footerLink.textContent = brand.login.footerLinkText;
       footerLink.href = brand.login.footerLinkUrl || '#';
     }
-    document.querySelectorAll('[data-brand-stat]').forEach((item, index) => {
-      const stat = brand.login.stats[index] || {};
-      item.querySelector('[data-brand-stat-label]').textContent = stat.label || '';
-      item.querySelector('[data-brand-stat-text]').textContent = stat.text || '';
+    document.querySelectorAll('[data-brand-stats]').forEach(container => {
+      container.innerHTML = (brand.login.stats || []).filter(stat => stat.enabled !== false && (stat.label || stat.text)).map(stat => `<div class="stat-item" data-brand-stat>
+        <span class="stat-n" data-brand-stat-label>${escapeHTML(stat.label || '')}</span>
+        <span class="stat-l" data-brand-stat-text>${escapeHTML(stat.text || '')}</span>
+      </div>`).join('');
     });
     window.Branding.current = brand;
     document.dispatchEvent(new CustomEvent('branding:ready', { detail: brand }));

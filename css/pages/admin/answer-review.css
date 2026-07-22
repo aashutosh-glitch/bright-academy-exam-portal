@@ -64,6 +64,19 @@
   background:rgba(239,68,68,.10);
 }
 
+.answer-review-written {
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  padding:12px;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--grey-50);
+  color:var(--text-primary);
+  line-height:1.55;
+  white-space:pre-wrap;
+}
+
 .answer-option-key {
   font-family:var(--font-mono);
   min-width:20px;

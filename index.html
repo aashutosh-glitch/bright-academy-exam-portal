@@ -7,21 +7,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Lato:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/common/shared.css?v=20260719-portal-palette-1">
-<link rel="stylesheet" href="css/pages/login.css?v=20260721-branding-palette-1">
+<link rel="stylesheet" href="css/pages/login.css?v=20260722-brand-checkbox-1">
 </head>
 <body>
 <div class="login-shell">
   <!-- Left panel -->
   <div class="login-left">
-    <div class="brand">
+    <div class="brand" data-brand-block="heroLogo">
       <img class="hero-brand-logo" data-brand-logo src="logo.png?v=20260627" alt="Bright Academy">
     </div>
     <div class="hero-block">
-      <div class="hero-eyebrow" data-brand="login-eyebrow">Secure · Proctored · Verifiable</div>
-      <h1 class="hero-title" data-brand="login-title">Excellence in<br>academic evaluation.</h1>
-      <p class="hero-sub" data-brand="login-subtitle">Bright Academy's secure examination platform. Server-authoritative timing, cryptographic submission integrity, and real-time proctoring — built for high-stakes assessments.</p>
+      <div class="hero-eyebrow" data-brand="login-eyebrow" data-brand-block="eyebrow">Secure · Proctored · Verifiable</div>
+      <h1 class="hero-title" data-brand="login-title" data-brand-block="title">Excellence in<br>academic evaluation.</h1>
+      <p class="hero-sub" data-brand="login-subtitle" data-brand-block="subtitle">Bright Academy's secure examination platform. Server-authoritative timing, cryptographic submission integrity, and real-time proctoring — built for high-stakes assessments.</p>
     </div>
-    <div class="stat-strip">
+    <div class="stat-strip" data-brand-stats data-brand-block="stats">
       <div class="stat-item" data-brand-stat><span class="stat-n" data-brand-stat-label>SHA-256</span><span class="stat-l" data-brand-stat-text>Submission hashing</span></div>
       <div class="stat-item" data-brand-stat><span class="stat-n" data-brand-stat-label>Live</span><span class="stat-l" data-brand-stat-text>Proctor dashboard</span></div>
       <div class="stat-item" data-brand-stat><span class="stat-n" data-brand-stat-label>Review</span><span class="stat-l" data-brand-stat-text>With teacher remarks</span></div>
@@ -33,7 +33,7 @@
     <!-- Login card -->
     <div class="login-card" id="loginCard">
       <div class="login-card-header">
-        <img class="login-card-logo" data-brand-logo src="logo.png?v=20260627" alt="Bright Academy">
+        <img class="login-card-logo" data-brand-logo data-brand-block="cardLogo" src="logo.png?v=20260627" alt="Bright Academy">
         <div class="lock-icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </div>
@@ -79,7 +79,7 @@
     <!-- Create ID card -->
     <div class="login-card is-hidden" id="createCard">
       <div class="login-card-header">
-        <img class="login-card-logo" data-brand-logo src="logo.png?v=20260627" alt="Bright Academy">
+        <img class="login-card-logo" data-brand-logo data-brand-block="cardLogo" src="logo.png?v=20260627" alt="Bright Academy">
         <div class="lock-icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         </div>
@@ -121,7 +121,7 @@
 </div>
 <div class="toast-area"></div>
 <script src="js/frontend-config.js?v=20260719-local-direct-2"></script>
-<script src="js/branding.js?v=20260721-branding-palette-1"></script>
+<script src="js/branding.js?v=20260722-highlight-slots-1"></script>
 <script src="js/api/http.js?v=20260629-2"></script>
 <script src="js/api/user-normalizers.js?v=20260629-2"></script>
 <script src="js/api/payloads.js?v=20260629-2"></script>

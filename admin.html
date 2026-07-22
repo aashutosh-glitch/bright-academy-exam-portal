@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Lato:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/common/shared.css?v=20260720-sticky-preview-1">
-<link rel="stylesheet" href="css/pages/admin.css?v=20260721-eyedropper-1">
+<link rel="stylesheet" href="css/pages/admin.css?v=20260722-highlight-slots-1">
 </head>
 <body>
 
@@ -227,16 +227,69 @@
         <div><div class="page-title">Branding</div><p class="muted-note">Customize logo, light/dark mode, colors, and login screen copy.</p></div>
       </div>
       <div class="page-body">
-        <div class="branding-studio" data-preview-position="sticky">
+        <div class="branding-studio" data-preview-position="side">
           <div class="branding-editor">
-            <div class="card card-spaced">
+            <div class="branding-tabbar" role="tablist" aria-label="Branding editor sections">
+              <button class="branding-tab active" type="button" data-brand-tab="template" onclick="showBrandingPanel('template', this)">Template</button>
+              <button class="branding-tab" type="button" data-brand-tab="identity" onclick="showBrandingPanel('identity', this)">Logo</button>
+              <button class="branding-tab" type="button" data-brand-tab="text" onclick="showBrandingPanel('text', this)">Text</button>
+              <button class="branding-tab" type="button" data-brand-tab="colors" onclick="showBrandingPanel('colors', this)">Colors</button>
+              <button class="branding-tab" type="button" data-brand-tab="highlights" onclick="showBrandingPanel('highlights', this)">Highlights</button>
+            </div>
+
+            <div class="card card-spaced branding-panel active" data-brand-panel="template">
+              <div class="card-section-head">
+                <div>
+                  <div class="section-title">Login Screen Template</div>
+                  <p class="muted-note">Choose the page structure first, then tune spacing and visibility.</p>
+                </div>
+                <span class="badge badge-grey" id="brandDraftBadge">Saved</span>
+              </div>
+              <div class="card-section-body branding-grid">
+                <div class="input-group profile-wide">
+                  <label class="input-label">Layout preset</label>
+                  <select class="input-field" id="brandLayoutPreset">
+                    <option value="classic">Classic split</option>
+                    <option value="reverse">Reversed split</option>
+                    <option value="centered">Centered institute header</option>
+                    <option value="hero-card">Hero with floating login card</option>
+                    <option value="minimal">Minimal login only</option>
+                  </select>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Hero text alignment</label>
+                  <select class="input-field" id="brandHeroAlign">
+                    <option value="left">Left</option>
+                    <option value="center">Center</option>
+                    <option value="right">Right</option>
+                  </select>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Sign-in card placement</label>
+                  <select class="input-field" id="brandCardAlign">
+                    <option value="left">Left</option>
+                    <option value="center">Center</option>
+                    <option value="right">Right</option>
+                  </select>
+                </div>
+                <div class="branding-checklist profile-wide">
+                  <label class="checkbox-group"><input type="checkbox" id="brandShowHeroLogo"> Hero logo</label>
+                  <label class="checkbox-group"><input type="checkbox" id="brandShowCardLogo"> Card logo</label>
+                  <label class="checkbox-group"><input type="checkbox" id="brandShowEyebrow"> Eyebrow</label>
+                  <label class="checkbox-group"><input type="checkbox" id="brandShowTitle"> Main title</label>
+                  <label class="checkbox-group"><input type="checkbox" id="brandShowSubtitle"> Subtitle</label>
+                  <label class="checkbox-group"><input type="checkbox" id="brandShowStats"> Highlights</label>
+                </div>
+              </div>
+            </div>
+
+            <div class="card card-spaced branding-panel" data-brand-panel="identity">
               <details class="branding-control-group" open>
               <summary class="card-section-head branding-control-summary">
                 <div>
                   <div class="section-title">Institute Identity</div>
                   <p class="muted-note">These draft changes update the preview only until saved.</p>
                 </div>
-                <span class="badge badge-grey" id="brandDraftBadge">Saved</span>
               </summary>
               <div class="card-section-body branding-grid">
                 <div class="input-group"><label class="input-label">Institute name</label><input class="input-field" id="brandInstituteName"></div>
@@ -248,12 +301,27 @@
                     <button class="btn btn-ghost force-logout-btn" type="button" onclick="clearBrandLogo()">Use Default Logo</button>
                   </div>
                 </div>
+                <div class="input-group">
+                  <label class="input-label">Logo frame</label>
+                  <select class="input-field" id="brandLogoFrame">
+                    <option value="boxed">White box</option>
+                    <option value="plain">Plain logo</option>
+                  </select>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Logo size</label>
+                  <select class="input-field" id="brandLogoSize">
+                    <option value="small">Small</option>
+                    <option value="medium">Medium</option>
+                    <option value="large">Large</option>
+                  </select>
+                </div>
                 <div class="brand-preview"><img id="brandLogoPreview" data-brand-logo src="logo.png?v=20260627" alt="Logo preview"></div>
               </div>
               </details>
             </div>
 
-            <div class="card card-spaced">
+            <div class="card card-spaced branding-panel" data-brand-panel="colors">
               <details class="branding-control-group" open>
               <summary class="card-section-head branding-control-summary"><div class="section-title">Login Screen Palette</div></summary>
               <div class="card-section-body branding-grid">
@@ -313,7 +381,7 @@
               </details>
             </div>
 
-            <div class="card card-spaced">
+            <div class="card card-spaced branding-panel" data-brand-panel="text">
               <details class="branding-control-group" open>
               <summary class="card-section-head branding-control-summary"><div class="section-title">Arrangement & Typography</div></summary>
               <div class="card-section-body branding-grid">
@@ -354,27 +422,8 @@
                     <option value="600">Semi bold</option>
                   </select>
                 </div>
-                <div class="input-group">
-                  <label class="input-label">Hero text alignment</label>
-                  <select class="input-field" id="brandHeroAlign">
-                    <option value="left">Left</option>
-                    <option value="center">Center</option>
-                    <option value="right">Right</option>
-                  </select>
-                </div>
-                <div class="input-group">
-                  <label class="input-label">Sign-in card placement</label>
-                  <select class="input-field" id="brandCardAlign">
-                    <option value="left">Left</option>
-                    <option value="center">Center</option>
-                    <option value="right">Right</option>
-                  </select>
-                </div>
               </div>
               </details>
-            </div>
-
-            <div class="card card-spaced">
               <details class="branding-control-group">
               <summary class="card-section-head branding-control-summary"><div class="section-title">Login Screen Text</div></summary>
               <div class="card-section-body branding-grid">
@@ -387,14 +436,46 @@
                 <div class="input-group"><label class="input-label">Create account subtitle</label><input class="input-field" id="brandCreateSubtitle"></div>
                 <div class="input-group"><label class="input-label">Footer link text</label><input class="input-field" id="brandFooterText"></div>
                 <div class="input-group"><label class="input-label">Footer link URL</label><input class="input-field" id="brandFooterUrl"></div>
-                <div class="input-group"><label class="input-label">Stat 1 label</label><input class="input-field" id="brandStat1Label"></div>
-                <div class="input-group"><label class="input-label">Stat 1 text</label><input class="input-field" id="brandStat1Text"></div>
-                <div class="input-group"><label class="input-label">Stat 2 label</label><input class="input-field" id="brandStat2Label"></div>
-                <div class="input-group"><label class="input-label">Stat 2 text</label><input class="input-field" id="brandStat2Text"></div>
-                <div class="input-group"><label class="input-label">Stat 3 label</label><input class="input-field" id="brandStat3Label"></div>
-                <div class="input-group"><label class="input-label">Stat 3 text</label><input class="input-field" id="brandStat3Text"></div>
               </div>
               </details>
+            </div>
+
+            <div class="card card-spaced branding-panel" data-brand-panel="highlights">
+              <div class="card-section-head">
+                <div>
+                  <div class="section-title">Highlights</div>
+                  <p class="muted-note">Show up to four short points on the login screen.</p>
+                </div>
+              </div>
+              <div class="card-section-body">
+                <div class="branding-grid">
+                  <div class="input-group">
+                    <label class="input-label">Highlights layout</label>
+                    <select class="input-field" id="brandStatsLayout">
+                      <option value="horizontal">Horizontal</option>
+                      <option value="vertical">Vertical</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="brand-highlight-list">
+                  <div class="brand-highlight-card">
+                    <label class="checkbox-group"><input type="checkbox" id="brandStat1Enabled"> Highlight 1</label>
+                    <div class="branding-grid"><div class="input-group"><label class="input-label">Title</label><input class="input-field" id="brandStat1Label"></div><div class="input-group"><label class="input-label">Text</label><input class="input-field" id="brandStat1Text"></div></div>
+                  </div>
+                  <div class="brand-highlight-card">
+                    <label class="checkbox-group"><input type="checkbox" id="brandStat2Enabled"> Highlight 2</label>
+                    <div class="branding-grid"><div class="input-group"><label class="input-label">Title</label><input class="input-field" id="brandStat2Label"></div><div class="input-group"><label class="input-label">Text</label><input class="input-field" id="brandStat2Text"></div></div>
+                  </div>
+                  <div class="brand-highlight-card">
+                    <label class="checkbox-group"><input type="checkbox" id="brandStat3Enabled"> Highlight 3</label>
+                    <div class="branding-grid"><div class="input-group"><label class="input-label">Title</label><input class="input-field" id="brandStat3Label"></div><div class="input-group"><label class="input-label">Text</label><input class="input-field" id="brandStat3Text"></div></div>
+                  </div>
+                  <div class="brand-highlight-card">
+                    <label class="checkbox-group"><input type="checkbox" id="brandStat4Enabled"> Highlight 4</label>
+                    <div class="branding-grid"><div class="input-group"><label class="input-label">Title</label><input class="input-field" id="brandStat4Label"></div><div class="input-group"><label class="input-label">Text</label><input class="input-field" id="brandStat4Text"></div></div>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div class="branding-save-bar">
@@ -417,9 +498,8 @@
               </div>
               <div class="branding-preview-tools">
                 <select class="input-field branding-preview-position" id="brandingPreviewPosition" onchange="setBrandingPreviewPosition(this.value)">
-                  <option value="sticky">Keep visible</option>
-                  <option value="lower">Move lower</option>
-                  <option value="inline">Show below editor</option>
+                  <option value="side">Side preview</option>
+                  <option value="below">Below editor</option>
                 </select>
                 <span class="badge badge-blue">Preview only</span>
               </div>
@@ -673,7 +753,7 @@
 
 <div class="toast-area"></div>
 <script src="js/frontend-config.js?v=20260719-local-direct-2"></script>
-<script src="js/branding.js?v=20260721-branding-palette-1"></script>
+<script src="js/branding.js?v=20260722-highlight-slots-1"></script>
 <script src="js/api/http.js?v=20260629-2"></script>
 <script src="js/api/user-normalizers.js?v=20260629-2"></script>
 <script src="js/api/payloads.js?v=20260718-2"></script>
@@ -682,13 +762,13 @@
 <script src="js/admin/core.js?v=20260721-action-guard-1"></script>
 <script src="js/admin/dashboard.js?v=20260719-folder-bank-1"></script>
 <script src="js/admin/exams.js?v=20260721-action-guard-1"></script>
-<script src="js/admin/question-bank.js?v=20260721-action-guard-1"></script>
+<script src="js/admin/question-bank.js?v=20260722-question-types-1"></script>
 <script src="js/admin/review-settings.js?v=20260721-action-guard-1"></script>
 <script src="js/admin/users.js?v=20260721-action-guard-1"></script>
 <script src="js/admin/proctor.js?v=20260629-2"></script>
 <script src="js/admin/grades.js?v=20260719-question-editor-1"></script>
 <script src="js/admin/audit.js?v=20260629-2"></script>
-<script src="js/admin/branding.js?v=20260721-eyedropper-1"></script>
+<script src="js/admin/branding.js?v=20260722-highlight-slots-1"></script>
 <script src="js/admin/ui.js?v=20260629-2"></script>
 </body>
 </html>

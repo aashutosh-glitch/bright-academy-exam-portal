@@ -25,8 +25,18 @@ export const defaultBrandSettings = {
     textScale: 'normal',
     titleWeight: '700',
     bodyWeight: '400',
+    layoutPreset: 'classic',
     heroAlign: 'left',
-    cardAlign: 'center'
+    cardAlign: 'center',
+    logoFrame: 'boxed',
+    logoSize: 'medium',
+    showHeroLogo: true,
+    showCardLogo: true,
+    showEyebrow: true,
+    showTitle: true,
+    showSubtitle: true,
+    showStats: true,
+    statsLayout: 'horizontal'
   },
   login: {
     eyebrow: 'Secure · Proctored · Verifiable',
@@ -39,9 +49,10 @@ export const defaultBrandSettings = {
     footerLinkText: 'brightacademy.edu.np',
     footerLinkUrl: 'https://brightacademy.edu.np',
     stats: [
-      { label: 'SHA-256', text: 'Submission hashing' },
-      { label: 'Live', text: 'Proctor dashboard' },
-      { label: 'Review', text: 'With teacher remarks' }
+      { label: 'SHA-256', text: 'Submission hashing', enabled: true },
+      { label: 'Live', text: 'Proctor dashboard', enabled: true },
+      { label: 'Review', text: 'With teacher remarks', enabled: true },
+      { label: '', text: '', enabled: false }
     ]
   }
 };
@@ -72,8 +83,18 @@ const brandSchema = z.object({
     textScale: z.enum(['compact', 'normal', 'large']).default('normal'),
     titleWeight: z.enum(['500', '600', '700', '800']).default('700'),
     bodyWeight: z.enum(['400', '500', '600']).default('400'),
+    layoutPreset: z.enum(['classic', 'reverse', 'centered', 'hero-card', 'minimal']).default('classic'),
     heroAlign: z.enum(['left', 'center', 'right']).default('left'),
-    cardAlign: z.enum(['left', 'center', 'right']).default('center')
+    cardAlign: z.enum(['left', 'center', 'right']).default('center'),
+    logoFrame: z.enum(['boxed', 'plain']).default('boxed'),
+    logoSize: z.enum(['small', 'medium', 'large']).default('medium'),
+    showHeroLogo: z.boolean().default(true),
+    showCardLogo: z.boolean().default(true),
+    showEyebrow: z.boolean().default(true),
+    showTitle: z.boolean().default(true),
+    showSubtitle: z.boolean().default(true),
+    showStats: z.boolean().default(true),
+    statsLayout: z.enum(['horizontal', 'vertical']).default('horizontal')
   }).default(defaultBrandSettings.design),
   login: z.object({
     eyebrow: z.string().max(120),
@@ -87,10 +108,27 @@ const brandSchema = z.object({
     footerLinkUrl: z.string().url().optional().or(z.literal('')),
     stats: z.array(z.object({
       label: z.string().max(40),
-      text: z.string().max(80)
-    })).length(3)
+      text: z.string().max(80),
+      enabled: z.boolean().default(true)
+    })).min(0).max(4)
   })
 });
+
+function normalizeStats(stats) {
+  const incoming = Array.isArray(stats) ? stats : defaultBrandSettings.login.stats;
+  return [0, 1, 2, 3].map(index => {
+    const fallback = defaultBrandSettings.login.stats[index] || { label: '', text: '', enabled: false };
+    const stat = incoming[index] || {};
+    const label = typeof stat.label === 'string' ? stat.label : fallback.label;
+    const text = typeof stat.text === 'string' ? stat.text : fallback.text;
+    const hasContent = Boolean(label.trim() || text.trim());
+    return {
+      label,
+      text,
+      enabled: typeof stat.enabled === 'boolean' ? stat.enabled : hasContent
+    };
+  });
+}
 
 function mergeBrandSettings(settings={}) {
   return {
@@ -101,9 +139,7 @@ function mergeBrandSettings(settings={}) {
     login: {
       ...defaultBrandSettings.login,
       ...(settings.login || {}),
-      stats: Array.isArray(settings.login?.stats) && settings.login.stats.length === 3
-        ? settings.login.stats
-        : defaultBrandSettings.login.stats
+      stats: normalizeStats(settings.login?.stats)
     }
   };
 }
