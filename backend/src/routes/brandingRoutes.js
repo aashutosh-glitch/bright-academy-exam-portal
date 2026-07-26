@@ -30,6 +30,7 @@ export const defaultBrandSettings = {
     cardAlign: 'center',
     logoFrame: 'boxed',
     logoSize: 'medium',
+    decorationStyle: 'soft-circles',
     showHeroLogo: true,
     showCardLogo: true,
     showEyebrow: true,
@@ -54,6 +55,9 @@ export const defaultBrandSettings = {
       { label: 'Review', text: 'With teacher remarks', enabled: true },
       { label: '', text: '', enabled: false }
     ]
+  },
+  proctor: {
+    maxViolations: 3
   }
 };
 
@@ -88,6 +92,7 @@ const brandSchema = z.object({
     cardAlign: z.enum(['left', 'center', 'right']).default('center'),
     logoFrame: z.enum(['boxed', 'plain']).default('boxed'),
     logoSize: z.enum(['small', 'medium', 'large']).default('medium'),
+    decorationStyle: z.enum(['soft-circles', 'double-orbit', 'diagonal-waves', 'corner-grid', 'none']).default('soft-circles'),
     showHeroLogo: z.boolean().default(true),
     showCardLogo: z.boolean().default(true),
     showEyebrow: z.boolean().default(true),
@@ -111,6 +116,9 @@ const brandSchema = z.object({
       text: z.string().max(80),
       enabled: z.boolean().default(true)
     })).min(0).max(4)
+  }),
+  proctor: z.object({
+    maxViolations: z.number().int().min(1).max(20).default(defaultBrandSettings.proctor.maxViolations)
   })
 });
 
@@ -136,12 +144,24 @@ function mergeBrandSettings(settings={}) {
     ...settings,
     theme: { ...defaultBrandSettings.theme, ...(settings.theme || {}) },
     design: { ...defaultBrandSettings.design, ...(settings.design || {}) },
+    proctor: { ...defaultBrandSettings.proctor, ...(settings.proctor || {}) },
     login: {
       ...defaultBrandSettings.login,
       ...(settings.login || {}),
       stats: normalizeStats(settings.login?.stats)
     }
   };
+}
+
+function mergeBrandSettingsUpdate(current={}, incoming={}) {
+  return mergeBrandSettings({
+    ...current,
+    ...incoming,
+    theme: { ...(current.theme || {}), ...(incoming.theme || {}) },
+    design: { ...(current.design || {}), ...(incoming.design || {}) },
+    login: { ...(current.login || {}), ...(incoming.login || {}) },
+    proctor: { ...(current.proctor || {}), ...(incoming.proctor || {}) }
+  });
 }
 
 async function loadBrandSettings() {
@@ -154,7 +174,7 @@ export async function registerBrandingRoutes(app, opts={}) {
 
   app.patch(opts.prefix, { preHandler: requireTeacherOrAdmin() }, async (request) => {
     const current = await loadBrandSettings();
-    const body = validate(brandSchema, mergeBrandSettings(request.body || {}));
+    const body = validate(brandSchema, mergeBrandSettingsUpdate(current, request.body || {}));
     const row = await prisma.brandSetting.upsert({
       where: { id: 'default' },
       update: { settings: body, updatedById: request.auth.user.id },

@@ -3,6 +3,7 @@
 let selectedRole = 'student';
 let createRole = 'student';
 let initialAdminRequired = false;
+let publicStudentSections = [];
 
 function selectRole(role, btn) {
   selectedRole = role;
@@ -20,6 +21,7 @@ function selectCreateRole(role, btn) {
 function refreshCreateRoleCopy() {
   const classField = document.getElementById('createClass');
   const sectionField = document.getElementById('createSection');
+  const sectionSelect = document.getElementById('createStudentSection');
   const classLabel = document.getElementById('createClassLabel');
   const sectionLabel = document.getElementById('createSectionLabel');
   const help = document.getElementById('teacherRequestHelp');
@@ -30,8 +32,13 @@ function refreshCreateRoleCopy() {
     if (classField) classField.placeholder = 'Accounting';
     if (sectionLabel) sectionLabel.textContent = 'Phone';
     if (sectionField) {
+      sectionField.classList.remove('is-hidden');
       sectionField.placeholder = 'Optional phone number';
       sectionField.disabled = false;
+    }
+    if (sectionSelect) {
+      sectionSelect.classList.add('is-hidden');
+      sectionSelect.disabled = true;
     }
     if (teacherRoleBtn) teacherRoleBtn.textContent = initialAdminRequired ? 'Initial admin' : 'Teacher request';
     if (help) {
@@ -45,10 +52,14 @@ function refreshCreateRoleCopy() {
   }
   if (classLabel) classLabel.textContent = 'Class / Grade';
   if (classField) classField.placeholder = 'Grade 12';
-  if (sectionLabel) sectionLabel.textContent = 'Section';
+  if (sectionLabel) sectionLabel.textContent = 'Student section';
   if (sectionField) {
-    sectionField.placeholder = 'A';
-    sectionField.disabled = false;
+    sectionField.classList.add('is-hidden');
+    sectionField.disabled = true;
+  }
+  if (sectionSelect) {
+    sectionSelect.classList.remove('is-hidden');
+    sectionSelect.disabled = false;
   }
   if (help) help.style.display = 'none';
   if (teacherRoleBtn) teacherRoleBtn.textContent = initialAdminRequired ? 'Initial admin' : 'Teacher request';
@@ -74,4 +85,27 @@ async function loadBootstrapStatus() {
   }
 }
 
-window.addEventListener('DOMContentLoaded', loadBootstrapStatus);
+function renderCreateSectionOptions() {
+  const select = document.getElementById('createStudentSection');
+  if (!select) return;
+  const current = select.value;
+  select.innerHTML = '<option value="">Select section</option>' + publicStudentSections.map(section => (
+    `<option value="${section.id}">${section.name}</option>`
+  )).join('');
+  select.value = current;
+}
+
+async function loadPublicStudentSections() {
+  try {
+    const result = await window.BrightAPI.listPublicStudentSections();
+    publicStudentSections = result.sections || [];
+  } catch(e) {
+    publicStudentSections = [];
+  }
+  renderCreateSectionOptions();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  loadBootstrapStatus();
+  loadPublicStudentSections();
+});

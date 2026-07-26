@@ -130,6 +130,13 @@
   font-size:.84rem;
 }
 
+.proctor-event-detail {
+  margin-top:4px;
+  color:var(--text-secondary);
+  font-size:.78rem;
+  line-height:1.4;
+}
+
 .proctor-event-meta {
   font-size:.72rem;
   color:var(--text-muted);

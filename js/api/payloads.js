@@ -51,8 +51,12 @@ function normalizeExam(exam) {
   return {
     id: exam.id,
     title: exam.title,
+    groupId: exam.groupId || '',
+    group: exam.group || null,
     subject: exam.subject || exam.subjectName || '',
     duration: exam.duration || exam.durationMinutes || 60,
+    totalMarks: Number(exam.totalMarks || 100),
+    passMarks: Number(exam.passMarks || 40),
     timerEnabled: exam.timerEnabled !== false,
     status: normalizeStatus(exam.status),
     reviewEnabled: Boolean(exam.reviewEnabled),
@@ -67,8 +71,11 @@ function normalizeExam(exam) {
 function examPayload(exam) {
   return {
     title: exam.title,
+    groupId: exam.groupId || null,
     subjectName: exam.subject,
     durationMinutes: Number(exam.duration),
+    totalMarks: Number(exam.totalMarks || 100),
+    passMarks: Number(exam.passMarks || 40),
     timerEnabled: exam.timerEnabled !== false,
     startAt: new Date(Number(exam.start)).toISOString(),
     endAt: new Date(Number(exam.end)).toISOString(),

@@ -1,4 +1,26 @@
 // ===================== GRADES =====================
+function gradeTotalMarks(exam) {
+  return Number(exam?.totalMarks || 100);
+}
+
+function gradePassPercent(exam) {
+  const total = gradeTotalMarks(exam);
+  const pass = Number(exam?.passMarks || 40);
+  return total ? (pass / total) * 100 : 40;
+}
+
+function gradeEarnedMarks(score, exam) {
+  return Number(((Number(score || 0) / 100) * gradeTotalMarks(exam)).toFixed(1));
+}
+
+function gradeLabelFor(score, exam) {
+  return Number(score || 0) >= gradePassPercent(exam) ? 'Pass' : 'Fail';
+}
+
+function formatGradeScore(score, exam) {
+  return `${gradeEarnedMarks(score, exam)}/${gradeTotalMarks(exam)} <span class="score-suffix">(${Number(score || 0).toFixed(1)}%)</span>`;
+}
+
 function renderGradeExamSelect() {
   const el = document.getElementById('gradeExamSelect');
   if (!el) return;
@@ -60,13 +82,13 @@ async function renderGrades() {
 
   tbody.innerHTML = entries.map(sub=>{
     const score = sub.score||0;
-    const grade = score>=90?'A+':score>=80?'A':score>=70?'B+':score>=60?'B':score>=50?'C':'F';
-    const gc = score>=60?'badge-green':'badge-red';
+    const resultLabel = gradeLabelFor(score, sub.exam || exam);
+    const gc = resultLabel === 'Pass' ? 'badge-green' : 'badge-red';
     const dt = new Date(sub.submittedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
     return `<tr>
       <td><strong>${sub.studentName||sub.userId}</strong></td>
-      <td><strong>${score.toFixed(1)}</strong><span class="score-suffix">/100</span></td>
-      <td><span class="badge ${gc} badge-dot">${grade}</span></td>
+      <td><strong>${formatGradeScore(score, sub.exam || exam)}</strong></td>
+      <td><span class="badge ${gc} badge-dot">${resultLabel}</span></td>
       <td class="table-muted">${dt}</td>
       <td>${sub.violations>0?`<span class="badge badge-amber">${sub.violations}</span>`:'<span class="badge badge-grey">0</span>'}</td>
       <td><code class="mono-code-muted">${(sub.hash||'').substr(0,16)}…</code></td>
@@ -101,29 +123,74 @@ function renderScoreChart(entries, exam) {
   });
 
   if (hardQ && exam && exam.questions.length) {
-    // Compute per-question failure rates from submissions
     const subList = entries.length ? entries : Object.values(getSubs()[exam.id]||{});
-    const questionStats = exam.questions.map(q=>{
-      const total = subList.length;
-      if (!total) return { text:q.text, failRate:'—' };
-      const correct = subList.filter(sub=>{
-        if (q.type === 'written') return false;
-        const ans = (sub.answers||{})[q.id];
-        const studentKeys = q.type==='multi' ? (ans||[]).sort().join(',') : (ans||'');
-        const correctKeys = q.correctKeys.slice().sort().join(',');
-        return studentKeys===correctKeys;
-      }).length;
-      return { text:q.text, failRate: (((total-correct)/total)*100).toFixed(0)+'%' };
-    }).sort((a,b)=>parseFloat(b.failRate)-parseFloat(a.failRate)).slice(0,4);
+    const questionStats = exam.questions.map((q, index) => questionDifficultyStats(q, subList, index));
+    const autoStats = questionStats
+      .filter(stat => !stat.manual)
+      .sort((a,b) => b.failRate - a.failRate || b.skipped - a.skipped)
+      .slice(0,4);
+    const manualStats = questionStats.filter(stat => stat.manual && stat.attempted > 0).slice(0,3);
 
-    hardQ.innerHTML = questionStats.map(q=>`
-      <div class="hard-q-item">
-        <span class="hard-q-pct">${q.failRate}</span>
-        <span class="hard-question-text">${q.text.substr(0,80)}${q.text.length>80?'…':''}</span>
-      </div>`).join('') || '<p class="empty-chart-note">No data yet.</p>';
+    const autoHTML = autoStats.length ? autoStats.map(stat=>`
+      <div class="hard-q-item enhanced">
+        <span class="hard-q-pct">${stat.total ? `${stat.failRate}%` : '—'}</span>
+        <div class="hard-q-detail">
+          <div class="hard-question-text">Q${stat.number}. ${escapeHTML(stat.text.substr(0,90))}${stat.text.length>90?'…':''}</div>
+          <div class="hard-q-meta">
+            <span>${stat.difficulty}</span>
+            <span>Attempted ${stat.attempted}/${stat.total}</span>
+            <span>${stat.correct} correct</span>
+            <span>${stat.wrong} wrong</span>
+            <span>${stat.skipped} skipped</span>
+          </div>
+        </div>
+      </div>`).join('') : '<p class="empty-chart-note">No auto-gradable question data yet.</p>';
+
+    const manualHTML = manualStats.length ? `
+      <div class="manual-review-heading">Manual review questions</div>
+      ${manualStats.map(stat => `<div class="hard-q-item manual">
+        <span class="hard-q-pct">${stat.attempted}/${stat.total}</span>
+        <div class="hard-q-detail">
+          <div class="hard-question-text">Q${stat.number}. ${escapeHTML(stat.text.substr(0,90))}${stat.text.length>90?'…':''}</div>
+          <div class="hard-q-meta"><span>Needs teacher review</span><span>${stat.skipped} skipped</span></div>
+        </div>
+      </div>`).join('')}` : '';
+
+    hardQ.innerHTML = autoHTML + manualHTML;
   } else if (hardQ) {
     hardQ.innerHTML = '<p class="empty-chart-note">No submissions yet.</p>';
   }
+}
+
+function questionDifficultyStats(question, submissions=[], index=0) {
+  const total = submissions.length;
+  const type = String(question.type || 'single').toLowerCase();
+  const manual = type === 'written';
+  let attempted = 0;
+  let correct = 0;
+
+  submissions.forEach(sub => {
+    const answers = answerKeysFor(sub, question);
+    if (answers.length) attempted++;
+    if (!manual && answers.length && isQuestionCorrect(sub, question)) correct++;
+  });
+
+  const skipped = total - attempted;
+  const wrong = manual ? 0 : Math.max(0, attempted - correct);
+  const failRate = total ? Math.round(((wrong + skipped) / total) * 100) : 0;
+  const difficulty = failRate >= 70 ? 'Hard' : failRate >= 35 ? 'Medium' : 'Easy';
+  return {
+    number: index + 1,
+    text: question.text || 'Untitled question',
+    total,
+    attempted,
+    correct,
+    wrong,
+    skipped,
+    failRate,
+    difficulty,
+    manual
+  };
 }
 
 function answerKeysFor(sub, q) {
@@ -135,8 +202,39 @@ function answerKeysFor(sub, q) {
 }
 
 function isQuestionCorrect(sub, q) {
-  if (String(q.type || '').toLowerCase() === 'written') return false;
-  const studentKeys = answerKeysFor(sub, q).sort().join(',');
+  const type = String(q.type || 'single').toLowerCase();
+  const answers = answerKeysFor(sub, q);
+  if (!answers.length || type === 'written') return false;
+
+  if (type === 'numeric') {
+    const value = Number(answers[0]);
+    const answer = Number(q.correctKeys?.[0] || q.options?.answer);
+    const tolerance = Number(q.options?.tolerance || 0);
+    return Number.isFinite(value) && Number.isFinite(answer) && Math.abs(value - answer) <= tolerance;
+  }
+
+  if (type === 'matrix') {
+    const rows = Array.isArray(q.options?.rows) ? q.options.rows : [];
+    return rows.length > 0 && answers.length >= rows.length && answers.slice().sort().join(',') === (q.correctKeys || []).slice().sort().join(',');
+  }
+
+  if (type === 'scenario') {
+    const parts = Array.isArray(q.options?.parts) ? q.options.parts : [];
+    const numericParts = parts.filter(part => String(part.responseType || 'NUMERIC').toUpperCase() === 'NUMERIC');
+    if (!numericParts.length) return false;
+    const byPart = new Map(answers.map(item => {
+      const [partId, ...rest] = String(item).split(':');
+      return [partId, rest.join(':')];
+    }));
+    return numericParts.every(part => {
+      const value = Number(byPart.get(part.id));
+      const answer = Number(part.answer);
+      const tolerance = Number(part.tolerance || 0);
+      return Number.isFinite(value) && Number.isFinite(answer) && Math.abs(value - answer) <= tolerance;
+    });
+  }
+
+  const studentKeys = answers.slice().sort().join(',');
   const correctKeys = (q.correctKeys || []).slice().sort().join(',');
   return studentKeys && studentKeys === correctKeys;
 }
@@ -157,7 +255,7 @@ function openAttemptReview(examId, attemptId) {
   const events = attempt.proctorEvents || [];
 
   document.getElementById('attemptReviewTitle').textContent = attempt.studentName || attempt.userId || 'Student submission';
-  document.getElementById('attemptReviewMeta').textContent = `${reviewExam.title || exam.title} · ${submittedAt} · ${score.toFixed(1)}/100`;
+  document.getElementById('attemptReviewMeta').textContent = `${reviewExam.title || exam.title} · ${submittedAt} · ${gradeEarnedMarks(score, reviewExam)}/${gradeTotalMarks(reviewExam)} (${score.toFixed(1)}%)`;
 
   const questionHTML = questions.map((q, index) => {
     const type = String(q.type || 'single').toLowerCase();
@@ -172,7 +270,7 @@ function openAttemptReview(examId, attemptId) {
       : correct
       ? '<span class="badge badge-green badge-dot">Correct</span>'
       : '<span class="badge badge-red badge-dot">Incorrect</span>';
-    const options = type === 'true_false' ? { TRUE:'True', FALSE:'False' } : (q.options || {});
+    const options = type === 'true_false' ? { TRUE:'True', FALSE:'False' } : answerOptionEntries(q.options || {});
     const optionsHTML = type === 'written'
       ? `<div class="answer-review-written">
           <strong>Student response</strong>
@@ -206,6 +304,7 @@ function openAttemptReview(examId, attemptId) {
       </div>
       <div class="answer-review-text">${escapeHTML(q.text)}</div>
       ${questionImageHTML}
+      ${questionContentTablesHTML(q)}
       <div class="answer-review-options">${optionsHTML}</div>
       ${remarkHTML}
     </div>`;
@@ -214,8 +313,18 @@ function openAttemptReview(examId, attemptId) {
   const eventsHTML = events.length ? events.map(event => {
     const dt = event.at ? new Date(event.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
     const badgeCls = event.severity === 'CRITICAL' || event.severity === 'HIGH' ? 'badge-red' : event.severity === 'WARNING' ? 'badge-amber' : 'badge-grey';
+    const metadata = event.metadata || {};
+    const context = [
+      metadata.mode ? `Mode: ${metadata.mode}` : '',
+      metadata.currentQuestion ? `Question ${metadata.currentQuestion}` : '',
+      metadata.status ? `Status: ${metadata.status}` : ''
+    ].filter(Boolean).join(' · ');
     return `<div class="proctor-event-row">
-      <div><strong class="proctor-event-reason">${escapeHTML(event.reason)}</strong><div class="proctor-event-meta">${escapeHTML(event.type)} · ${dt}</div></div>
+      <div>
+        <strong class="proctor-event-reason">${escapeHTML(proctorEventLabel(event.type))}</strong>
+        <div class="proctor-event-detail">${escapeHTML(event.reason || 'Activity recorded')}</div>
+        <div class="proctor-event-meta">${escapeHTML(dt)}${context ? ` · ${escapeHTML(context)}` : ''}</div>
+      </div>
       <span class="badge ${badgeCls}">${escapeHTML(event.severity || 'INFO')}</span>
     </div>`;
   }).join('') : '<p class="empty-events-note">No proctor events were recorded for this submission.</p>';
@@ -223,7 +332,8 @@ function openAttemptReview(examId, attemptId) {
   document.getElementById('attemptReviewBody').innerHTML = `
     <div class="attempt-review-summary">
       <div class="profile-field"><span>Student</span><strong>${escapeHTML(attempt.studentName || attempt.userId || 'Student')}</strong></div>
-      <div class="profile-field"><span>Score</span><strong>${score.toFixed(1)}/100</strong></div>
+      <div class="profile-field"><span>Score</span><strong>${gradeEarnedMarks(score, reviewExam)}/${gradeTotalMarks(reviewExam)} (${score.toFixed(1)}%)</strong></div>
+      <div class="profile-field"><span>Pass mark</span><strong>${Number(reviewExam.passMarks || 40)}/${gradeTotalMarks(reviewExam)}</strong></div>
       <div class="profile-field"><span>Violations</span><strong>${attempt.violations || 0}</strong></div>
       <div class="profile-field"><span>Status</span><strong>${escapeHTML(attempt.status || 'submitted')}</strong></div>
     </div>
@@ -239,4 +349,30 @@ function adminReviewVideoHTML(value) {
     return `<video class="answer-video-player" controls src="${escapeHTML(value)}"></video>`;
   }
   return `<a class="answer-video-link" href="${escapeHTML(value)}" target="_blank" rel="noopener">Open video explanation</a>`;
+}
+
+function answerOptionEntries(options={}) {
+  return Object.fromEntries(Object.entries(options || {}).filter(([key]) => !String(key).startsWith('__')));
+}
+
+function questionContentTablesHTML(question={}) {
+  const tables = Array.isArray(question.options?.__contentTables) ? question.options.__contentTables : [];
+  if (!tables.length) return '';
+  return `<div class="question-content-tables answer-content-tables">
+    ${tables.map(table => {
+      const columns = Array.isArray(table.columns) ? table.columns : [];
+      const rows = Array.isArray(table.rows) ? table.rows : [];
+      return `<div class="question-content-table">
+        ${table.caption ? `<div class="question-content-table-caption">${escapeHTML(table.caption)}</div>` : ''}
+        <div class="question-content-table-scroll">
+          <table>
+            <thead><tr>${columns.map(column => `<th>${escapeHTML(column)}</th>`).join('')}</tr></thead>
+            <tbody>
+              ${rows.map(row => `<tr>${columns.map((_, columnIndex) => `<td>${escapeHTML(Array.isArray(row) ? row[columnIndex] || '' : '')}</td>`).join('')}</tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
 }

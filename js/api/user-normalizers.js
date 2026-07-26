@@ -13,8 +13,11 @@ function normalizeUser(user) {
     email: user.email,
     role: normalizeRole(user.role),
     name: user.name,
+    profileImageData: user.profileImageData || '',
     loginTime: Date.now(),
     profile: {
+      studentSectionId: profile.studentSectionId || '',
+      studentSectionName: profile.studentSection?.name || profile.studentSectionName || '',
       className: profile.className || '',
       section: profile.section || '',
       phone: profile.phone || '',

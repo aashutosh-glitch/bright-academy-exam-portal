@@ -75,7 +75,9 @@ async function doSubmit() {
   renderDashboardStats();
 
   document.getElementById('submissionHash').textContent = hashHex;
-  document.getElementById('submissionScore').textContent = score.toFixed(1)+'%';
+  document.getElementById('submissionScore').textContent = typeof formatExamScore === 'function'
+    ? formatExamScore(score, activeExam)
+    : score.toFixed(1)+'%';
   const reviewBtn = document.getElementById('submittedReviewBtn');
   if (reviewBtn) {
     reviewBtn.style.display = canOpenSubmittedReview() ? 'inline-flex' : 'none';

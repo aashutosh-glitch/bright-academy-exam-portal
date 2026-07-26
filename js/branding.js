@@ -25,6 +25,7 @@
       cardAlign: 'center',
       logoFrame: 'boxed',
       logoSize: 'medium',
+      decorationStyle: 'soft-circles',
       showHeroLogo: true,
       showCardLogo: true,
       showEyebrow: true,
@@ -115,6 +116,7 @@
     root.dataset.brandCardAlign = brand.design.cardAlign || 'center';
     root.dataset.brandLogoFrame = brand.design.logoFrame || 'boxed';
     root.dataset.brandLogoSize = brand.design.logoSize || 'medium';
+    root.dataset.brandDecoration = brand.design.decorationStyle || 'soft-circles';
     root.dataset.brandStatsLayout = brand.design.statsLayout || 'horizontal';
     root.style.setProperty('--font-ui', fontMap[brand.design.fontFamily] || fontMap.Inter);
     root.style.setProperty('--brand-title-weight', brand.design.titleWeight || '700');

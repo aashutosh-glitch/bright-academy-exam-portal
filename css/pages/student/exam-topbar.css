@@ -124,6 +124,87 @@
   animation: bannerSlide .2s ease;
 }
 
+.proctor-privacy-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: rgba(15, 23, 42, .96);
+  color: #fff;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.proctor-privacy-shield.is-visible {
+  display: flex;
+}
+
+body.proctor-secure-active {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+body.proctor-content-hidden .exam-modal-inner,
+body.proctor-content-hidden .review-player,
+body.proctor-content-hidden .app-shell {
+  filter: brightness(0);
+  opacity: .02;
+  pointer-events: none;
+}
+
+body.proctor-content-hidden #proctorPrivacyShield {
+  filter: none;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.proctor-privacy-card {
+  max-width: 420px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  background: rgba(255,255,255,.08);
+  box-shadow: 0 24px 70px rgba(0,0,0,.35);
+}
+
+.proctor-privacy-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.proctor-privacy-copy {
+  color: rgba(255,255,255,.78);
+  line-height: 1.5;
+}
+
+@media print {
+  body.proctor-secure-active * {
+    visibility: hidden !important;
+  }
+
+  body.proctor-secure-active::before {
+    content: "Protected examination content cannot be printed.";
+    visibility: visible !important;
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #000;
+    font: 700 18px/1.4 system-ui, sans-serif;
+    background: #fff;
+  }
+}
+
+@media (max-width: 720px) {
+  .review-player-rail {
+    grid-template-columns: 1fr;
+  }
+}
+
 @keyframes bannerSlide {
   from {
     opacity:0;

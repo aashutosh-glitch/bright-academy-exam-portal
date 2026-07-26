@@ -1,6 +1,57 @@
 // ===================== DASHBOARD =====================
 function getExams() { return (getSharedData()||{}).exams||[]; }
 function getSubmissions() { return (getSharedData()||{}).submissions||{}; }
+function getMyGroups() { return (getSharedData()||{}).groups||[]; }
+
+async function syncMyGroupsFromApiIfReady() {
+  try {
+    if (!await window.BrightAPI.isReady()) return false;
+    const result = await window.BrightAPI.listMyGroups();
+    const data = getSharedData() || {};
+    data.groups = result.groups || [];
+    saveSharedData(data);
+    return true;
+  } catch(e) {
+    showToast(e.message || 'Could not load exam groups.', 'error');
+    return false;
+  }
+}
+
+async function joinExamGroup() {
+  const input = document.getElementById('studentAccessCode');
+  const accessCode = input?.value.trim();
+  if (!accessCode) { showToast('Enter the access code shared by your teacher.', 'error'); return; }
+  try {
+    const result = await window.BrightAPI.joinGroup(accessCode);
+    showToast(result.message || 'Access group joined.', 'success');
+    if (input) input.value = '';
+    await syncMyGroupsFromApiIfReady();
+    await syncExamsFromApiIfReady();
+    renderStudentPortal();
+  } catch(e) {
+    showToast(e.message || 'This Gmail is not allowed for that exam group.', 'error');
+  }
+}
+
+function renderJoinedGroups() {
+  const el = document.getElementById('joinedGroupList');
+  if (!el) return;
+  const groups = getMyGroups();
+  if (!groups.length) {
+    el.innerHTML = '<span class="joined-group-empty">No secure groups joined yet.</span>';
+    const enrolled = document.querySelector('.stat-card-block .stat-card-value');
+    if (enrolled) enrolled.textContent = '0';
+    return;
+  }
+  el.innerHTML = groups.map(group => `
+    <span class="joined-group-chip ${group.enrollmentStatus === 'PENDING' ? 'is-pending' : ''}">
+      ${escapeHTML(group.name)}
+      <small>${group.enrollmentStatus === 'PENDING' ? 'waiting approval' : `${Number(group.examCount || group.exams?.length || 0)} exams`}</small>
+    </span>
+  `).join('');
+  const enrolled = document.querySelector('.stat-card-block .stat-card-value');
+  if (enrolled) enrolled.textContent = groups.filter(group => group.enrollmentStatus !== 'PENDING').length;
+}
 
 async function syncExamsFromApiIfReady() {
   try {
@@ -83,6 +134,21 @@ function renderDashboardStats() {
   document.getElementById('dashReviews').textContent = reviewCount;
 }
 
+function dashboardTotalMarks(exam) {
+  return Number(exam?.totalMarks || 100);
+}
+
+function dashboardPassPercent(exam) {
+  const total = dashboardTotalMarks(exam);
+  return total ? (Number(exam?.passMarks || 40) / total) * 100 : 40;
+}
+
+function dashboardScoreText(score, exam) {
+  if (score === null || score === undefined) return '—';
+  const marks = ((Number(score || 0) / 100) * dashboardTotalMarks(exam)).toFixed(1);
+  return `${marks}/${dashboardTotalMarks(exam)} (${Number(score || 0).toFixed(1)}%)`;
+}
+
 function renderResultsPage() {
   const tbody = document.getElementById('resultsTableBody');
   if (!tbody) return;
@@ -100,16 +166,15 @@ function renderResultsPage() {
     return;
   }
   tbody.innerHTML = myResults.map(({ exam, sub }) => {
-    const pct = sub.score !== null ? sub.score.toFixed(0)+'%' : '—';
-    const grade = sub.score >= 90 ? 'A+' : sub.score >= 80 ? 'A' : sub.score >= 70 ? 'B+' : sub.score >= 60 ? 'B' : sub.score >= 50 ? 'C' : 'F';
-    const badgeCls = sub.score >= 60 ? 'badge-green' : 'badge-red';
+    const resultLabel = Number(sub.score || 0) >= dashboardPassPercent(exam) ? 'Pass' : 'Fail';
+    const badgeCls = resultLabel === 'Pass' ? 'badge-green' : 'badge-red';
     const canReview = isReviewAvailable(exam);
     return `<tr>
       <td><strong>${exam.title}</strong></td>
       <td>${exam.subject}</td>
       <td>${new Date(sub.submittedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</td>
-      <td><strong>${pct}</strong></td>
-      <td><span class="badge ${badgeCls} badge-dot">${grade}</span></td>
+      <td><strong>${dashboardScoreText(sub.score, exam)}</strong></td>
+      <td><span class="badge ${badgeCls} badge-dot">${resultLabel}</span></td>
       <td>
         ${canReview
           ? `<button class="btn btn-outline btn-sm" onclick="openReview('${exam.id}')">Review paper</button>`
@@ -149,6 +214,7 @@ function examCardHTML(exam) {
         <span>📅 ${untimed ? 'Open anytime' : startStr}</span>
         <span>⏱ ${untimed ? 'No timer' : `${exam.duration} min`}</span>
         <span>📝 ${questionCount} questions</span>
+        <span>🎯 ${Number(exam.totalMarks || 100)} marks · pass ${Number(exam.passMarks || 40)}</span>
       </div>
     </div>
     <div class="exam-card-actions">

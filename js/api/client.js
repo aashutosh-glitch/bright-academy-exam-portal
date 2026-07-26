@@ -43,6 +43,12 @@ window.BrightAPI = {
     return apiRequest('/auth/bootstrap-status');
   },
 
+  async listPublicStudentSections() {
+    if (!await apiAvailable()) return { sections: [] };
+    const result = await apiRequest('/auth/student-sections');
+    return { sections: result.sections || [] };
+  },
+
   async logout() {
     if (await apiAvailable()) {
       try { await apiRequest('/auth/logout', { method: 'POST' }); } catch(e) {}
@@ -81,6 +87,86 @@ window.BrightAPI = {
     await requireBackendAuth();
     await apiRequest(`/exams/${id}`, { method: 'DELETE' });
     return { ok: true };
+  },
+
+  async listGroups() {
+    await requireBackendAuth();
+    const result = await apiRequest('/groups');
+    return { groups: result.groups || [] };
+  },
+
+  async saveGroup(group) {
+    await requireBackendAuth();
+    const path = group.id ? `/groups/${group.id}` : '/groups';
+    const method = group.id ? 'PATCH' : 'POST';
+    const result = await apiRequest(path, {
+      method,
+      body: {
+        name: group.name,
+        description: group.description || '',
+        accessCode: group.accessCode || undefined,
+        accessMode: group.accessMode || 'ALLOWLIST_CODE',
+        ...(Array.isArray(group.students) ? { students: group.students } : {})
+      }
+    });
+    return { group: result.group };
+  },
+
+  async saveGroupAllowedStudents(groupId, students) {
+    await requireBackendAuth();
+    const result = await apiRequest(`/groups/${groupId}/allowed-students`, {
+      method: 'PUT',
+      body: { students }
+    });
+    return { group: result.group };
+  },
+
+  async saveGroupExamAssignments(groupId, examIds) {
+    await requireBackendAuth();
+    const result = await apiRequest(`/groups/${groupId}/exams`, {
+      method: 'PUT',
+      body: { examIds }
+    });
+    return { group: result.group };
+  },
+
+  async deleteGroup(groupId) {
+    await requireBackendAuth();
+    await apiRequest(`/groups/${groupId}`, { method: 'DELETE' });
+    return { ok: true };
+  },
+
+  async inviteGroupStudent(groupId, { email, name='', status='ACTIVE' }) {
+    await requireBackendAuth();
+    const result = await apiRequest(`/groups/${groupId}/enrollments`, {
+      method: 'POST',
+      body: { email, name, status }
+    });
+    return result;
+  },
+
+  async updateGroupEnrollment(groupId, enrollmentId, status) {
+    await requireBackendAuth();
+    const result = await apiRequest(`/groups/${groupId}/enrollments/${enrollmentId}`, {
+      method: 'PATCH',
+      body: { status }
+    });
+    return { group: result.group };
+  },
+
+  async listMyGroups() {
+    await requireBackendAuth();
+    const result = await apiRequest('/groups/mine');
+    return { groups: result.groups || [] };
+  },
+
+  async joinGroup(accessCode) {
+    await requireBackendAuth();
+    const result = await apiRequest('/groups/join', {
+      method: 'POST',
+      body: { accessCode }
+    });
+    return result;
   },
 
   async saveQuestion({ examId, questionId, question }) {
@@ -158,7 +244,6 @@ window.BrightAPI = {
   },
 
   async sendProctorHeartbeat(attemptId, payload={}) {
-    if (!await apiAuthenticated()) return { ok: false };
     return apiRequest(`/attempts/${attemptId}/proctor-heartbeat`, {
       method: 'POST',
       body: payload
@@ -166,7 +251,6 @@ window.BrightAPI = {
   },
 
   async sendProctorEvent(attemptId, event) {
-    if (!await apiAuthenticated()) return { ok: false };
     return apiRequest(`/attempts/${attemptId}/proctor-events`, {
       method: 'POST',
       body: event
@@ -193,6 +277,7 @@ window.BrightAPI = {
       if (params.q) query.set('q', params.q);
       if (params.role) query.set('role', params.role);
       if (params.status) query.set('status', params.status);
+      if (params.studentSectionId) query.set('studentSectionId', params.studentSectionId);
       query.set('limit', params.limit || 500);
       const result = await apiRequest(`/users?${query.toString()}`);
       return { users: (result.users || []).map(normalizeManagedUser) };
@@ -208,6 +293,32 @@ window.BrightAPI = {
     if (user.id) delete payload.password;
     const result = await apiRequest(path, { method, body: payload });
     return { user: normalizeManagedUser(result.user) };
+  },
+
+  async listStudentSections() {
+    if (!await apiAuthenticated()) return { sections: [] };
+    const result = await apiRequest('/users/sections');
+    return { sections: result.sections || [] };
+  },
+
+  async saveStudentSection(section) {
+    if (!await apiAuthenticated()) throw new Error('Backend login is required.');
+    const path = section.id ? `/users/sections/${section.id}` : '/users/sections';
+    const method = section.id ? 'PATCH' : 'POST';
+    const result = await apiRequest(path, {
+      method,
+      body: {
+        name: section.name,
+        description: section.description || ''
+      }
+    });
+    return { section: result.section };
+  },
+
+  async deleteStudentSection(id) {
+    if (!await apiAuthenticated()) throw new Error('Backend login is required.');
+    await apiRequest(`/users/sections/${id}`, { method: 'DELETE' });
+    return { ok: true };
   },
 
   async resetUserPassword(id, password) {
@@ -228,6 +339,12 @@ window.BrightAPI = {
   async forceLogoutUser(id) {
     if (!await apiAuthenticated()) throw new Error('Backend login is required.');
     return apiRequest(`/users/${id}/force-logout`, { method: 'POST' });
+  },
+
+  async deleteUser(id) {
+    if (!await apiAuthenticated()) throw new Error('Backend login is required.');
+    await apiRequest(`/users/${id}`, { method: 'DELETE' });
+    return { ok: true };
   },
 
   async getBranding() {

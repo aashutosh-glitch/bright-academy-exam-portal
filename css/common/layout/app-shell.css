@@ -121,6 +121,7 @@
   font-size: .75rem;
   font-weight: 700;
   flex-shrink: 0;
+  overflow: hidden;
 }
 
 .user-info {

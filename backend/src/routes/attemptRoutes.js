@@ -5,11 +5,12 @@ import { validate } from '../utils/validation.js';
 import { badRequest, forbidden, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
 import { autoSubmitExpiredAttempts, finalizeAttempt, isTerminalAttempt } from '../services/attemptService.js';
+import { assertStudentCanAccessExam } from './groupRoutes.js';
 
 const answerSaveSchema = z.object({
   answers: z.array(z.object({
     questionId: z.string(),
-    selected: z.array(z.string().max(8000)).max(20)
+    selected: z.array(z.string().max(8000)).max(100)
   })).min(1)
 });
 
@@ -42,11 +43,37 @@ function validateAttemptAnswers(questions, answers) {
       continue;
     }
 
+    if (question.type === 'NUMERIC') {
+      if (answer.selected.length > 1) throw badRequest('Numeric questions accept one response');
+      if (answer.selected[0] && Number.isNaN(Number(answer.selected[0]))) throw badRequest('Numeric response must be a number');
+      continue;
+    }
+
+    if (question.type === 'MATRIX') {
+      const rows = Array.isArray(question.options?.rows) ? question.options.rows : [];
+      const columns = Array.isArray(question.options?.columns) ? question.options.columns : [];
+      const valid = new Set();
+      rows.forEach(row => columns.forEach(column => valid.add(`${row.id}:${column.id}`)));
+      const invalid = answer.selected.filter(key => !valid.has(key));
+      if (invalid.length) throw badRequest(`Matrix response not found: ${invalid.join(', ')}`);
+      continue;
+    }
+
+    if (question.type === 'SCENARIO') {
+      const parts = Array.isArray(question.options?.parts) ? question.options.parts : [];
+      const partIds = new Set(parts.map(part => part.id));
+      answer.selected.forEach(value => {
+        const [partId] = String(value).split(':');
+        if (!partIds.has(partId)) throw badRequest(`Scenario response part not found: ${partId}`);
+      });
+      continue;
+    }
+
     if ((question.type === 'SINGLE' || question.type === 'TRUE_FALSE') && answer.selected.length > 1) {
       throw badRequest('Single-answer questions accept only one option');
     }
 
-    const optionKeys = new Set(Object.keys(question.options || {}));
+    const optionKeys = new Set(Object.keys(question.options || {}).filter(key => !key.startsWith('__')));
     const invalidKeys = answer.selected.filter(key => !optionKeys.has(key));
     if (invalidKeys.length) throw badRequest(`Selected option not found: ${invalidKeys.join(', ')}`);
   }
@@ -67,8 +94,11 @@ function attemptResultShape(attempt) {
     exam: {
       id: attempt.exam.id,
       title: attempt.exam.title,
+      groupId: attempt.exam.groupId,
       subjectName: attempt.exam.subjectName,
       durationMinutes: attempt.exam.durationMinutes,
+      totalMarks: attempt.exam.totalMarks,
+      passMarks: attempt.exam.passMarks,
       timerEnabled: attempt.exam.timerEnabled,
       startAt: attempt.exam.startAt,
       endAt: attempt.exam.endAt,
@@ -97,8 +127,11 @@ function staffAttemptShape(attempt) {
     exam: {
       id: attempt.exam.id,
       title: attempt.exam.title,
+      groupId: attempt.exam.groupId,
       subjectName: attempt.exam.subjectName,
       durationMinutes: attempt.exam.durationMinutes,
+      totalMarks: attempt.exam.totalMarks,
+      passMarks: attempt.exam.passMarks,
       timerEnabled: attempt.exam.timerEnabled,
       reviewEnabled: attempt.exam.reviewEnabled,
       questions: attempt.exam.questions.map(question => ({
@@ -158,6 +191,7 @@ export async function registerAttemptRoutes(app, opts={}) {
       include: { questions: { orderBy: { sortOrder: 'asc' } } }
     });
     if (!exam || exam.status !== 'PUBLISHED') throw notFound('Exam not found');
+    await assertStudentCanAccessExam(request.auth.user.id, exam);
     if (now < exam.startAt || (exam.timerEnabled && now > exam.endAt)) throw forbidden('Exam is not open');
     if (!exam.questions.length) throw badRequest('Exam has no questions');
 
@@ -207,8 +241,11 @@ export async function registerAttemptRoutes(app, opts={}) {
       exam: {
         id: exam.id,
         title: exam.title,
+        groupId: exam.groupId,
         subjectName: exam.subjectName,
         durationMinutes: exam.durationMinutes,
+        totalMarks: exam.totalMarks,
+        passMarks: exam.passMarks,
         timerEnabled: exam.timerEnabled,
         startAt: exam.startAt,
         endAt: exam.endAt,

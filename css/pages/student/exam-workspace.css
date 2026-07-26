@@ -126,6 +126,55 @@
   background: var(--white);
 }
 
+.question-content-tables-wrap,
+.question-content-tables {
+  max-width: 820px;
+  margin: -4px 0 22px;
+}
+
+.question-content-table {
+  margin-bottom: 14px;
+}
+
+.question-content-table-caption {
+  font-size: .82rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 7px;
+}
+
+.question-content-table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--white);
+}
+
+.question-content-table table {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: collapse;
+}
+
+.question-content-table th,
+.question-content-table td {
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  text-align: left;
+  color: var(--text-primary);
+  line-height: 1.45;
+  vertical-align: top;
+}
+
+.question-content-table th {
+  background: var(--grey-100);
+  font-weight: 800;
+}
+
+.question-content-table tr:nth-child(even) td {
+  background: var(--grey-50);
+}
+
 .question-type-hint {
   font-size: .75rem;
   color: var(--red-500);
@@ -235,6 +284,85 @@
   margin-top: 8px;
   color: var(--text-muted);
   font-size: .76rem;
+}
+
+.numeric-answer-box,
+.matrix-answer-box,
+.scenario-answer-box {
+  max-width: 760px;
+  padding: 14px;
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-md);
+  background: var(--white);
+}
+
+.numeric-answer-input {
+  width: min(340px, 100%);
+  border: 1.5px solid var(--grey-300);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--surface);
+}
+
+.numeric-answer-input:focus {
+  outline: none;
+  border-color: var(--red-500);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, .12);
+}
+
+.matrix-answer-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.matrix-answer-table th,
+.matrix-answer-table td {
+  border: 1px solid var(--grey-300);
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.matrix-answer-table th:not(:first-child),
+.matrix-answer-table td:not(:first-child) {
+  text-align: center;
+  width: 120px;
+}
+
+.matrix-radio-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.matrix-radio-cell input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--red-500);
+}
+
+.scenario-answer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.scenario-answer-part {
+  padding: 12px;
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-sm);
+  background: var(--grey-50);
+}
+
+.scenario-answer-meta {
+  margin-bottom: 8px;
+  color: var(--text-muted);
+  font-size: .76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .05em;
 }
 
 .multi-hint {

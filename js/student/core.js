@@ -89,10 +89,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     initSharedData();
     document.getElementById('appShell').style.display = 'grid';
-    const initials = (session.name||'ST').split(' ').map(w=>w[0]).join('').toUpperCase().substr(0,2);
-    document.getElementById('sidebarAvatar').textContent = initials;
+    updateSidebarAvatar();
     document.getElementById('sidebarName').textContent = session.name||'Student';
     document.getElementById('welcomeLine').textContent = 'Welcome back, '+(session.name||'Student');
+    await syncMyGroupsFromApiIfReady();
     await syncExamsFromApiIfReady();
     await syncAttemptsFromApiIfReady();
     renderStudentPortal();
@@ -104,6 +104,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 function renderStudentPortal() {
   renderDashboardStats();
+  renderJoinedGroups();
   renderDashExams();
   renderUpcoming();
   renderResultsPage();
@@ -129,24 +130,95 @@ function goDashboard() {
 function escapeAttr(value) {
   return String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 }
-function openProfileModal() {
+function escapeHTML(value) {
+  return escapeAttr(value);
+}
+
+let pendingProfileImageData = '';
+let studentProfileSections = [];
+
+async function loadStudentProfileSections() {
+  try {
+    const result = await window.BrightAPI.listPublicStudentSections();
+    studentProfileSections = result.sections || [];
+  } catch(e) {
+    studentProfileSections = [];
+  }
+}
+
+function studentProfileSectionOptions(selectedId='') {
+  return '<option value="">Select section</option>' + studentProfileSections.map(section => (
+    `<option value="${escapeAttr(section.id)}" ${section.id === selectedId ? 'selected' : ''}>${escapeHTML(section.name)}</option>`
+  )).join('');
+}
+
+function profileAvatarHTML(name, imageData, sizeClass='profile-avatar-lg') {
+  const initials = (name||'ST').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  return `<div class="${sizeClass}" id="profilePhotoPreview">${imageData ? `<img src="${escapeAttr(imageData)}" alt="">` : initials}</div>`;
+}
+
+function updateSidebarAvatar() {
+  const avatar = document.getElementById('sidebarAvatar');
+  if (!avatar) return;
+  const initials = (session.name||'ST').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  avatar.innerHTML = session.profileImageData ? `<img src="${escapeAttr(session.profileImageData)}" alt="">` : initials;
+}
+
+function readProfilePhoto(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  if (!/^image\/(png|jpe?g|webp)$/i.test(file.type)) {
+    showToast('Choose a PNG, JPG, or WEBP profile picture.', 'error');
+    input.value = '';
+    return;
+  }
+  if (file.size > 500 * 1024) {
+    showToast('Profile picture must be under 500 KB.', 'error');
+    input.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    pendingProfileImageData = String(reader.result || '');
+    const preview = document.getElementById('profilePhotoPreview');
+    if (preview) preview.innerHTML = `<img src="${escapeAttr(pendingProfileImageData)}" alt="">`;
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeProfilePhoto() {
+  pendingProfileImageData = '';
+  const preview = document.getElementById('profilePhotoPreview');
+  if (preview) {
+    preview.textContent = (session.name||'ST').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  }
+}
+
+async function openProfileModal() {
+  await loadStudentProfileSections();
   const subs = getSubmissions();
   const mySubs = Object.values(subs).map(examSubs => examSubs[session.userId]).filter(Boolean);
   const avg = mySubs.length ? (mySubs.reduce((sum, sub)=>sum+(sub.score||0), 0) / mySubs.length).toFixed(1)+'%' : '—';
   const reviewCount = getExams().filter(exam => reviewAvailableForProfile(exam) && subs[exam.id] && subs[exam.id][session.userId]).length;
   const initials = (session.name||'ST').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
   const profile = session.profile || {};
+  pendingProfileImageData = session.profileImageData || '';
   document.getElementById('profileBody').innerHTML = `
-    <div class="profile-summary">
-      <div class="profile-avatar-lg">${initials}</div>
+    <div class="profile-photo-editor">
+      ${profileAvatarHTML(session.name, pendingProfileImageData)}
       <div><div class="profile-name">${session.name||'Student'}</div><div class="profile-email">${session.email||'Signed in account'}</div></div>
+      <div class="profile-photo-actions">
+        <label class="btn btn-outline btn-sm">Change Photo<input type="file" accept="image/png,image/jpeg,image/webp" class="is-hidden" onchange="readProfilePhoto(this)"></label>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="removeProfilePhoto()">Remove</button>
+        <div class="profile-photo-hint">PNG, JPG, or WEBP under 500 KB.</div>
+      </div>
     </div>
     <div class="profile-section-title">Personal information</div>
     <div class="profile-edit-grid">
       <div class="input-group"><label class="input-label">Full name</label><input class="input-field" id="profileName" value="${escapeAttr(session.name)}"></div>
       <div class="input-group"><label class="input-label">Email</label><input class="input-field" id="profileEmail" value="${escapeAttr(session.email)}"></div>
       <div class="input-group"><label class="input-label">Class / Grade</label><input class="input-field" id="profileClass" value="${escapeAttr(profile.className)}" placeholder="e.g. Grade 12"></div>
-      <div class="input-group"><label class="input-label">Section</label><input class="input-field" id="profileSection" value="${escapeAttr(profile.section)}" placeholder="e.g. A"></div>
+      <div class="input-group"><label class="input-label">Student section *</label><select class="input-field" id="profileStudentSection">${studentProfileSectionOptions(profile.studentSectionId || '')}</select></div>
       <div class="input-group"><label class="input-label">Phone</label><input class="input-field" id="profilePhone" value="${escapeAttr(profile.phone)}" placeholder="Student phone"></div>
       <div class="input-group"><label class="input-label">Guardian</label><input class="input-field" id="profileGuardian" value="${escapeAttr(profile.guardian)}" placeholder="Guardian name"></div>
       <div class="input-group profile-wide"><label class="input-label">Address</label><input class="input-field" id="profileAddress" value="${escapeAttr(profile.address)}" placeholder="Current address"></div>
@@ -154,6 +226,7 @@ function openProfileModal() {
     <div class="profile-section-title">Exam summary</div>
     <div class="profile-grid">
       <div class="profile-field"><span>Role</span><strong>Student</strong></div>
+      <div class="profile-field"><span>Section</span><strong>${escapeHTML(profile.studentSectionName || '—')}</strong></div>
       <div class="profile-field"><span>User ID</span><strong>${session.userId||'—'}</strong></div>
       <div class="profile-field"><span>Completed exams</span><strong>${mySubs.length}</strong></div>
       <div class="profile-field"><span>Average score</span><strong>${avg}</strong></div>
@@ -170,17 +243,23 @@ async function saveStudentProfile() {
   const payload = {
     name,
     email,
+    profileImageData: pendingProfileImageData,
+    studentSectionId: document.getElementById('profileStudentSection').value,
     className: document.getElementById('profileClass').value.trim(),
-    section: document.getElementById('profileSection').value.trim(),
+    section: '',
+    rollNumber: '',
     phone: document.getElementById('profilePhone').value.trim(),
     guardian: document.getElementById('profileGuardian').value.trim(),
     address: document.getElementById('profileAddress').value.trim()
   };
+  if (!payload.studentSectionId) { showToast('Select your student section.','error'); return; }
   const result = await window.BrightAPI.updateProfile(payload);
   const updated = result.user || {};
   session.name = updated.name || name;
   session.email = updated.email || email;
+  session.profileImageData = updated.profileImageData || pendingProfileImageData || '';
   session.profile = updated.profile || updated.studentProfile || {
+    studentSectionId: payload.studentSectionId,
     className: payload.className,
     section: payload.section,
     phone: payload.phone,
@@ -189,7 +268,7 @@ async function saveStudentProfile() {
   };
   document.getElementById('sidebarName').textContent = session.name;
   document.getElementById('welcomeLine').textContent = 'Welcome back, '+session.name;
-  document.getElementById('sidebarAvatar').textContent = session.name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  updateSidebarAvatar();
   showToast('Profile updated.','success');
   closeModal('profileModal');
 }

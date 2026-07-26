@@ -9,7 +9,7 @@ const config = {
   users: Number(process.env.LOAD_TEST_USERS || 50),
   concurrency: Number(process.env.LOAD_TEST_CONCURRENCY || 25),
   cleanup: String(process.env.LOAD_TEST_CLEANUP || 'true').toLowerCase() !== 'false',
-  adminEmail: process.env.SEED_ADMIN_EMAIL || 'teacher@brightacademy.edu.np',
+  adminEmail: process.env.SEED_ADMIN_EMAIL || 'teacher.brightacademy@gmail.com',
   adminPassword: process.env.SEED_ADMIN_PASSWORD
 };
 
@@ -102,7 +102,7 @@ async function mapLimit(items, limit, worker) {
 async function setupUsers() {
   const passwordHash = await hashPassword(password);
   const users = Array.from({ length: config.users }, (_, index) => ({
-    email: `${runId}_${String(index + 1).padStart(4, '0')}@brightacademy.edu.np`,
+    email: `${runId}_${String(index + 1).padStart(4, '0')}@gmail.com`,
     name: `Load Student ${index + 1}`,
     role: UserRole.STUDENT,
     status: 'ACTIVE',

@@ -3,6 +3,7 @@ import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
 import { forbidden, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
 import { autoSubmitExpiredAttempts, isTerminalAttempt } from '../services/attemptService.js';
+import { assertStudentCanAccessExam } from './groupRoutes.js';
 
 export async function registerReviewRoutes(app, opts={}) {
   app.get(`${opts.prefix}/exams/:examId/review`, { preHandler: requireAuth }, async (request) => {
@@ -18,6 +19,7 @@ export async function registerReviewRoutes(app, opts={}) {
       include: { answers: true }
     });
     if (request.auth.user.role === 'STUDENT') {
+      await assertStudentCanAccessExam(request.auth.user.id, exam);
       if (!attempt) throw notFound('Submission not found');
       if (!isTerminalAttempt(attempt.status)) throw forbidden('Submit the exam before opening review');
     }
@@ -26,7 +28,10 @@ export async function registerReviewRoutes(app, opts={}) {
       exam: {
         id: exam.id,
         title: exam.title,
+        groupId: exam.groupId,
         subjectName: exam.subjectName,
+        totalMarks: exam.totalMarks,
+        passMarks: exam.passMarks,
         timerEnabled: exam.timerEnabled,
         reviewEnabled: exam.reviewEnabled,
         questions: exam.questions.map(q => ({
@@ -39,7 +44,8 @@ export async function registerReviewRoutes(app, opts={}) {
           remark: q.remark,
           remarkImageData: q.remarkImageData,
           remarkVideoUrl: q.remarkVideoUrl,
-          points: q.points
+          points: q.points,
+          sortOrder: q.sortOrder
         }))
       },
       attempt

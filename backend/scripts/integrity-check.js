@@ -84,7 +84,7 @@ async function setup() {
   const passwordHash = await hashPassword(password);
   state.teacher = await prisma.user.create({
     data: {
-      email: `${runId}.teacher@brightacademy.local`,
+      email: `${runId}.teacher@gmail.com`,
       name: 'Integrity Teacher',
       role: UserRole.TEACHER,
       passwordHash,
@@ -93,7 +93,7 @@ async function setup() {
   });
   state.student = await prisma.user.create({
     data: {
-      email: `${runId}.student@brightacademy.local`,
+      email: `${runId}.student@gmail.com`,
       name: 'Integrity Student',
       role: UserRole.STUDENT,
       passwordHash,

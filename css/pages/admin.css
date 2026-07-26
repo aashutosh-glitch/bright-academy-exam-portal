@@ -1,9 +1,10 @@
 /* Admin CSS index. */
-@import url("admin/question-editor.css");
-@import url("admin/proctor.css");
-@import url("admin/analytics.css");
+@import url("admin/question-editor.css?v=20260724-question-builder-clean-1");
+@import url("admin/proctor.css?v=20260724-proctor-limit-1");
+@import url("admin/analytics.css?v=20260724-hardest-analytics-1");
+@import url("admin/access-groups.css?v=20260725-student-picker-1");
 @import url("admin/question-bank.css?v=20260719-folder-bank-3");
-@import url("admin/records.css");
-@import url("admin/answer-review.css");
+@import url("admin/records.css?v=20260724-student-section-pro-1");
+@import url("admin/answer-review.css?v=20260724-proctor-events-detail-1");
 @import url("admin/toggles.css");
-@import url("admin/branding.css?v=20260722-highlight-slots-1");
+@import url("admin/branding.css?v=20260725-preview-decoration-1");

@@ -50,9 +50,66 @@
 
 .review-body {
   padding: 24px 28px;
-  max-width: 820px;
+  max-width: 920px;
   margin: 0 auto;
   width: 100%;
+}
+
+.review-player {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.review-player-rail {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 12px;
+  display: grid;
+  grid-template-columns: 150px 1fr 150px;
+  align-items: center;
+  gap: 14px;
+}
+
+.review-player-rail.bottom {
+  margin-bottom: 18px;
+}
+
+.review-nav-btn {
+  justify-content: center;
+  min-height: 40px;
+}
+
+.review-nav-btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.review-player-progress {
+  min-width: 0;
+}
+
+.review-player-count {
+  font-size: .78rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 7px;
+  text-align: center;
+}
+
+.review-player-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--grey-100);
+  overflow: hidden;
+}
+
+.review-player-track span {
+  display: block;
+  height: 100%;
+  background: var(--red-500);
+  border-radius: inherit;
 }
 
 .review-question-card {
@@ -60,7 +117,6 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 20px 22px;
-  margin-bottom: 14px;
 }
 
 .review-question-card.correct {
@@ -230,6 +286,48 @@
   white-space: pre-wrap;
   color: var(--text-primary);
   line-height: 1.6;
+}
+
+.review-matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+
+.review-matrix-table th,
+.review-matrix-table td {
+  border: 1px solid var(--grey-300);
+  padding: 10px 12px;
+}
+
+.review-matrix-table th:not(:first-child),
+.review-matrix-table td:not(:first-child) {
+  text-align: center;
+}
+
+.review-matrix-table td.correct-answer {
+  background: var(--green-100);
+  color: var(--green-600);
+  font-weight: 800;
+}
+
+.review-matrix-table td.student-picked:not(.correct-answer) {
+  background: var(--red-50);
+  color: var(--red-600);
+  font-weight: 800;
+}
+
+.review-scenario-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.review-scenario-part {
+  padding: 12px;
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-sm);
+  background: var(--grey-50);
 }
 
 .review-remark-box {

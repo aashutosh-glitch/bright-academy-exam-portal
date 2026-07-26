@@ -83,7 +83,7 @@ async function setup() {
   const passwordHash = await hashPassword(password);
   state.teacher = await prisma.user.create({
     data: {
-      email: `${runId}.teacher@brightacademy.local`,
+      email: `${runId}.teacher@gmail.com`,
       name: 'Security Teacher',
       role: UserRole.TEACHER,
       passwordHash,
@@ -92,7 +92,7 @@ async function setup() {
   });
   state.studentA = await prisma.user.create({
     data: {
-      email: `${runId}.student-a@brightacademy.local`,
+      email: `${runId}.student-a@gmail.com`,
       name: 'Security Student A',
       role: UserRole.STUDENT,
       passwordHash,
@@ -101,7 +101,7 @@ async function setup() {
   });
   state.studentB = await prisma.user.create({
     data: {
-      email: `${runId}.student-b@brightacademy.local`,
+      email: `${runId}.student-b@gmail.com`,
       name: 'Security Student B',
       role: UserRole.STUDENT,
       passwordHash,
@@ -147,7 +147,7 @@ async function runChecks() {
     method: 'POST',
     body: JSON.stringify({
       name: 'Bad Teacher',
-      email: `${runId}.bad-teacher@brightacademy.local`,
+      email: `${runId}.bad-teacher@gmail.com`,
       password: 'BadTeacher12345',
       role: 'TEACHER'
     })

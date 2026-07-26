@@ -51,6 +51,11 @@
   font-size:.82rem;
 }
 
+.hard-q-item.enhanced,
+.hard-q-item.manual {
+  gap:12px;
+}
+
 .hard-q-item:last-child {
   border-bottom:none;
 }
@@ -64,6 +69,42 @@
   padding:2px 7px;
   border-radius:var(--radius-sm);
   flex-shrink:0;
+}
+
+.hard-q-detail {
+  min-width:0;
+  flex:1;
+}
+
+.hard-q-meta {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-top:6px;
+}
+
+.hard-q-meta span {
+  border:1px solid var(--grey-200);
+  border-radius:999px;
+  color:var(--text-muted);
+  background:var(--grey-50);
+  padding:2px 7px;
+  font-size:.68rem;
+  font-weight:700;
+}
+
+.manual-review-heading {
+  margin:14px 0 4px;
+  color:var(--text-primary);
+  font-size:.72rem;
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:.06em;
+}
+
+.hard-q-item.manual .hard-q-pct {
+  color:var(--amber-600);
+  background:#fffbeb;
 }
 
 .force-logout-btn {

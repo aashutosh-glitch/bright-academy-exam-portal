@@ -71,6 +71,7 @@ function renderQuestion() {
       : '';
     imageWrap.style.display = q.imageData ? 'block' : 'none';
   }
+  renderQuestionContentTables(q);
   document.getElementById('totalCount').textContent = activeExam.questions.length;
   document.getElementById('answeredCount').textContent = Object.keys(answers).filter(k => {
     const a = answers[k]; return Array.isArray(a) ? a.length > 0 : !!a;
@@ -80,40 +81,60 @@ function renderQuestion() {
   document.getElementById('examProgress').style.width = pct+'%';
 
   const typeHint = document.getElementById('questionTypeHint');
-  if (q.type === 'multi') {
+  const qType = normalizeStudentQuestionType(q.type);
+  if (qType === 'multi') {
     typeHint.textContent = '★ Select ALL correct answers';
     typeHint.style.display = 'block';
-  } else if (q.type === 'written') {
+  } else if (qType === 'written') {
     typeHint.textContent = 'Type your answer in the response box';
     typeHint.style.display = 'block';
-  } else if (q.type === 'true_false') {
+  } else if (qType === 'true_false') {
     typeHint.textContent = 'Select True or False';
+    typeHint.style.display = 'block';
+  } else if (qType === 'numeric') {
+    typeHint.textContent = 'Enter a numeric answer only';
+    typeHint.style.display = 'block';
+  } else if (qType === 'matrix') {
+    typeHint.textContent = 'Select one answer in each row';
+    typeHint.style.display = 'block';
+  } else if (qType === 'scenario') {
+    typeHint.textContent = 'Complete each answer part in the scenario';
     typeHint.style.display = 'block';
   } else {
     typeHint.style.display = 'none';
   }
 
   const opts = document.getElementById('optionsList');
-  const currentAns = answers[q.id] || (q.type==='multi' ? [] : '');
+  const currentAns = answers[q.id] || (['multi', 'matrix', 'scenario'].includes(qType) ? [] : '');
 
-  if (q.type === 'written') {
+  if (qType === 'written') {
     opts.innerHTML = `<div class="written-answer-box">
       <label class="written-answer-label" for="writtenAnswer_${q.id}">Your answer</label>
       <textarea id="writtenAnswer_${q.id}" class="written-answer-input" rows="8" maxlength="8000" placeholder="Write your answer here..." oninput="writeAnswer('${q.id}', this.value)">${escapeAttr(currentAns)}</textarea>
       <div class="written-answer-help">Saved with your submission for teacher review.</div>
     </div>`;
+  } else if (qType === 'numeric') {
+    opts.innerHTML = `<div class="numeric-answer-box">
+      <label class="written-answer-label" for="numericAnswer_${q.id}">Your answer</label>
+      <input id="numericAnswer_${q.id}" class="numeric-answer-input" type="number" step="any" value="${escapeAttr(currentAns)}" placeholder="Enter number" oninput="writeAnswer('${q.id}', this.value)">
+      <div class="written-answer-help">Use numbers only. Do not use commas.</div>
+    </div>`;
+  } else if (qType === 'matrix') {
+    opts.innerHTML = matrixQuestionHTML(q, Array.isArray(currentAns) ? currentAns : []);
+  } else if (qType === 'scenario') {
+    opts.innerHTML = scenarioQuestionHTML(q, Array.isArray(currentAns) ? currentAns : []);
   } else {
-    const options = q.type === 'true_false'
+    const options = qType === 'true_false'
       ? { TRUE: 'True', FALSE: 'False' }
-      : (q.options || {});
+      : answerOptionEntries(q.options || {});
     opts.innerHTML = Object.entries(options).map(([key, text]) => {
-    const isSelected = q.type === 'multi'
+    const isSelected = qType === 'multi'
       ? (currentAns.includes(key))
       : (currentAns === key);
-    return `<div class="option-item ${isSelected?'selected':''}" onclick="selectAnswer('${q.id}','${key}',this,'${q.type}')">
+    return `<div class="option-item ${isSelected?'selected':''}" onclick="selectAnswer('${q.id}','${key}',this,'${qType}')">
       <div class="option-key">${key}</div>
       <div class="option-text">${text}</div>
-      ${q.type==='multi' ? `<div class="option-check-wrap"><input type="checkbox" class="option-check" ${isSelected?'checked':''} readonly onclick="return false"></div>` : ''}
+      ${qType==='multi' ? `<div class="option-check-wrap"><input type="checkbox" class="option-check" ${isSelected?'checked':''} readonly onclick="return false"></div>` : ''}
     </div>`;
     }).join('');
   }
@@ -124,7 +145,17 @@ function renderQuestion() {
 }
 
 function answerComplete(qId) {
+  const question = activeExam?.questions?.find(q => q.id === qId);
   const ans = answers[qId];
+  if (normalizeStudentQuestionType(question?.type) === 'matrix') {
+    const rows = Array.isArray(question?.options?.rows) ? question.options.rows : [];
+    return Array.isArray(ans) && rows.length > 0 && ans.length >= rows.length;
+  }
+  if (normalizeStudentQuestionType(question?.type) === 'scenario') {
+    const parts = Array.isArray(question?.options?.parts) ? question.options.parts : [];
+    const answeredParts = new Set(Array.isArray(ans) ? ans.map(item => String(item).split(':')[0]) : []);
+    return parts.length > 0 && parts.every(part => answeredParts.has(part.id));
+  }
   return Array.isArray(ans) ? ans.length > 0 : Boolean(ans);
 }
 
@@ -150,6 +181,122 @@ function selectAnswer(qId, key, el, type) {
 
 function writeAnswer(qId, value) {
   answers[qId] = value.trim() ? value : '';
+  renderQuestionNav();
+  queueBackendSave();
+  updateProctorSession();
+}
+
+function normalizeStudentQuestionType(type) {
+  const value = String(type || 'single').toLowerCase();
+  return value === 'true-false' ? 'true_false' : value;
+}
+
+function answerOptionEntries(options={}) {
+  return Object.fromEntries(Object.entries(options || {}).filter(([key]) => !String(key).startsWith('__')));
+}
+
+function questionContentTables(question={}) {
+  return Array.isArray(question.options?.__contentTables) ? question.options.__contentTables : [];
+}
+
+function questionContentTablesHTML(question={}) {
+  const tables = questionContentTables(question);
+  if (!tables.length) return '';
+  return `<div class="question-content-tables">
+    ${tables.map((table, index) => {
+      const columns = Array.isArray(table.columns) && table.columns.length ? table.columns : [];
+      const rows = Array.isArray(table.rows) ? table.rows : [];
+      return `<div class="question-content-table">
+        ${table.caption ? `<div class="question-content-table-caption">${escapeHTML(table.caption)}</div>` : ''}
+        <div class="question-content-table-scroll">
+          <table>
+            <thead><tr>${columns.map(column => `<th>${escapeHTML(column)}</th>`).join('')}</tr></thead>
+            <tbody>
+              ${rows.map(row => `<tr>${columns.map((_, columnIndex) => `<td>${escapeHTML(Array.isArray(row) ? row[columnIndex] || '' : '')}</td>`).join('')}</tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function renderQuestionContentTables(question={}) {
+  const anchor = document.getElementById('questionImageWrap') || document.getElementById('questionText');
+  if (!anchor) return;
+  let wrap = document.getElementById('questionContentTablesWrap');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = 'questionContentTablesWrap';
+    wrap.className = 'question-content-tables-wrap';
+    anchor.insertAdjacentElement('afterend', wrap);
+  }
+  const html = questionContentTablesHTML(question);
+  wrap.innerHTML = html;
+  wrap.style.display = html ? 'block' : 'none';
+}
+
+function matrixQuestionHTML(question, selected=[]) {
+  const rows = Array.isArray(question.options?.rows) ? question.options.rows : [];
+  const columns = Array.isArray(question.options?.columns) ? question.options.columns : [];
+  const selectedByRow = new Map(selected.map(item => String(item).split(':')).filter(parts => parts.length >= 2).map(([rowId, columnId]) => [rowId, columnId]));
+  return `<div class="matrix-answer-box">
+    <table class="matrix-answer-table">
+      <thead>
+        <tr>
+          <th></th>
+          ${columns.map(column => `<th>${escapeHTML(column.label)}</th>`).join('')}
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map(row => `<tr>
+          <td>${escapeHTML(row.text)}</td>
+          ${columns.map(column => {
+            const checked = selectedByRow.get(row.id) === column.id;
+            return `<td><label class="matrix-radio-cell">
+              <input type="radio" name="matrix_${question.id}_${row.id}" value="${escapeAttr(column.id)}" ${checked ? 'checked' : ''} onchange="selectMatrixAnswer('${question.id}','${row.id}','${column.id}')">
+            </label></td>`;
+          }).join('')}
+        </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+function scenarioQuestionHTML(question, selected=[]) {
+  const parts = Array.isArray(question.options?.parts) ? question.options.parts : [];
+  const values = new Map(selected.map(item => {
+    const [partId, ...rest] = String(item).split(':');
+    return [partId, rest.join(':')];
+  }));
+  return `<div class="scenario-answer-box">
+    ${parts.map((part, index) => {
+      const type = String(part.responseType || 'NUMERIC').toUpperCase();
+      const value = values.get(part.id) || '';
+      return `<div class="scenario-answer-part">
+        <div class="scenario-answer-meta">Part ${index + 1} · ${Number(part.points || 1)} mark${Number(part.points || 1)!==1?'s':''}</div>
+        <label class="written-answer-label" for="scenario_${question.id}_${part.id}">${escapeHTML(part.prompt)}</label>
+        ${type === 'WRITTEN'
+          ? `<textarea id="scenario_${question.id}_${part.id}" class="written-answer-input" rows="5" maxlength="8000" oninput="writeScenarioAnswer('${question.id}','${part.id}',this.value)">${escapeHTML(value)}</textarea>`
+          : `<input id="scenario_${question.id}_${part.id}" class="numeric-answer-input" type="number" step="any" value="${escapeAttr(value)}" placeholder="Enter number" oninput="writeScenarioAnswer('${question.id}','${part.id}',this.value)">`}
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function selectMatrixAnswer(qId, rowId, columnId) {
+  const current = Array.isArray(answers[qId]) ? answers[qId] : [];
+  answers[qId] = current.filter(item => !String(item).startsWith(`${rowId}:`));
+  answers[qId].push(`${rowId}:${columnId}`);
+  renderQuestionNav();
+  queueBackendSave();
+  updateProctorSession();
+}
+
+function writeScenarioAnswer(qId, partId, value) {
+  const current = Array.isArray(answers[qId]) ? answers[qId] : [];
+  answers[qId] = current.filter(item => !String(item).startsWith(`${partId}:`));
+  if (String(value || '').trim()) answers[qId].push(`${partId}:${String(value).trim()}`);
   renderQuestionNav();
   queueBackendSave();
   updateProctorSession();

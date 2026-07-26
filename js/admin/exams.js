@@ -6,12 +6,16 @@ function renderExamPage() {
   tbody.innerHTML = exams.map(e => {
     const qCount = e.questions.length;
     const startStr = new Date(e.start).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    const group = getGroups().find(item => item.id === e.groupId) || e.group;
+    const groupLabel = group ? `<span class="badge badge-grey">${escapeHTML(group.name)}</span>` : '<span class="badge badge-amber">Open access</span>';
     return `<tr>
       <td><strong>${e.title}</strong></td>
       <td>${e.subject}</td>
+      <td>${groupLabel}</td>
       <td>${statusBadge(e.status)}</td>
       <td class="table-muted">${startStr}</td>
       <td>${e.timerEnabled === false ? 'No timer' : `${e.duration} min`}</td>
+      <td>${Number(e.totalMarks || 100)} total · ${Number(e.passMarks || 40)} pass</td>
       <td><strong>${qCount}</strong> <button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${e.id}')">view</button></td>
       <td>${e.reviewEnabled?'<span class="badge badge-green badge-dot">Open</span>':'<span class="badge badge-grey badge-dot">Closed</span>'}</td>
       <td class="row-actions">
@@ -22,15 +26,18 @@ function renderExamPage() {
         <button class="btn btn-ghost btn-sm force-logout-btn" onclick="deleteExam('${e.id}')">Delete</button>
       </td>
     </tr>`;
-  }).join('') || '<tr><td colspan="8" class="table-empty">No exams yet. Create one above.</td></tr>';
+  }).join('') || '<tr><td colspan="10" class="table-empty">No exams yet. Create one above.</td></tr>';
 }
 
 function openExamModal() {
   document.getElementById('examModalTitle').textContent = 'Create New Exam';
   document.getElementById('editExamId').value = '';
   document.getElementById('newExamTitle').value = '';
+  updateExamGroupOptions('');
   document.getElementById('newExamSubject').value = '';
   document.getElementById('newExamDuration').value = '60';
+  document.getElementById('newExamTotalMarks').value = '100';
+  document.getElementById('newExamPassMarks').value = '40';
   document.getElementById('newExamOpenAnytime').checked = true;
   document.getElementById('newExamNoTimer').checked = false;
   document.getElementById('newExamStatus').value = 'draft';
@@ -48,8 +55,11 @@ function openEditExam(id) {
   document.getElementById('examModalTitle').textContent = 'Edit Exam';
   document.getElementById('editExamId').value = id;
   document.getElementById('newExamTitle').value = exam.title;
+  updateExamGroupOptions(exam.groupId || '');
   document.getElementById('newExamSubject').value = exam.subject;
   document.getElementById('newExamDuration').value = exam.duration;
+  document.getElementById('newExamTotalMarks').value = exam.totalMarks || 100;
+  document.getElementById('newExamPassMarks').value = exam.passMarks || 40;
   document.getElementById('newExamOpenAnytime').checked = examIsOpenAnytime(exam);
   document.getElementById('newExamNoTimer').checked = exam.timerEnabled === false;
   document.getElementById('newExamStatus').value = exam.status;
@@ -105,10 +115,13 @@ async function saveExam(options={}) {
 
 async function saveExamUnlocked(options={}) {
   const title    = document.getElementById('newExamTitle').value.trim();
+  const groupId  = document.getElementById('newExamGroup')?.value || '';
   const subject  = document.getElementById('newExamSubject').value.trim();
   const timerEnabled = !document.getElementById('newExamNoTimer')?.checked;
   const openAnytime = document.getElementById('newExamOpenAnytime')?.checked;
   const duration = parseInt(document.getElementById('newExamDuration').value) || 60;
+  const totalMarks = parseInt(document.getElementById('newExamTotalMarks').value) || 100;
+  const passMarks = parseInt(document.getElementById('newExamPassMarks').value) || 40;
   let start    = new Date(document.getElementById('newExamStart').value).getTime();
   let end      = new Date(document.getElementById('newExamEnd').value).getTime();
   const status   = document.getElementById('newExamStatus').value;
@@ -120,7 +133,8 @@ async function saveExamUnlocked(options={}) {
     end = now + 5 * 365 * 24 * 60 * 60 * 1000;
   }
 
-  if (!title||!subject||!duration||!start||!end) { showToast('Please fill all required fields.','error'); return; }
+  if (!title||!subject||!duration||!totalMarks||!passMarks||!start||!end) { showToast('Please fill all required fields.','error'); return; }
+  if (passMarks > totalMarks) { showToast('Pass marks cannot be higher than total marks.','error'); return; }
   if (!examDatesAreReasonable(start, end)) { showToast('Please check the exam year. The date looks invalid.','error'); return; }
   if (end <= start) { showToast('End time must be after start time.','error'); return; }
 
@@ -128,8 +142,11 @@ async function saveExamUnlocked(options={}) {
   const payload = {
     id: editId || '',
     title,
+    groupId,
     subject,
     duration,
+    totalMarks,
+    passMarks,
     timerEnabled,
     status,
     reviewEnabled: existing ? !!existing.reviewEnabled : false,

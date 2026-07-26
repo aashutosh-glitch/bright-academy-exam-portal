@@ -37,6 +37,7 @@ function fillBrandingForm(brand) {
   document.getElementById('brandCardAlign').value = brand.design?.cardAlign || 'center';
   setFieldValue('brandLogoFrame', brand.design?.logoFrame || 'boxed');
   setFieldValue('brandLogoSize', brand.design?.logoSize || 'medium');
+  setFieldValue('brandDecorationStyle', brand.design?.decorationStyle || 'soft-circles');
   setFieldChecked('brandShowHeroLogo', brand.design?.showHeroLogo !== false);
   setFieldChecked('brandShowCardLogo', brand.design?.showCardLogo !== false);
   setFieldChecked('brandShowEyebrow', brand.design?.showEyebrow !== false);
@@ -77,6 +78,7 @@ function brandingPayloadFromForm() {
     cardAlign: document.getElementById('brandCardAlign').value,
     logoFrame: document.getElementById('brandLogoFrame').value,
     logoSize: document.getElementById('brandLogoSize').value,
+    decorationStyle: document.getElementById('brandDecorationStyle').value,
     showHeroLogo: document.getElementById('brandShowHeroLogo').checked,
     showCardLogo: document.getElementById('brandShowCardLogo').checked,
     showEyebrow: document.getElementById('brandShowEyebrow').checked,
@@ -204,6 +206,7 @@ function renderBrandingPreview() {
   device.dataset.previewCardAlign = brand.design.cardAlign;
   device.dataset.previewLogoFrame = brand.design.logoFrame;
   device.dataset.previewLogoSize = brand.design.logoSize;
+  device.dataset.previewDecoration = brand.design.decorationStyle || 'soft-circles';
   device.dataset.previewStatsLayout = brand.design.statsLayout;
   device.style.setProperty('--preview-primary', brand.theme.primary);
   device.style.setProperty('--preview-primary-dark', brand.theme.primaryDark);
@@ -224,6 +227,8 @@ function renderBrandingPreview() {
   setPreviewText('previewSubtitle', brand.login.subtitle);
   setPreviewText('previewSignInTitle', brand.login.signInTitle);
   setPreviewText('previewSignInSubtitle', brand.login.signInSubtitle);
+  setPreviewText('previewDomainRule', 'Only @gmail.com accounts are permitted');
+  setPreviewText('previewFooterPolicy', 'By signing in you agree to the Examination Policy &');
   setPreviewText('previewFooter', brand.login.footerLinkText);
 
   const stats = document.getElementById('previewStats');

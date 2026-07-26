@@ -14,6 +14,7 @@ const userSchema = z.object({
   password: z.string().min(10).max(160).optional(),
   status: z.enum(['PENDING', 'ACTIVE', 'DISABLED', 'LOCKED']).optional(),
   profile: z.object({
+    studentSectionId: z.string().max(120).optional().nullable(),
     className: z.string().max(80).optional().nullable(),
     section: z.string().max(20).optional().nullable(),
     phone: z.string().max(40).optional().nullable(),
@@ -34,11 +35,17 @@ const bulkSchema = z.object({
   })).min(1).max(500)
 });
 
+const studentSectionSchema = z.object({
+  name: z.string().min(2).max(120),
+  description: z.string().max(240).optional().nullable()
+});
+
 function userShape(user) {
   return {
     id: user.id,
     name: user.name,
     email: user.email,
+    profileImageData: user.profileImageData,
     role: user.role,
     status: user.status,
     lastLoginAt: user.lastLoginAt,
@@ -52,10 +59,54 @@ function userShape(user) {
 
 function userInclude() {
   return {
-    studentProfile: true,
+    studentProfile: { include: { studentSection: true } },
     teacherProfile: true,
     attempts: { select: { violationCount: true } },
     _count: { select: { attempts: true } }
+  };
+}
+
+function studentSectionShape(section) {
+  return {
+    id: section.id,
+    name: section.name,
+    description: section.description || '',
+    studentCount: section._count?.students || 0,
+    createdAt: section.createdAt,
+    updatedAt: section.updatedAt
+  };
+}
+
+function isStaffRole(role) {
+  return ['TEACHER', 'ADMIN', 'SUPER_ADMIN'].includes(role);
+}
+
+async function assertStaffAccountCanBeRestricted(existing, actorId, nextStatus) {
+  if (existing.id === actorId) throw badRequest('You cannot restrict your own signed-in account.');
+  if (!isStaffRole(existing.role)) return;
+  if (nextStatus === 'ACTIVE') return;
+
+  const remainingActiveStaff = await prisma.user.count({
+    where: {
+      id: { not: existing.id },
+      role: { in: ['TEACHER', 'ADMIN', 'SUPER_ADMIN'] },
+      status: 'ACTIVE'
+    }
+  });
+  if (remainingActiveStaff < 1) {
+    throw badRequest('At least one active teacher/admin account must remain.');
+  }
+}
+
+function studentProfilePayload(profile={}) {
+  return {
+    studentSectionId: profile.studentSectionId || null,
+    className: profile.className,
+    section: profile.section,
+    phone: profile.phone,
+    guardian: profile.guardian,
+    address: profile.address,
+    rollNumber: profile.rollNumber
   };
 }
 
@@ -72,14 +123,7 @@ async function createManagedUser(body, actorId, request) {
       role: body.role,
       status: body.status || 'ACTIVE',
       passwordHash: await hashPassword(body.password),
-      studentProfile: body.role === 'STUDENT' ? { create: {
-        className: body.profile.className,
-        section: body.profile.section,
-        phone: body.profile.phone,
-        guardian: body.profile.guardian,
-        address: body.profile.address,
-        rollNumber: body.profile.rollNumber
-      } } : undefined,
+      studentProfile: body.role === 'STUDENT' ? { create: studentProfilePayload(body.profile) } : undefined,
       teacherProfile: body.role === 'TEACHER' ? { create: {
         department: body.profile.department,
         phone: body.profile.phone
@@ -96,6 +140,7 @@ export async function registerUserRoutes(app, opts={}) {
     const query = String(request.query?.q || '').trim();
     const role = request.query?.role ? String(request.query.role).toUpperCase() : '';
     const status = request.query?.status ? String(request.query.status).toUpperCase() : '';
+    const studentSectionId = String(request.query?.studentSectionId || '').trim();
     const take = Math.min(Number(request.query?.limit || 100), 500);
     const where = {
       ...(query ? {
@@ -105,7 +150,8 @@ export async function registerUserRoutes(app, opts={}) {
         ]
       } : {}),
       ...(['STUDENT', 'TEACHER', 'ADMIN', 'SUPER_ADMIN'].includes(role) ? { role } : {}),
-      ...(['PENDING', 'ACTIVE', 'DISABLED', 'LOCKED'].includes(status) ? { status } : {})
+      ...(['PENDING', 'ACTIVE', 'DISABLED', 'LOCKED'].includes(status) ? { status } : {}),
+      ...(studentSectionId ? { studentProfile: { studentSectionId } } : {})
     };
 
     const users = await prisma.user.findMany({
@@ -115,6 +161,51 @@ export async function registerUserRoutes(app, opts={}) {
       take
     });
     return { users: users.map(userShape) };
+  });
+
+  app.get(`${opts.prefix}/sections`, { preHandler: requireTeacherOrAdmin() }, async () => {
+    const sections = await prisma.studentSection.findMany({
+      include: { _count: { select: { students: true } } },
+      orderBy: { name: 'asc' }
+    });
+    return { sections: sections.map(studentSectionShape) };
+  });
+
+  app.post(`${opts.prefix}/sections`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const body = validate(studentSectionSchema, request.body);
+    const section = await prisma.studentSection.create({
+      data: {
+        name: body.name.trim(),
+        description: body.description?.trim() || null
+      },
+      include: { _count: { select: { students: true } } }
+    });
+    await audit({ actorId: request.auth.user.id, action: 'STUDENT_SECTION_CREATED', entityType: 'StudentSection', entityId: section.id, request });
+    return { section: studentSectionShape(section) };
+  });
+
+  app.patch(`${opts.prefix}/sections/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const body = validate(studentSectionSchema.partial(), request.body);
+    const existing = await prisma.studentSection.findUnique({ where: { id: request.params.id } });
+    if (!existing) throw notFound('Student section not found');
+    const section = await prisma.studentSection.update({
+      where: { id: existing.id },
+      data: {
+        ...(body.name ? { name: body.name.trim() } : {}),
+        ...(body.description !== undefined ? { description: body.description?.trim() || null } : {})
+      },
+      include: { _count: { select: { students: true } } }
+    });
+    await audit({ actorId: request.auth.user.id, action: 'STUDENT_SECTION_UPDATED', entityType: 'StudentSection', entityId: section.id, request, before: existing, after: section });
+    return { section: studentSectionShape(section) };
+  });
+
+  app.delete(`${opts.prefix}/sections/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const existing = await prisma.studentSection.findUnique({ where: { id: request.params.id } });
+    if (!existing) throw notFound('Student section not found');
+    await prisma.studentSection.delete({ where: { id: existing.id } });
+    await audit({ actorId: request.auth.user.id, action: 'STUDENT_SECTION_DELETED', entityType: 'StudentSection', entityId: existing.id, severity: 'WARNING', request, before: existing });
+    return { ok: true };
   });
 
   app.post(opts.prefix, { preHandler: requireTeacherOrAdmin() }, async (request) => {
@@ -127,6 +218,9 @@ export async function registerUserRoutes(app, opts={}) {
     const body = validate(userSchema.partial(), request.body);
     const existing = await prisma.user.findUnique({ where: { id: request.params.id } });
     if (!existing) throw notFound('User not found');
+    if (body.status && body.status !== existing.status) {
+      await assertStaffAccountCanBeRestricted(existing, request.auth.user.id, body.status);
+    }
 
     const role = body.role || existing.role;
     const email = body.email ? assertGmailEmail(body.email) : '';
@@ -139,10 +233,11 @@ export async function registerUserRoutes(app, opts={}) {
 
     const profile = body.profile || {};
     if (role === 'STUDENT') {
+      const studentProfile = studentProfilePayload(profile);
       data.studentProfile = {
         upsert: {
-          create: profile,
-          update: profile
+          create: studentProfile,
+          update: studentProfile
         }
       };
     }
@@ -160,7 +255,18 @@ export async function registerUserRoutes(app, opts={}) {
       data,
       include: userInclude()
     });
-    await audit({ actorId: request.auth.user.id, action: 'USER_UPDATED', entityType: 'User', entityId: user.id, request, before: existing });
+    if (body.status && body.status !== 'ACTIVE') {
+      await prisma.session.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() }
+      });
+    }
+    const action = body.status && body.status !== existing.status
+      ? body.status === 'ACTIVE'
+        ? 'USER_ENABLED'
+        : `USER_${body.status}`
+      : 'USER_UPDATED';
+    await audit({ actorId: request.auth.user.id, action, entityType: 'User', entityId: user.id, request, before: existing, after: user });
     return { user: userShape(user) };
   });
 
@@ -203,6 +309,32 @@ export async function registerUserRoutes(app, opts={}) {
     if (!user) throw notFound('User not found');
     await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
     await audit({ actorId: request.auth.user.id, action: 'FORCE_LOGOUT', entityType: 'User', entityId: user.id, request });
+    return { ok: true };
+  });
+
+  app.delete(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const existing = await prisma.user.findUnique({
+      where: { id: request.params.id },
+      include: userInclude()
+    });
+    if (!existing) throw notFound('User not found');
+    if (existing.id === request.auth.user.id) throw badRequest('You cannot remove your own signed-in account.');
+    await assertStaffAccountCanBeRestricted(existing, request.auth.user.id, 'DELETED');
+
+    await prisma.exam.updateMany({
+      where: { createdById: existing.id },
+      data: { createdById: request.auth.user.id }
+    });
+    await prisma.user.delete({ where: { id: existing.id } });
+    await audit({
+      actorId: request.auth.user.id,
+      action: 'USER_DELETED',
+      entityType: 'User',
+      entityId: existing.id,
+      severity: 'WARNING',
+      request,
+      before: existing
+    });
     return { ok: true };
   });
 

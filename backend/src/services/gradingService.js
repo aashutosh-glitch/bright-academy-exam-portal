@@ -2,19 +2,60 @@ import { sha256 } from '../utils/security.js';
 
 export function gradeAttempt(exam, answers) {
   let earned = 0;
-  let possible = 0;
-  const byQuestion = new Map(answers.map(answer => [answer.questionId, answer.selected.slice().sort().join(',')]));
+  let questionPossible = 0;
+  const byQuestion = new Map(answers.map(answer => [answer.questionId, answer.selected || []]));
 
   for (const question of exam.questions) {
-    possible += question.points;
+    questionPossible += question.points;
     if (question.type === 'WRITTEN') continue;
 
-    const selected = byQuestion.get(question.id) || '';
+    const selected = byQuestion.get(question.id) || [];
+
+    if (question.type === 'NUMERIC') {
+      const value = Number(selected[0]);
+      const answer = Number(question.correctKeys[0] || question.options?.answer);
+      const tolerance = Number(question.options?.tolerance || 0);
+      if (Number.isFinite(value) && Number.isFinite(answer) && Math.abs(value - answer) <= tolerance) earned += question.points;
+      continue;
+    }
+
+    if (question.type === 'MATRIX') {
+      const correct = new Set(question.correctKeys || []);
+      const selectedSet = new Set(selected);
+      const rows = Array.isArray(question.options?.rows) ? question.options.rows : [];
+      if (!rows.length) continue;
+      const perRow = question.points / rows.length;
+      for (const key of correct) {
+        if (selectedSet.has(key)) earned += perRow;
+      }
+      continue;
+    }
+
+    if (question.type === 'SCENARIO') {
+      const parts = Array.isArray(question.options?.parts) ? question.options.parts : [];
+      const byPart = new Map(selected.map(item => {
+        const [partId, ...rest] = String(item).split(':');
+        return [partId, rest.join(':')];
+      }));
+      for (const part of parts) {
+        if (part.responseType === 'WRITTEN') continue;
+        const value = Number(byPart.get(part.id));
+        const answer = Number(part.answer);
+        const tolerance = Number(part.tolerance || 0);
+        if (Number.isFinite(value) && Number.isFinite(answer) && Math.abs(value - answer) <= tolerance) {
+          earned += Number(part.points || 1);
+        }
+      }
+      continue;
+    }
+
+    const student = selected.slice().sort().join(',');
     const correct = question.correctKeys.slice().sort().join(',');
-    if (selected === correct) earned += question.points;
+    if (student === correct) earned += question.points;
   }
 
-  return possible ? Number(((earned / possible) * 100).toFixed(2)) : 0;
+  const possible = Number(exam.totalMarks || questionPossible || 100);
+  return possible ? Number(Math.min(100, (earned / possible) * 100).toFixed(2)) : 0;
 }
 
 export function createSubmissionHash({ attempt, answers, score }) {

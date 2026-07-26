@@ -17,6 +17,7 @@ const registerSchema = z.object({
   password: z.string().min(10).max(160),
   role: z.enum(['STUDENT', 'TEACHER']).default('STUDENT'),
   profile: z.object({
+    studentSectionId: z.string().max(120).optional().nullable(),
     className: z.string().max(80).optional(),
     section: z.string().max(20).optional(),
     phone: z.string().max(40).optional(),
@@ -51,6 +52,7 @@ function publicUser(user) {
     id: user.id,
     email: user.email,
     name: user.name,
+    profileImageData: user.profileImageData,
     role: user.role,
     status: user.status,
     studentProfile: user.studentProfile,
@@ -60,6 +62,14 @@ function publicUser(user) {
 
 export async function registerAuthRoutes(app, opts={}) {
   const authRateLimit = { max: env.authRateLimitPerMinute, timeWindow: '1 minute' };
+
+  app.get(`${opts.prefix}/student-sections`, async () => {
+    const sections = await prisma.studentSection.findMany({
+      select: { id: true, name: true, description: true },
+      orderBy: { name: 'asc' }
+    });
+    return { sections };
+  });
 
   app.get(`${opts.prefix}/bootstrap-status`, async () => {
     const activeAdminCount = await prisma.user.count({
@@ -81,6 +91,12 @@ export async function registerAuthRoutes(app, opts={}) {
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) throw badRequest('Email is already registered');
     const isTeacherRequest = body.role === 'TEACHER';
+    if (body.role === 'STUDENT') {
+      const sectionId = body.profile?.studentSectionId;
+      if (!sectionId) throw badRequest('Select your student section before creating an account.');
+      const sectionExists = await prisma.studentSection.findUnique({ where: { id: sectionId } });
+      if (!sectionExists) throw badRequest('Selected student section is no longer available.');
+    }
     const passwordHash = await hashPassword(body.password);
 
     const { user, bootstrapAdmin } = await prisma.$transaction(async tx => {
@@ -100,13 +116,20 @@ export async function registerAuthRoutes(app, opts={}) {
           role: shouldBootstrapAdmin ? 'ADMIN' : body.role,
           status: shouldBootstrapAdmin || !isTeacherRequest ? 'ACTIVE' : 'PENDING',
           passwordHash,
-          studentProfile: body.role === 'STUDENT' ? { create: body.profile || {} } : undefined,
+          studentProfile: body.role === 'STUDENT' ? { create: {
+            studentSectionId: body.profile?.studentSectionId || null,
+            className: body.profile?.className,
+            section: body.profile?.section,
+            phone: body.profile?.phone,
+            guardian: body.profile?.guardian,
+            address: body.profile?.address
+          } } : undefined,
           teacherProfile: isTeacherRequest ? { create: {
             department: body.profile?.department,
             phone: body.profile?.phone
           } } : undefined
         },
-        include: { studentProfile: true, teacherProfile: true }
+        include: { studentProfile: { include: { studentSection: true } }, teacherProfile: true }
       });
       return { user: createdUser, bootstrapAdmin: shouldBootstrapAdmin };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -141,7 +164,7 @@ export async function registerAuthRoutes(app, opts={}) {
 
     const user = await prisma.user.findUnique({
       where: { email },
-      include: { studentProfile: true, teacherProfile: true }
+      include: { studentProfile: { include: { studentSection: true } }, teacherProfile: true }
     });
     if (!user || user.status !== 'ACTIVE') throw forbidden('Invalid email or password');
     if (!await verifyPassword(user.passwordHash, body.password)) throw forbidden('Invalid email or password');

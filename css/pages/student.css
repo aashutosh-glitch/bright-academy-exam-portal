@@ -1,7 +1,8 @@
 /* Student CSS index. */
-@import url("student/exam-topbar.css");
-@import url("student/exam-workspace.css");
+@import url("student/exam-topbar.css?v=20260724-proctor-shield-1");
+@import url("student/exam-workspace.css?v=20260724-question-tables-1");
 @import url("student/submission.css");
+@import url("student/access-groups.css?v=20260724-access-groups-1");
 @import url("student/exam-cards.css");
-@import url("student/review.css");
+@import url("student/review.css?v=20260724-live-proctor-review-1");
 @import url("student/generated-states.css?v=20260717-1");

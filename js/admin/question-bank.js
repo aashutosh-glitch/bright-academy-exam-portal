@@ -42,7 +42,7 @@ function questionFolderCard(exam) {
       ${statusBadge(exam.status)}
     </div>
     <div class="question-folder-card-title">${escapeHTML(exam.title)}</div>
-    <div class="question-folder-card-meta">${escapeHTML(exam.subject)} · ${duration}</div>
+    <div class="question-folder-card-meta">${escapeHTML(exam.subject)} · ${duration} · ${Number(exam.totalMarks || 100)} marks</div>
     <div class="question-folder-card-stats">
       <span>${count} question${count!==1?'s':''}</span>
       <span>${exam.reviewEnabled ? 'Review open' : 'Review closed'}</span>
@@ -113,7 +113,7 @@ function renderQuestionBank() {
   const countEl = document.getElementById('qBankCount');
   if (titleEl) titleEl.textContent = selectedExam ? selectedExam.title : 'Exam folders';
   if (metaEl) metaEl.textContent = selectedExam
-    ? `${selectedExam.subject} · ${selectedExam.timerEnabled === false ? 'No timer' : `${selectedExam.duration} min`} · ${selectedExam.status}`
+    ? `${selectedExam.subject} · ${selectedExam.timerEnabled === false ? 'No timer' : `${selectedExam.duration} min`} · ${Number(selectedExam.totalMarks || 100)} marks · pass ${Number(selectedExam.passMarks || 40)} · ${selectedExam.status}`
     : 'Select an examination folder to view and manage its questions.';
   [addBtn, editExamBtn, deleteExamBtn, countEl].forEach(el => {
     if (el) el.style.display = selectedExam ? '' : 'none';
@@ -137,10 +137,8 @@ function renderQuestionBank() {
   tbody.innerHTML = filtered.map((q,i) => {
     const type = normalizeQuestionType(q.type);
     const typeMeta = questionTypeMeta(type);
-    const correctDisplay = type === 'written' ? 'Manual review' : (q.correctKeys || []).join(', ');
-    const optionsDisplay = type === 'written'
-      ? 'Student writes an answer'
-      : Object.entries(q.options || {}).map(([k,v])=>`${k}: ${v}`).join(' · ');
+    const correctDisplay = correctAnswerSummary(q);
+    const optionsDisplay = optionSummary(q);
     return `<tr>
       <td class="mono-muted">${i+1}</td>
       <td class="question-text-cell">
@@ -184,7 +182,291 @@ function questionTypeMeta(type) {
   if (normalized === 'multi') return { label:'Multi', badgeClass:'badge-blue' };
   if (normalized === 'written') return { label:'Written', badgeClass:'badge-amber' };
   if (normalized === 'true_false') return { label:'True/False', badgeClass:'badge-green' };
+  if (normalized === 'numeric') return { label:'Numeric', badgeClass:'badge-blue' };
+  if (normalized === 'matrix') return { label:'Matrix', badgeClass:'badge-green' };
+  if (normalized === 'scenario') return { label:'Scenario', badgeClass:'badge-amber' };
   return { label:'Single', badgeClass:'badge-grey' };
+}
+
+function optionSummary(question) {
+  const type = normalizeQuestionType(question.type);
+  const options = question.options || {};
+  const contentTableCount = questionContentTables(question).length;
+  const tableNote = contentTableCount ? ` · ${contentTableCount} question table${contentTableCount!==1?'s':''}` : '';
+  if (type === 'written') return `Student writes an answer${tableNote}`;
+  if (type === 'numeric') return `Numeric answer${options.tolerance ? ` · tolerance ${options.tolerance}` : ''}${tableNote}`;
+  if (type === 'matrix') {
+    const rows = Array.isArray(options.rows) ? options.rows.length : 0;
+    const columns = Array.isArray(options.columns) ? options.columns.map(column => column.label).filter(Boolean).join(' / ') : '';
+    return `${rows} row${rows!==1?'s':''}${columns ? ` · ${columns}` : ''}${tableNote}`;
+  }
+  if (type === 'scenario') {
+    const parts = Array.isArray(options.parts) ? options.parts.length : 0;
+    return `${parts} answer part${parts!==1?'s':''}${tableNote}`;
+  }
+  const answerOptions = Object.entries(answerOptionEntries(options)).map(([k,v])=>`${k}: ${v}`).join(' · ');
+  return `${answerOptions}${tableNote}`;
+}
+
+function correctAnswerSummary(question) {
+  const type = normalizeQuestionType(question.type);
+  if (type === 'written') return 'Manual review';
+  if (type === 'numeric') return question.correctKeys?.[0] || question.options?.answer || '—';
+  if (type === 'matrix') return `${(question.correctKeys || []).length} row answer${(question.correctKeys || []).length!==1?'s':''}`;
+  if (type === 'scenario') return 'Per part';
+  return (question.correctKeys || []).join(', ');
+}
+
+function matrixRows(options={}) {
+  const rows = Array.isArray(options.rows) ? options.rows : [];
+  return rows.length ? rows : [
+    { id: 'r1', text: '' },
+    { id: 'r2', text: '' }
+  ];
+}
+
+function matrixColumns(options={}) {
+  const columns = Array.isArray(options.columns) ? options.columns : [];
+  return columns.length ? columns : [
+    { id: 'c1', label: 'True' },
+    { id: 'c2', label: 'False' }
+  ];
+}
+
+function scenarioParts(options={}) {
+  const parts = Array.isArray(options.parts) ? options.parts : [];
+  return parts.length ? parts : [
+    { id: 'p1', prompt: '', responseType: 'NUMERIC', answer: '', tolerance: 0, points: 1 },
+    { id: 'p2', prompt: '', responseType: 'NUMERIC', answer: '', tolerance: 0, points: 1 }
+  ];
+}
+
+function questionContentTables(questionOrOptions={}) {
+  const source = questionOrOptions?.options || questionOrOptions || {};
+  const tables = Array.isArray(source.__contentTables) ? source.__contentTables : [];
+  return tables
+    .map((table, index) => ({
+      id: table.id || `table${index + 1}`,
+      caption: String(table.caption || ''),
+      columns: Array.isArray(table.columns) && table.columns.length ? table.columns.map(column => String(column || '')) : ['Particulars', 'Amount'],
+      rows: Array.isArray(table.rows) && table.rows.length
+        ? table.rows.map(row => Array.isArray(row) ? row.map(cell => String(cell || '')) : [])
+        : [['', '']]
+    }))
+    .filter(table => table.columns.length && table.rows.length);
+}
+
+function answerOptionEntries(options={}) {
+  return Object.fromEntries(Object.entries(options || {}).filter(([key]) => !String(key).startsWith('__')));
+}
+
+function attachContentTables(options={}, tables=[]) {
+  const cleanOptions = answerOptionEntries(options);
+  return tables.length ? { ...cleanOptions, __contentTables: tables } : cleanOptions;
+}
+
+function contentTableEditorTemplate(draftId, table, tableIndex) {
+  const columns = table.columns.length ? table.columns : ['Particulars', 'Amount'];
+  const rows = table.rows.length ? table.rows : [['', '']];
+  return `<div class="content-table-card" data-table-index="${tableIndex}" data-table-id="${escapeAttr(table.id || `table${tableIndex + 1}`)}">
+    <div class="content-table-head">
+      <div class="content-table-title-group">
+        <div class="content-table-title">Table ${tableIndex + 1}</div>
+        <input class="input-field content-table-caption" value="${escapeAttr(table.caption || '')}" placeholder="Optional table title" onkeydown="handleContentTableEnter(event)">
+      </div>
+      <div class="content-table-actions">
+        <button class="btn btn-ghost btn-sm" type="button" onclick="addContentTableColumn('${draftId}',${tableIndex})">Add Column</button>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="addContentTableRow('${draftId}',${tableIndex})">Add Row</button>
+        <button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="removeContentTable('${draftId}',${tableIndex})">Remove</button>
+      </div>
+    </div>
+    <div class="content-table-scroll">
+      <table class="content-table-editor">
+        <thead>
+          <tr>${columns.map((column, columnIndex) => `<th>
+            <div class="content-table-heading-cell">
+              <input class="input-field content-table-column" data-column-index="${columnIndex}" value="${escapeAttr(column)}" placeholder="Column ${columnIndex + 1}" onkeydown="handleContentTableEnter(event)">
+              ${columns.length > 1 ? `<button class="content-table-remove-cell" type="button" onclick="removeContentTableColumn('${draftId}',${tableIndex},${columnIndex})" title="Remove column">×</button>` : ''}
+            </div>
+          </th>`).join('')}<th class="content-table-control-col"></th></tr>
+        </thead>
+        <tbody>
+          ${rows.map((row, rowIndex) => `<tr data-row-index="${rowIndex}">
+            ${columns.map((_, columnIndex) => `<td><input class="input-field content-table-cell" data-column-index="${columnIndex}" value="${escapeAttr(row[columnIndex] || '')}" placeholder="Cell" onkeydown="handleContentTableEnter(event)"></td>`).join('')}
+            <td class="content-table-row-action">${rows.length > 1 ? `<button class="content-table-remove-cell" type="button" onclick="removeContentTableRow('${draftId}',${tableIndex},${rowIndex})" title="Remove row">×</button>` : ''}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>`;
+}
+
+function handleContentTableEnter(event) {
+  if (event.key !== 'Enter' || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
+  const current = event.target;
+  const card = current?.closest?.('.content-table-card');
+  if (!card) return;
+  const fields = Array.from(card.querySelectorAll('.content-table-caption, .content-table-column, .content-table-cell'))
+    .filter(field => !field.disabled && field.offsetParent !== null);
+  const index = fields.indexOf(current);
+  if (index < 0) return;
+  event.preventDefault();
+  const next = fields[index + 1];
+  if (next) {
+    next.focus();
+    next.select?.();
+  } else {
+    const tableIndex = Number(card.dataset.tableIndex || 0);
+    const draftId = card.closest('.content-table-list')?.id?.replace('contentTables_', '');
+    if (draftId) {
+      addContentTableRow(draftId, tableIndex);
+      requestAnimationFrame(() => {
+        const refreshedCard = document.getElementById(`contentTables_${draftId}`)?.querySelector(`.content-table-card[data-table-index="${tableIndex}"]`);
+        const lastRowFirstCell = refreshedCard?.querySelector('tbody tr:last-child .content-table-cell');
+        lastRowFirstCell?.focus();
+      });
+    }
+  }
+}
+
+function questionContentTablesTemplate(draftId, question={}) {
+  const tables = questionContentTables(question);
+  return `<div class="question-content-table-panel">
+    <div class="question-content-table-head">
+      <div>
+        <div class="options-editor-label">Question tables</div>
+        <p class="advanced-panel-note">Build structured tables for accounting data, statements, workings, or case information.</p>
+      </div>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="addContentTable('${draftId}')">Add Table</button>
+    </div>
+    <div id="contentTables_${draftId}" class="content-table-list">
+      ${tables.length ? tables.map((table, index) => contentTableEditorTemplate(draftId, table, index)).join('') : contentTableEmptyTemplate(draftId)}
+    </div>
+  </div>`;
+}
+
+function contentTableEmptyTemplate(draftId) {
+  return `<button class="content-table-empty" type="button" onclick="addContentTable('${draftId}')">
+    <span class="content-table-empty-icon">+</span>
+    <span>
+      <strong>Create a question table</strong>
+      <small>Use it for accounting layouts, statement grids, workings, or case data.</small>
+    </span>
+  </button>`;
+}
+
+function numericAnswerTemplate(draftId, question={}) {
+  const options = question.options || {};
+  const answer = options.answer || question.correctKeys?.[0] || '';
+  const tolerance = options.tolerance || 0;
+  return `<div id="numericKeyUI_${draftId}" class="advanced-answer-panel is-hidden">
+    <div class="options-editor-label">Numeric answer</div>
+    <div class="advanced-grid two">
+      <div class="input-group">
+        <label class="input-label">Correct number *</label>
+        <input class="input-field" id="numericAnswer_${draftId}" type="number" step="any" value="${escapeAttr(answer)}" placeholder="Example: 12500">
+      </div>
+      <div class="input-group">
+        <label class="input-label">Accepted tolerance</label>
+        <input class="input-field" id="numericTolerance_${draftId}" type="number" step="any" min="0" value="${escapeAttr(tolerance)}" placeholder="0">
+      </div>
+    </div>
+  </div>`;
+}
+
+function matrixAnswerTemplate(draftId, question={}) {
+  const options = question.options || {};
+  const rows = matrixRows(options);
+  const columns = matrixColumns(options);
+  const correct = new Map((question.correctKeys || []).map(item => String(item).split(':')).filter(parts => parts.length >= 2).map(([rowId, columnId]) => [rowId, columnId]));
+  return `<div id="matrixKeyUI_${draftId}" class="advanced-answer-panel is-hidden">
+    <div class="advanced-panel-head">
+      <div>
+        <div class="options-editor-label">Matrix table</div>
+        <p class="advanced-panel-note">Use this for True/False, Debit/Credit, or classification questions.</p>
+      </div>
+      <button class="btn btn-outline btn-sm" type="button" onclick="addMatrixRow('${draftId}')">+ Row</button>
+    </div>
+    <div class="advanced-grid two matrix-column-editor">
+      <div class="input-group"><label class="input-label">Column 1</label><input class="input-field" id="matrixCol_${draftId}_c1" value="${escapeAttr(columns[0]?.label || 'True')}"></div>
+      <div class="input-group"><label class="input-label">Column 2</label><input class="input-field" id="matrixCol_${draftId}_c2" value="${escapeAttr(columns[1]?.label || 'False')}"></div>
+    </div>
+    <div class="matrix-row-editor" id="matrixRows_${draftId}">
+      ${rows.map((row, index) => matrixRowTemplate(draftId, row, index, columns, correct.get(row.id))).join('')}
+    </div>
+  </div>`;
+}
+
+function matrixRowTemplate(draftId, row, index, columns, selectedColumnId) {
+  const rowId = row.id || `r${index + 1}`;
+  return `<div class="matrix-row-item" data-row-id="${escapeAttr(rowId)}">
+    <div class="input-group matrix-row-text">
+      <label class="input-label">Statement ${index + 1}</label>
+      <input class="input-field" id="matrixRowText_${draftId}_${rowId}" value="${escapeAttr(row.text || '')}" placeholder="Write statement or row label">
+    </div>
+    <div class="matrix-row-correct">
+      ${(columns || []).slice(0, 2).map((column, colIndex) => {
+        const columnId = column.id || `c${colIndex + 1}`;
+        return `<label class="checkbox-group">
+          <input type="radio" name="matrixCorrect_${draftId}_${rowId}" value="${escapeAttr(columnId)}" ${selectedColumnId === columnId ? 'checked' : ''}>
+          ${escapeHTML(column.label || `Column ${colIndex + 1}`)}
+        </label>`;
+      }).join('')}
+    </div>
+    <button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="removeMatrixRow('${draftId}','${rowId}')">Remove</button>
+  </div>`;
+}
+
+function scenarioAnswerTemplate(draftId, question={}) {
+  const parts = scenarioParts(question.options || {});
+  return `<div id="scenarioKeyUI_${draftId}" class="advanced-answer-panel is-hidden">
+    <div class="advanced-panel-head">
+      <div>
+        <div class="options-editor-label">Scenario answer parts</div>
+        <p class="advanced-panel-note">Create one large ACCA-style case with multiple response boxes inside it.</p>
+      </div>
+      <button class="btn btn-outline btn-sm" type="button" onclick="addScenarioPart('${draftId}')">+ Part</button>
+    </div>
+    <div class="scenario-part-editor" id="scenarioParts_${draftId}">
+      ${parts.map((part, index) => scenarioPartTemplate(draftId, part, index)).join('')}
+    </div>
+  </div>`;
+}
+
+function scenarioPartTemplate(draftId, part, index) {
+  const partId = part.id || `p${index + 1}`;
+  const responseType = String(part.responseType || 'NUMERIC').toUpperCase();
+  return `<div class="scenario-part-item" data-part-id="${escapeAttr(partId)}">
+    <div class="scenario-part-head">
+      <strong>Part ${index + 1}</strong>
+      <button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="removeScenarioPart('${draftId}','${partId}')">Remove</button>
+    </div>
+    <div class="input-group">
+      <label class="input-label">Prompt *</label>
+      <input class="input-field" id="scenarioPrompt_${draftId}_${partId}" value="${escapeAttr(part.prompt || '')}" placeholder="Example: Enter closing inventory value">
+    </div>
+    <div class="advanced-grid four">
+      <div class="input-group">
+        <label class="input-label">Response</label>
+        <select class="input-field" id="scenarioType_${draftId}_${partId}" onchange="toggleScenarioPartAnswer('${draftId}','${partId}')">
+          <option value="NUMERIC" ${responseType === 'NUMERIC' ? 'selected' : ''}>Numeric</option>
+          <option value="WRITTEN" ${responseType === 'WRITTEN' ? 'selected' : ''}>Written</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label class="input-label">Marks</label>
+        <input class="input-field" id="scenarioPoints_${draftId}_${partId}" type="number" min="1" max="100" value="${Number(part.points || 1)}">
+      </div>
+      <div class="input-group scenario-answer-field" id="scenarioAnswerWrap_${draftId}_${partId}">
+        <label class="input-label">Answer</label>
+        <input class="input-field" id="scenarioAnswer_${draftId}_${partId}" type="number" step="any" value="${escapeAttr(part.answer || '')}">
+      </div>
+      <div class="input-group scenario-answer-field" id="scenarioToleranceWrap_${draftId}_${partId}">
+        <label class="input-label">Tolerance</label>
+        <input class="input-field" id="scenarioTolerance_${draftId}_${partId}" type="number" min="0" step="any" value="${escapeAttr(part.tolerance || 0)}">
+      </div>
+    </div>
+  </div>`;
 }
 
 function questionDraftTemplate(draftId, number, question={}) {
@@ -214,79 +496,119 @@ function questionDraftTemplate(draftId, number, question={}) {
     <div class="question-draft-head">
       <div>
         <div class="question-draft-label">Question ${number}</div>
-        <div class="question-draft-subtitle">Question, options, answer key, marks, and review media.</div>
+        <div class="question-draft-subtitle">Create the prompt, choose the response format, and add review guidance.</div>
       </div>
       ${removeButton}
     </div>
 
-    <div class="question-draft-meta-row">
-      <div class="input-group">
-        <label class="input-label">Type</label>
-        <select class="input-field" id="qType_${draftId}" onchange="updateCorrectKeyUI('${draftId}')">
-          <option value="single" ${type === 'single' ? 'selected' : ''}>Single answer</option>
-          <option value="multi" ${type === 'multi' ? 'selected' : ''}>Multiple answers</option>
-          <option value="written" ${type === 'written' ? 'selected' : ''}>Written response</option>
-          <option value="true_false" ${type === 'true_false' ? 'selected' : ''}>True / False</option>
-        </select>
+    <div class="question-editor-block">
+      <div class="question-editor-block-head">
+        <span class="question-editor-step">1</span>
+        <div>
+          <h3>Question prompt</h3>
+          <p>Write the stem and add any supporting content students need to see.</p>
+        </div>
+      </div>
+      ${questionComposerTemplate(draftId, imageData, question.text || '')}
+      ${questionContentTablesTemplate(draftId, question)}
+    </div>
+
+    <div class="question-editor-block">
+      <div class="question-editor-block-head">
+        <span class="question-editor-step">2</span>
+        <div>
+          <h3>Answer setup</h3>
+          <p>Choose how students will respond and mark the correct answer.</p>
+        </div>
+      </div>
+      <div class="question-draft-meta-row">
+        <div class="input-group">
+          <label class="input-label">Response type</label>
+          <select class="input-field" id="qType_${draftId}" onchange="updateCorrectKeyUI('${draftId}')">
+            <option value="single" ${type === 'single' ? 'selected' : ''}>Single answer</option>
+            <option value="multi" ${type === 'multi' ? 'selected' : ''}>Multiple answers</option>
+            <option value="numeric" ${type === 'numeric' ? 'selected' : ''}>Numeric calculation</option>
+            <option value="written" ${type === 'written' ? 'selected' : ''}>Written response</option>
+            <option value="true_false" ${type === 'true_false' ? 'selected' : ''}>True / False</option>
+            <option value="matrix" ${type === 'matrix' ? 'selected' : ''}>Matrix table</option>
+            <option value="scenario" ${type === 'scenario' ? 'selected' : ''}>Scenario / multi-part</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label class="input-label">Marks *</label>
+          <input class="input-field" id="qPoints_${draftId}" type="number" min="1" max="100" step="1" value="${points}">
+        </div>
+      </div>
+
+      <div id="answerOptionsUI_${draftId}" class="answer-options-panel">
+        <div class="options-editor-label">Answer options</div>
+        <div class="options-editor-grid">${optionRows}</div>
+      </div>
+
+      <div id="singleKeyUI_${draftId}" class="answer-key-panel">
+        <div class="input-group">
+          <label class="input-label">Correct answer *</label>
+          <select class="input-field" id="correctKeySingle_${draftId}">
+            ${['A','B','C','D'].map(key => `<option value="${key}" ${correctKeys[0] === key ? 'selected' : ''}>${key}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      <div id="multiKeyUI_${draftId}" class="multi-key-panel is-hidden">
+        <div class="options-editor-label">Correct answers</div>
+        <div class="multi-key-options">${multiChecks}</div>
+      </div>
+
+      <div id="trueFalseKeyUI_${draftId}" class="true-false-key-panel is-hidden">
+        <div class="options-editor-label">Correct answer</div>
+        <div class="true-false-choice-grid">
+          <label class="true-false-choice">
+            <input type="radio" name="tf_${draftId}" id="tf_${draftId}_TRUE" value="TRUE" ${!correctKeys.includes('FALSE') ? 'checked' : ''}>
+            <span>True</span>
+          </label>
+          <label class="true-false-choice">
+            <input type="radio" name="tf_${draftId}" id="tf_${draftId}_FALSE" value="FALSE" ${correctKeys.includes('FALSE') ? 'checked' : ''}>
+            <span>False</span>
+          </label>
+        </div>
+      </div>
+
+      ${numericAnswerTemplate(draftId, question)}
+      ${matrixAnswerTemplate(draftId, question)}
+      ${scenarioAnswerTemplate(draftId, question)}
+
+      <div id="writtenAnswerUI_${draftId}" class="written-answer-panel is-hidden">
+        <strong>Written response</strong>
+        <span>Students will type their answer and teachers can review it after submission.</span>
+      </div>
+    </div>
+
+    <div class="question-editor-block">
+      <div class="question-editor-block-head">
+        <span class="question-editor-step">3</span>
+        <div>
+          <h3>Review explanation</h3>
+          <p>Add the solution note, photo, or video students should see after submission.</p>
+        </div>
       </div>
       <div class="input-group">
-        <label class="input-label">Marks *</label>
-        <input class="input-field" id="qPoints_${draftId}" type="number" min="1" max="100" step="1" value="${points}">
+        <label class="input-label">Teacher explanation</label>
+        <textarea class="remark-editor-area" id="qRemark_${draftId}" placeholder="Write the solution method, reason, or examiner remark...">${escapeHTML(question.remark || '')}</textarea>
       </div>
+      ${questionReviewMediaTemplate(draftId, remarkImageData, remarkVideoUrl)}
     </div>
-
-    ${questionComposerTemplate(draftId, imageData, question.text || '')}
-
-    <div id="answerOptionsUI_${draftId}" class="answer-options-panel">
-      <div class="options-editor-label">Answer options</div>
-      <div class="options-editor-grid">${optionRows}</div>
-    </div>
-
-    <div id="singleKeyUI_${draftId}">
-      <div class="input-group">
-        <label class="input-label">Correct answer *</label>
-        <select class="input-field" id="correctKeySingle_${draftId}">
-          ${['A','B','C','D'].map(key => `<option value="${key}" ${correctKeys[0] === key ? 'selected' : ''}>${key}</option>`).join('')}
-        </select>
-      </div>
-    </div>
-
-    <div id="multiKeyUI_${draftId}" class="multi-key-panel is-hidden">
-      <div class="options-editor-label">Correct answers (select all that apply) *</div>
-      <div class="multi-key-options">${multiChecks}</div>
-    </div>
-
-    <div id="trueFalseKeyUI_${draftId}" class="true-false-key-panel is-hidden">
-      <div class="options-editor-label">Correct answer *</div>
-      <div class="true-false-choice-grid">
-        <label class="true-false-choice">
-          <input type="radio" name="tf_${draftId}" id="tf_${draftId}_TRUE" value="TRUE" ${!correctKeys.includes('FALSE') ? 'checked' : ''}>
-          <span>True</span>
-        </label>
-        <label class="true-false-choice">
-          <input type="radio" name="tf_${draftId}" id="tf_${draftId}_FALSE" value="FALSE" ${correctKeys.includes('FALSE') ? 'checked' : ''}>
-          <span>False</span>
-        </label>
-      </div>
-    </div>
-
-    <div id="writtenAnswerUI_${draftId}" class="written-answer-panel is-hidden">
-      <strong>Written response</strong>
-      <span>Students will type their own answer. It is saved with the submission and shown in review for teacher assessment.</span>
-    </div>
-
-    <div class="input-group">
-      <label class="input-label">Teacher explanation / remark</label>
-      <textarea class="remark-editor-area" id="qRemark_${draftId}" placeholder="Explain why the correct answer(s) are right. This will be shown to students during paper review if review is enabled...">${escapeHTML(question.remark || '')}</textarea>
-    </div>
-
-    ${questionReviewMediaTemplate(draftId, remarkImageData, remarkVideoUrl)}
   </section>`;
 }
 
 function questionComposerTemplate(draftId, imageData, text='') {
   return `<div class="question-composer">
-    <label class="input-label">Question *</label>
+    <div class="question-composer-title-row">
+      <label class="input-label">Question *</label>
+      <button class="btn btn-ghost btn-sm question-toolbar-btn" type="button" onclick="addContentTable('${draftId}')">
+        <span class="question-toolbar-icon">▦</span>
+        Table
+      </button>
+    </div>
     <div class="question-composer-box">
       <textarea class="input-field question-composer-text" id="qText_${draftId}" rows="4" placeholder="Write the question here. Add a table, diagram, or supporting photo when needed.">${escapeHTML(text)}</textarea>
       ${questionImageUploadTemplate(draftId, 'imageData', 'Question photo', imageData, { compact:true })}
@@ -500,12 +822,142 @@ function updateCorrectKeyUI(draftId) {
   const multiEl = document.getElementById(`multiKeyUI_${draftId}`);
   const writtenEl = document.getElementById(`writtenAnswerUI_${draftId}`);
   const trueFalseEl = document.getElementById(`trueFalseKeyUI_${draftId}`);
-  if (!typeEl || !singleEl || !multiEl || !writtenEl || !trueFalseEl || !optionsEl) return;
+  const numericEl = document.getElementById(`numericKeyUI_${draftId}`);
+  const matrixEl = document.getElementById(`matrixKeyUI_${draftId}`);
+  const scenarioEl = document.getElementById(`scenarioKeyUI_${draftId}`);
+  if (!typeEl || !singleEl || !multiEl || !writtenEl || !trueFalseEl || !optionsEl || !numericEl || !matrixEl || !scenarioEl) return;
   singleEl.style.display = typeEl.value === 'single' ? 'block' : 'none';
   multiEl.style.display = typeEl.value === 'multi' ? 'block' : 'none';
   trueFalseEl.style.display = typeEl.value === 'true_false' ? 'block' : 'none';
+  numericEl.style.display = typeEl.value === 'numeric' ? 'block' : 'none';
+  matrixEl.style.display = typeEl.value === 'matrix' ? 'block' : 'none';
+  scenarioEl.style.display = typeEl.value === 'scenario' ? 'block' : 'none';
   writtenEl.style.display = typeEl.value === 'written' ? 'flex' : 'none';
   optionsEl.style.display = (typeEl.value === 'single' || typeEl.value === 'multi') ? 'block' : 'none';
+  document.querySelectorAll(`#scenarioParts_${draftId} .scenario-part-item`).forEach(item => {
+    toggleScenarioPartAnswer(draftId, item.dataset.partId);
+  });
+}
+
+function addMatrixRow(draftId) {
+  const rowsEl = document.getElementById(`matrixRows_${draftId}`);
+  if (!rowsEl) return;
+  const rowId = `r${rowsEl.children.length + 1}_${Math.floor(Math.random() * 10000)}`;
+  const columns = [
+    { id: 'c1', label: document.getElementById(`matrixCol_${draftId}_c1`)?.value || 'True' },
+    { id: 'c2', label: document.getElementById(`matrixCol_${draftId}_c2`)?.value || 'False' }
+  ];
+  rowsEl.insertAdjacentHTML('beforeend', matrixRowTemplate(draftId, { id: rowId, text: '' }, rowsEl.children.length, columns, ''));
+}
+
+function removeMatrixRow(draftId, rowId) {
+  const rowsEl = document.getElementById(`matrixRows_${draftId}`);
+  const rowEl = Array.from(rowsEl?.children || []).find(child => child.dataset.rowId === rowId);
+  if (rowEl && rowsEl.children.length > 1) rowEl.remove();
+}
+
+function addScenarioPart(draftId) {
+  const partsEl = document.getElementById(`scenarioParts_${draftId}`);
+  if (!partsEl) return;
+  const partId = `p${partsEl.children.length + 1}_${Math.floor(Math.random() * 10000)}`;
+  partsEl.insertAdjacentHTML('beforeend', scenarioPartTemplate(draftId, { id: partId, prompt: '', responseType: 'NUMERIC', points: 1, tolerance: 0 }, partsEl.children.length));
+  toggleScenarioPartAnswer(draftId, partId);
+}
+
+function removeScenarioPart(draftId, partId) {
+  const partsEl = document.getElementById(`scenarioParts_${draftId}`);
+  const partEl = Array.from(partsEl?.children || []).find(child => child.dataset.partId === partId);
+  if (partEl && partsEl.children.length > 1) partEl.remove();
+}
+
+function toggleScenarioPartAnswer(draftId, partId) {
+  const type = document.getElementById(`scenarioType_${draftId}_${partId}`)?.value || 'NUMERIC';
+  const answerWrap = document.getElementById(`scenarioAnswerWrap_${draftId}_${partId}`);
+  const toleranceWrap = document.getElementById(`scenarioToleranceWrap_${draftId}_${partId}`);
+  const showNumeric = type === 'NUMERIC';
+  if (answerWrap) answerWrap.style.display = showNumeric ? 'block' : 'none';
+  if (toleranceWrap) toleranceWrap.style.display = showNumeric ? 'block' : 'none';
+}
+
+function collectContentTablesFromDraft(draftId, opts={}) {
+  return Array.from(document.querySelectorAll(`#contentTables_${draftId} .content-table-card`)).map((card, tableIndex) => {
+    const columns = Array.from(card.querySelectorAll('.content-table-column')).map(input => input.value.trim() || `Column ${Number(input.dataset.columnIndex || 0) + 1}`);
+    const rows = Array.from(card.querySelectorAll('tbody tr')).map(row => {
+      const cells = Array.from(row.querySelectorAll('.content-table-cell')).map(input => input.value.trim());
+      while (cells.length < columns.length) cells.push('');
+      return cells.slice(0, columns.length);
+    });
+    return {
+      id: card.dataset.tableId || `table${tableIndex + 1}_${Math.floor(Math.random() * 10000)}`,
+      caption: card.querySelector('.content-table-caption')?.value.trim() || '',
+      columns,
+      rows
+    };
+  }).filter(table => {
+    if (opts.allowEmpty) return true;
+    const hasCaption = Boolean(table.caption);
+    const hasCell = table.rows.some(row => row.some(Boolean));
+    return hasCaption || hasCell;
+  });
+}
+
+function renderContentTablesForDraft(draftId, tables) {
+  const list = document.getElementById(`contentTables_${draftId}`);
+  if (!list) return;
+  list.innerHTML = tables.length
+    ? tables.map((table, index) => contentTableEditorTemplate(draftId, table, index)).join('')
+    : contentTableEmptyTemplate(draftId);
+}
+
+function addContentTable(draftId) {
+  const tables = collectContentTablesFromDraft(draftId, { allowEmpty:true });
+  tables.push({
+    id: `table${tables.length + 1}_${Math.floor(Math.random() * 10000)}`,
+    caption: '',
+    columns: ['Particulars', 'Amount'],
+    rows: [['', '']]
+  });
+  renderContentTablesForDraft(draftId, tables);
+}
+
+function removeContentTable(draftId, tableIndex) {
+  const tables = collectContentTablesFromDraft(draftId, { allowEmpty:true });
+  tables.splice(tableIndex, 1);
+  renderContentTablesForDraft(draftId, tables);
+}
+
+function addContentTableColumn(draftId, tableIndex) {
+  const tables = collectContentTablesFromDraft(draftId, { allowEmpty:true });
+  const table = tables[tableIndex];
+  if (!table) return;
+  table.columns.push(`Column ${table.columns.length + 1}`);
+  table.rows = table.rows.map(row => [...row, '']);
+  renderContentTablesForDraft(draftId, tables);
+}
+
+function removeContentTableColumn(draftId, tableIndex, columnIndex) {
+  const tables = collectContentTablesFromDraft(draftId, { allowEmpty:true });
+  const table = tables[tableIndex];
+  if (!table || table.columns.length <= 1) return;
+  table.columns.splice(columnIndex, 1);
+  table.rows = table.rows.map(row => row.filter((_, index) => index !== columnIndex));
+  renderContentTablesForDraft(draftId, tables);
+}
+
+function addContentTableRow(draftId, tableIndex) {
+  const tables = collectContentTablesFromDraft(draftId, { allowEmpty:true });
+  const table = tables[tableIndex];
+  if (!table) return;
+  table.rows.push(table.columns.map(() => ''));
+  renderContentTablesForDraft(draftId, tables);
+}
+
+function removeContentTableRow(draftId, tableIndex, rowIndex) {
+  const tables = collectContentTablesFromDraft(draftId, { allowEmpty:true });
+  const table = tables[tableIndex];
+  if (!table || table.rows.length <= 1) return;
+  table.rows.splice(rowIndex, 1);
+  renderContentTablesForDraft(draftId, tables);
 }
 
 function getDraftQuestionData(draftId, index, opts={}) {
@@ -516,21 +968,81 @@ function getDraftQuestionData(draftId, index, opts={}) {
   const remarkVideoUrl = document.getElementById(`remarkVideoData_${draftId}`)?.value || '';
   const points = Number(document.getElementById(`qPoints_${draftId}`)?.value || 1);
   const type = normalizeQuestionType(document.getElementById(`qType_${draftId}`)?.value || 'single');
+  const contentTables = collectContentTablesFromDraft(draftId);
   const options = {};
   ['A','B','C','D'].forEach(key => {
     options[key] = document.getElementById(`opt_${draftId}_${key}`)?.value.trim() || '';
   });
 
+  const buildNumeric = () => {
+    const answer = document.getElementById(`numericAnswer_${draftId}`)?.value.trim() || '';
+    const tolerance = Number(document.getElementById(`numericTolerance_${draftId}`)?.value || 0);
+    return { options: { answer, tolerance }, correctKeys: answer ? [answer] : [] };
+  };
+
+  const buildMatrix = () => {
+    const columns = [
+      { id: 'c1', label: document.getElementById(`matrixCol_${draftId}_c1`)?.value.trim() || 'True' },
+      { id: 'c2', label: document.getElementById(`matrixCol_${draftId}_c2`)?.value.trim() || 'False' }
+    ];
+    const rows = Array.from(document.querySelectorAll(`#matrixRows_${draftId} .matrix-row-item`)).map((rowEl, rowIndex) => {
+      const rowId = rowEl.dataset.rowId || `r${rowIndex + 1}`;
+      return {
+        id: rowId,
+        text: document.getElementById(`matrixRowText_${draftId}_${rowId}`)?.value.trim() || ''
+      };
+    });
+    const correctKeys = rows.map(row => {
+      const selected = document.querySelector(`input[name="matrixCorrect_${draftId}_${row.id}"]:checked`)?.value || '';
+      return selected ? `${row.id}:${selected}` : '';
+    }).filter(Boolean);
+    return { options: { rows, columns }, correctKeys };
+  };
+
+  const buildScenario = () => {
+    const parts = Array.from(document.querySelectorAll(`#scenarioParts_${draftId} .scenario-part-item`)).map((partEl, partIndex) => {
+      const partId = partEl.dataset.partId || `p${partIndex + 1}`;
+      const responseType = document.getElementById(`scenarioType_${draftId}_${partId}`)?.value || 'NUMERIC';
+      return {
+        id: partId,
+        prompt: document.getElementById(`scenarioPrompt_${draftId}_${partId}`)?.value.trim() || '',
+        responseType,
+        answer: document.getElementById(`scenarioAnswer_${draftId}_${partId}`)?.value.trim() || '',
+        tolerance: Number(document.getElementById(`scenarioTolerance_${draftId}_${partId}`)?.value || 0),
+        points: Number(document.getElementById(`scenarioPoints_${draftId}_${partId}`)?.value || 1)
+      };
+    });
+    return {
+      options: { parts },
+      correctKeys: parts.filter(part => part.responseType === 'NUMERIC' && part.answer).map(part => `${part.id}:${part.answer}`)
+    };
+  };
+
   if (opts.allowPartial) {
-    if (type === 'written') return { text, type, options: {}, correctKeys: [], remark, imageData, remarkImageData, remarkVideoUrl, points };
+    if (type === 'written') return { text, type, options: attachContentTables({}, contentTables), correctKeys: [], remark, imageData, remarkImageData, remarkVideoUrl, points };
+    if (type === 'numeric') {
+      const numeric = buildNumeric();
+      numeric.options = attachContentTables(numeric.options, contentTables);
+      return { text, type, ...numeric, remark, imageData, remarkImageData, remarkVideoUrl, points };
+    }
     if (type === 'true_false') {
       const tfKey = document.querySelector(`input[name="tf_${draftId}"]:checked`)?.value || 'TRUE';
-      return { text, type, options: { TRUE:'True', FALSE:'False' }, correctKeys: [tfKey], remark, imageData, remarkImageData, remarkVideoUrl, points };
+      return { text, type, options: attachContentTables({ TRUE:'True', FALSE:'False' }, contentTables), correctKeys: [tfKey], remark, imageData, remarkImageData, remarkVideoUrl, points };
+    }
+    if (type === 'matrix') {
+      const matrix = buildMatrix();
+      matrix.options = attachContentTables(matrix.options, contentTables);
+      return { text, type, ...matrix, remark, imageData, remarkImageData, remarkVideoUrl, points };
+    }
+    if (type === 'scenario') {
+      const scenario = buildScenario();
+      scenario.options = attachContentTables(scenario.options, contentTables);
+      return { text, type, ...scenario, remark, imageData, remarkImageData, remarkVideoUrl, points };
     }
     const correctKeys = type === 'single'
       ? [document.getElementById(`correctKeySingle_${draftId}`)?.value || 'A']
       : ['A','B','C','D'].filter(key => document.getElementById(`ck_${draftId}_${key}`)?.checked);
-    return { text, type, options, correctKeys, remark, imageData, remarkImageData, remarkVideoUrl, points };
+    return { text, type, options: attachContentTables(options, contentTables), correctKeys, remark, imageData, remarkImageData, remarkVideoUrl, points };
   }
 
   const label = `Question ${index + 1}`;
@@ -538,13 +1050,43 @@ function getDraftQuestionData(draftId, index, opts={}) {
   if (!Number.isInteger(points) || points < 1 || points > 100) throw new Error(`${label}: marks must be a whole number from 1 to 100.`);
 
   if (type === 'written') {
-    return { text, type, options: {}, correctKeys: [], remark, imageData, remarkImageData, remarkVideoUrl, points };
+    return { text, type, options: attachContentTables({}, contentTables), correctKeys: [], remark, imageData, remarkImageData, remarkVideoUrl, points };
+  }
+
+  if (type === 'numeric') {
+    const numeric = buildNumeric();
+    if (!numeric.correctKeys[0] || Number.isNaN(Number(numeric.correctKeys[0]))) throw new Error(`${label}: enter a valid numeric answer.`);
+    if (!Number.isFinite(numeric.options.tolerance) || numeric.options.tolerance < 0) throw new Error(`${label}: tolerance must be zero or greater.`);
+    numeric.options = attachContentTables(numeric.options, contentTables);
+    return { text, type, ...numeric, remark, imageData, remarkImageData, remarkVideoUrl, points };
   }
 
   if (type === 'true_false') {
     const correctKey = document.querySelector(`input[name="tf_${draftId}"]:checked`)?.value;
     if (!correctKey) throw new Error(`${label}: select whether the answer is True or False.`);
-    return { text, type, options: { TRUE:'True', FALSE:'False' }, correctKeys: [correctKey], remark, imageData, remarkImageData, remarkVideoUrl, points };
+    return { text, type, options: attachContentTables({ TRUE:'True', FALSE:'False' }, contentTables), correctKeys: [correctKey], remark, imageData, remarkImageData, remarkVideoUrl, points };
+  }
+
+  if (type === 'matrix') {
+    const matrix = buildMatrix();
+    const emptyRows = matrix.options.rows.filter(row => !row.text);
+    if (emptyRows.length) throw new Error(`${label}: fill every matrix row.`);
+    if (matrix.correctKeys.length !== matrix.options.rows.length) throw new Error(`${label}: select one correct column for each matrix row.`);
+    matrix.options = attachContentTables(matrix.options, contentTables);
+    return { text, type, ...matrix, remark, imageData, remarkImageData, remarkVideoUrl, points };
+  }
+
+  if (type === 'scenario') {
+    const scenario = buildScenario();
+    if (!scenario.options.parts.length) throw new Error(`${label}: add at least one scenario part.`);
+    scenario.options.parts.forEach((part, partIndex) => {
+      if (!part.prompt) throw new Error(`${label}, part ${partIndex + 1}: enter a prompt.`);
+      if (!Number.isInteger(part.points) || part.points < 1) throw new Error(`${label}, part ${partIndex + 1}: marks must be at least 1.`);
+      if (part.responseType === 'NUMERIC' && (!part.answer || Number.isNaN(Number(part.answer)))) throw new Error(`${label}, part ${partIndex + 1}: enter a numeric answer.`);
+    });
+    const totalPoints = scenario.options.parts.reduce((sum, part) => sum + Number(part.points || 1), 0);
+    scenario.options = attachContentTables(scenario.options, contentTables);
+    return { text, type, ...scenario, remark, imageData, remarkImageData, remarkVideoUrl, points: totalPoints };
   }
 
   const missingOptions = ['A','B','C','D'].filter(key => !options[key]);
@@ -558,7 +1100,7 @@ function getDraftQuestionData(draftId, index, opts={}) {
     if (correctKeys.length < 2) throw new Error(`${label}: select at least 2 correct answers for a multi-answer question.`);
   }
 
-  return { text, type, options, correctKeys, remark, imageData, remarkImageData, remarkVideoUrl, points };
+  return { text, type, options: attachContentTables(options, contentTables), correctKeys, remark, imageData, remarkImageData, remarkVideoUrl, points };
 }
 
 function collectQuestionDraftValues(opts={}) {
@@ -690,3 +1232,5 @@ async function deleteQuestion(examId, qId) {
     }
   }, { busyText: 'Deleting...' });
 }
+
+window.handleContentTableEnter = handleContentTableEnter;

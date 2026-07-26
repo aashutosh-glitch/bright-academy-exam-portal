@@ -6,8 +6,8 @@
 <title>Bright Academy — Student Portal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/common/shared.css?v=20260719-portal-palette-1">
-<link rel="stylesheet" href="css/pages/student.css?v=20260719-portal-palette-1">
+<link rel="stylesheet" href="css/common/shared.css?v=20260724-profile-photo-1">
+<link rel="stylesheet" href="css/pages/student.css?v=20260724-access-groups-1">
 </head>
 <body>
 
@@ -56,6 +56,17 @@
           <div class="stat-card-block stat-accent-green"><div class="stat-card-label">Completed</div><div class="stat-card-value" id="dashCompleted">0</div><div class="stat-card-sub">Submitted</div></div>
           <div class="stat-card-block stat-accent-amber"><div class="stat-card-label">Avg Score</div><div class="stat-card-value" id="dashAvg">—</div><div class="stat-card-sub">Across graded</div></div>
           <div class="stat-card-block stat-accent-grey"><div class="stat-card-label">Reviews</div><div class="stat-card-value" id="dashReviews">0</div><div class="stat-card-sub">Available to review</div></div>
+        </div>
+        <div class="join-group-card">
+          <div>
+            <div class="section-title">Join exam group</div>
+            <p class="muted-note">Enter the code shared by your teacher. Access works only when your Gmail is on the allowed list.</p>
+          </div>
+          <div class="join-group-form">
+            <input class="input-field" id="studentAccessCode" placeholder="Access code">
+            <button class="btn btn-primary btn-sm" onclick="joinExamGroup()">Join</button>
+          </div>
+          <div class="joined-group-list" id="joinedGroupList"></div>
         </div>
         <div class="card card-spaced">
           <div class="card-section-head-row">
@@ -106,7 +117,7 @@
       <div class="exam-topbar-right">
         <div class="violation-indicator" id="violationIndicator">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
-          <span id="violationCount">0</span>/3
+          <span id="violationCount">0</span>/<span id="violationLimit">3</span>
         </div>
       </div>
     </div>
@@ -246,18 +257,18 @@
 <script src="js/frontend-config.js?v=20260719-local-direct-2"></script>
 <script src="js/branding.js?v=20260719-branding-preview-fix-2"></script>
 <script src="js/api/http.js?v=20260629-2"></script>
-<script src="js/api/user-normalizers.js?v=20260629-2"></script>
-<script src="js/api/payloads.js?v=20260718-2"></script>
+<script src="js/api/user-normalizers.js?v=20260725-student-sections-3"></script>
+<script src="js/api/payloads.js?v=20260724-access-groups-1"></script>
 <script src="js/api/attempt-normalizers.js?v=20260629-2"></script>
-<script src="js/api/client.js?v=20260718-1"></script>
-<script src="js/student/core.js?v=20260720-student-dark-mode-1"></script>
-<script src="js/student/dashboard.js?v=20260718-1"></script>
-<script src="js/student/exam-runner.js?v=20260718-2"></script>
+<script src="js/api/client.js?v=20260725-student-sections-3"></script>
+<script src="js/student/core.js?v=20260725-student-sections-3"></script>
+<script src="js/student/dashboard.js?v=20260725-access-enrollments-1"></script>
+<script src="js/student/exam-runner.js?v=20260724-question-tables-1"></script>
 <script src="js/student/timer-autosave.js?v=20260718-1"></script>
-<script src="js/student/proctor.js?v=20260629-2"></script>
-<script src="js/student/grading.js?v=20260629-2"></script>
-<script src="js/student/submission.js?v=20260718-1"></script>
-<script src="js/student/review.js?v=20260719-question-editor-1"></script>
+<script src="js/student/proctor.js?v=20260724-proctor-limit-1"></script>
+<script src="js/student/grading.js?v=20260724-exam-marks-1"></script>
+<script src="js/student/submission.js?v=20260724-exam-marks-1"></script>
+<script src="js/student/review.js?v=20260724-exam-marks-1"></script>
 <script src="js/student/ui.js?v=20260629-2"></script>
 </body>
 </html>

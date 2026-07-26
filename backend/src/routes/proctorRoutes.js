@@ -3,7 +3,7 @@ import { prisma } from '../db/prisma.js';
 import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { forbidden, notFound } from '../utils/errors.js';
-import { autoSubmitExpiredAttempts, finalizeAttempt, isActiveAttempt } from '../services/attemptService.js';
+import { autoSubmitExpiredAttempts, finalizeAttempt, isActiveAttempt, isTerminalAttempt } from '../services/attemptService.js';
 
 const eventSchema = z.object({
   type: z.string().min(2).max(80),
@@ -49,6 +49,21 @@ function proctorAttemptShape(attempt) {
       metadata: event.metadata
     }))
   };
+}
+
+function isReviewEvent(type='') {
+  return String(type || '').toUpperCase().startsWith('REVIEW_');
+}
+
+function clampViolationLimit(value) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return 3;
+  return Math.min(20, Math.max(1, Math.trunc(parsed)));
+}
+
+async function loadMaxViolationLimit() {
+  const row = await prisma.brandSetting.findUnique({ where: { id: 'default' } });
+  return clampViolationLimit(row?.settings?.proctor?.maxViolations);
 }
 
 async function loadActiveAttempts(where={}) {
@@ -108,9 +123,12 @@ export async function registerProctorRoutes(app, opts={}) {
       include: { exam: { select: { timerEnabled: true } } }
     });
     if (!attempt || attempt.userId !== request.auth.user.id) throw notFound('Attempt not found');
-    if (!isActiveAttempt(attempt.status)) throw forbidden('Attempt is not active');
+    const reviewEvent = isReviewEvent(body.type);
+    if (!isActiveAttempt(attempt.status) && !(reviewEvent && isTerminalAttempt(attempt.status))) {
+      throw forbidden('Attempt is not active');
+    }
     const now = new Date();
-    if (attempt.exam.timerEnabled && attempt.serverEndAt <= now) {
+    if (!reviewEvent && attempt.exam.timerEnabled && attempt.serverEndAt <= now) {
       await finalizeAttempt(attempt.id, 'AUTO_SUBMITTED', now);
       throw forbidden('Attempt time has expired and was auto-submitted');
     }
@@ -124,17 +142,26 @@ export async function registerProctorRoutes(app, opts={}) {
         metadata: body.metadata
       }
     });
-    await prisma.examAttempt.update({
+    const violationIncrement = body.severity === 'INFO' || reviewEvent ? 0 : 1;
+    const updatedAttempt = await prisma.examAttempt.update({
       where: { id: attempt.id },
       data: {
-        violationCount: { increment: body.severity === 'INFO' ? 0 : 1 },
+        violationCount: { increment: violationIncrement },
         lastHeartbeatAt: now
       }
     });
+    let autoSubmitted = false;
+    if (violationIncrement > 0 && isActiveAttempt(updatedAttempt.status)) {
+      const maxViolations = await loadMaxViolationLimit();
+      if (updatedAttempt.violationCount >= maxViolations) {
+        await finalizeAttempt(attempt.id, 'AUTO_SUBMITTED', now);
+        autoSubmitted = true;
+      }
+    }
     app.websocketServer?.clients?.forEach(client => {
       if (client.readyState === 1) client.send(JSON.stringify({ event: 'proctor:event', data: event }));
     });
-    return { event };
+    return { event, autoSubmitted };
   });
 
   app.get(`${opts.prefix}/proctor-feed`, { preHandler: requireTeacherOrAdmin() }, async () => {

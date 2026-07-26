@@ -32,6 +32,9 @@ enum QuestionType {
   MULTI
   WRITTEN
   TRUE_FALSE
+  NUMERIC
+  MATRIX
+  SCENARIO
 }
 
 enum AttemptStatus {
@@ -56,11 +59,24 @@ enum AuditSeverity {
   SECURITY
 }
 
+enum GroupAccessMode {
+  ALLOWLIST_CODE
+  APPROVAL_REQUIRED
+  INVITE_ONLY
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  PENDING
+  REVOKED
+}
+
 model User {
   id              String        @id @default(cuid())
   email           String        @unique
   passwordHash    String
   name            String
+  profileImageData String?
   role            UserRole      @default(STUDENT)
   status          UserStatus    @default(ACTIVE)
   lastLoginAt     DateTime?
@@ -71,6 +87,8 @@ model User {
   teacherProfile  TeacherProfile?
   sessions        Session[]
   createdExams    Exam[]        @relation("ExamCreatedBy")
+  createdGroups   ExamGroup[]   @relation("GroupCreatedBy")
+  groupEnrollments GroupEnrollment[]
   attempts        ExamAttempt[]
   auditLogs       AuditLog[]    @relation("AuditActor")
   updatedBrandSettings BrandSetting[]
@@ -81,6 +99,7 @@ model User {
 model StudentProfile {
   id          String   @id @default(cuid())
   userId      String   @unique
+  studentSectionId String?
   className   String?
   section     String?
   phone       String?
@@ -91,6 +110,19 @@ model StudentProfile {
   updatedAt   DateTime @updatedAt
 
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studentSection StudentSection? @relation(fields: [studentSectionId], references: [id], onDelete: SetNull)
+
+  @@index([studentSectionId])
+}
+
+model StudentSection {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  students    StudentProfile[]
 }
 
 model TeacherProfile {
@@ -131,9 +163,12 @@ model Subject {
 model Exam {
   id              String        @id @default(cuid())
   title           String
+  groupId         String?
   subjectId       String?
   subjectName     String
   durationMinutes Int
+  totalMarks      Int           @default(100)
+  passMarks       Int           @default(40)
   timerEnabled    Boolean       @default(true)
   status          ExamStatus    @default(DRAFT)
   reviewEnabled   Boolean       @default(false)
@@ -144,13 +179,61 @@ model Exam {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
+  group           ExamGroup?     @relation(fields: [groupId], references: [id], onDelete: SetNull)
   subject         Subject?      @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   createdBy       User          @relation("ExamCreatedBy", fields: [createdById], references: [id])
   questions       Question[]
   attempts        ExamAttempt[]
 
   @@index([status, startAt, endAt])
+  @@index([groupId])
   @@index([createdById])
+}
+
+model ExamGroup {
+  id              String          @id @default(cuid())
+  name            String
+  description     String?
+  accessCode      String          @unique
+  accessMode      GroupAccessMode @default(ALLOWLIST_CODE)
+  createdById     String
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  createdBy       User            @relation("GroupCreatedBy", fields: [createdById], references: [id])
+  exams           Exam[]
+  allowedStudents GroupAllowedStudent[]
+  enrollments     GroupEnrollment[]
+
+  @@index([createdById])
+}
+
+model GroupAllowedStudent {
+  id          String    @id @default(cuid())
+  groupId     String
+  email       String
+  name        String?
+  createdAt   DateTime  @default(now())
+
+  group       ExamGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, email])
+  @@index([email])
+}
+
+model GroupEnrollment {
+  id          String           @id @default(cuid())
+  groupId     String
+  userId      String
+  status      EnrollmentStatus @default(ACTIVE)
+  joinedAt    DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  group       ExamGroup        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([userId, status])
 }
 
 model Question {

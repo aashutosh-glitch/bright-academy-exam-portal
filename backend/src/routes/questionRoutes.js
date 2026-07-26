@@ -6,11 +6,11 @@ import { badRequest, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
 
 const questionSchema = z.object({
-  type: z.enum(['SINGLE', 'MULTI', 'WRITTEN', 'TRUE_FALSE']).default('SINGLE'),
+  type: z.enum(['SINGLE', 'MULTI', 'WRITTEN', 'TRUE_FALSE', 'NUMERIC', 'MATRIX', 'SCENARIO']).default('SINGLE'),
   text: z.string().min(3).max(4000),
   imageData: imageDataSchema().optional().nullable(),
-  options: z.record(z.string().min(1).max(12), z.string().max(1000)).default({}),
-  correctKeys: z.array(z.string().min(1).max(12)).default([]),
+  options: z.record(z.string(), z.any()).default({}),
+  correctKeys: z.array(z.string().min(1).max(160)).default([]),
   remark: z.string().max(4000).optional().nullable(),
   remarkImageData: imageDataSchema().optional().nullable(),
   remarkVideoUrl: videoDataSchema().optional().nullable().or(z.literal('')),
@@ -31,14 +31,65 @@ function videoDataSchema() {
 }
 
 function validateCorrectKeys(body) {
+  const contentTables = Array.isArray(body.options?.__contentTables) ? body.options.__contentTables : [];
+  const withContentTables = (options) => contentTables.length ? { ...options, __contentTables: contentTables } : options;
+
   if (body.type === 'WRITTEN') {
-    body.options = {};
+    body.options = withContentTables({});
     body.correctKeys = [];
     return;
   }
 
+  if (body.type === 'NUMERIC') {
+    const answer = String(body.options?.answer || body.correctKeys?.[0] || '').trim();
+    const tolerance = Number(body.options?.tolerance || 0);
+    if (!answer || Number.isNaN(Number(answer))) throw badRequest('Numeric questions need a valid numeric answer');
+    if (!Number.isFinite(tolerance) || tolerance < 0) throw badRequest('Numeric tolerance must be zero or greater');
+    body.options = withContentTables({ answer, tolerance });
+    body.correctKeys = [answer];
+    return;
+  }
+
+  if (body.type === 'MATRIX') {
+    const rows = Array.isArray(body.options?.rows) ? body.options.rows : [];
+    const columns = Array.isArray(body.options?.columns) ? body.options.columns : [];
+    if (!rows.length || !columns.length) throw badRequest('Matrix questions need at least one row and one column');
+    rows.forEach((row, index) => {
+      if (!row?.id || !String(row.text || '').trim()) throw badRequest(`Matrix row ${index + 1} is incomplete`);
+    });
+    columns.forEach((column, index) => {
+      if (!column?.id || !String(column.label || '').trim()) throw badRequest(`Matrix column ${index + 1} is incomplete`);
+    });
+    const validAnswers = new Set();
+    rows.forEach(row => columns.forEach(column => validAnswers.add(`${row.id}:${column.id}`)));
+    if (body.correctKeys.length !== rows.length) throw badRequest('Matrix questions need one correct answer per row');
+    const invalid = body.correctKeys.filter(key => !validAnswers.has(key));
+    if (invalid.length) throw badRequest(`Matrix correct answer is invalid: ${invalid.join(', ')}`);
+    return;
+  }
+
+  if (body.type === 'SCENARIO') {
+    const parts = Array.isArray(body.options?.parts) ? body.options.parts : [];
+    if (!parts.length) throw badRequest('Scenario questions need at least one answer part');
+    parts.forEach((part, index) => {
+      const type = String(part.responseType || 'numeric').toUpperCase();
+      if (!part.id || !String(part.prompt || '').trim()) throw badRequest(`Scenario part ${index + 1} is incomplete`);
+      if (!['NUMERIC', 'WRITTEN'].includes(type)) throw badRequest(`Scenario part ${index + 1} has an unsupported response type`);
+      if (type === 'NUMERIC' && (!String(part.answer ?? '').trim() || Number.isNaN(Number(part.answer)))) {
+        throw badRequest(`Scenario part ${index + 1} needs a numeric answer`);
+      }
+      part.responseType = type;
+      part.points = Math.max(1, Number.parseInt(part.points || 1, 10));
+      part.tolerance = Math.max(0, Number(part.tolerance || 0));
+    });
+    body.correctKeys = parts
+      .filter(part => part.responseType === 'NUMERIC')
+      .map(part => `${part.id}:${String(part.answer).trim()}`);
+    return;
+  }
+
   if (body.type === 'TRUE_FALSE') {
-    body.options = { TRUE: 'True', FALSE: 'False' };
+    body.options = withContentTables({ TRUE: 'True', FALSE: 'False' });
     const validKeys = new Set(['TRUE', 'FALSE']);
     if (body.correctKeys.length !== 1 || !validKeys.has(body.correctKeys[0])) {
       throw badRequest('True/False questions need exactly one correct answer: True or False');
@@ -46,7 +97,7 @@ function validateCorrectKeys(body) {
     return;
   }
 
-  const optionKeys = Object.keys(body.options);
+  const optionKeys = Object.keys(body.options).filter(key => !key.startsWith('__'));
   const emptyOptions = optionKeys.filter(key => !String(body.options[key] || '').trim());
   if (emptyOptions.length) throw badRequest(`Option text is required for: ${emptyOptions.join(', ')}`);
   const missing = body.correctKeys.filter(key => !optionKeys.includes(key));

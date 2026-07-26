@@ -76,6 +76,55 @@
   pointer-events: none;
 }
 
+:root[data-brand-decoration="none"] .login-left::before,
+:root[data-brand-decoration="none"] .login-left::after {
+  display: none;
+}
+
+:root[data-brand-decoration="double-orbit"] .login-left::before {
+  background:
+    radial-gradient(circle at 78% 22%, rgba(255,255,255,0.12) 0%, transparent 42%),
+    radial-gradient(circle at 18% 74%, rgba(0,0,0,0.13) 0%, transparent 46%);
+}
+
+:root[data-brand-decoration="double-orbit"] .login-left::after {
+  border: 34px solid rgba(255,255,255,0.08);
+  background: transparent;
+  right: -90px;
+  bottom: -90px;
+  width: 360px;
+  height: 360px;
+}
+
+:root[data-brand-decoration="diagonal-waves"] .login-left::before {
+  background:
+    linear-gradient(135deg, rgba(255,255,255,0.13) 0 12%, transparent 12% 28%, rgba(0,0,0,0.08) 28% 40%, transparent 40%),
+    radial-gradient(circle at 80% 20%, rgba(255,255,255,0.08), transparent 45%);
+}
+
+:root[data-brand-decoration="diagonal-waves"] .login-left::after {
+  border-radius: 0;
+  bottom: -110px;
+  right: -40px;
+  transform: rotate(-18deg);
+}
+
+:root[data-brand-decoration="corner-grid"] .login-left::before {
+  background-image:
+    linear-gradient(rgba(255,255,255,0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.12) 1px, transparent 1px);
+  background-position: right 24px bottom 24px;
+  background-size: 26px 26px;
+  mask-image: radial-gradient(circle at 84% 78%, #000 0%, transparent 48%);
+}
+
+:root[data-brand-decoration="corner-grid"] .login-left::after {
+  background: rgba(255,255,255,0.05);
+  right: auto;
+  left: -96px;
+  bottom: -96px;
+}
+
 .brand {
   display: flex;
   align-items: center;
