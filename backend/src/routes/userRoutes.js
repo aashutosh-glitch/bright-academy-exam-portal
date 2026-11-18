@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
+import { redis } from '../db/redis.js';
 import { requireTeacherOrAdmin, requireAdmin, requireSelfOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { badRequest, notFound, forbidden } from '../utils/errors.js';
-import { assertGmailEmail } from '../utils/emailPolicy.js';
+import { assertGmailEmail, normalizeEmail } from '../utils/emailPolicy.js';
 import { assertStrongPassword, hashPassword } from '../utils/security.js';
 import { audit } from '../utils/audit.js';
 
@@ -315,6 +316,18 @@ export async function registerUserRoutes(app, opts={}) {
     await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
     await audit({ actorId: request.auth.user.id, action: 'FORCE_LOGOUT', entityType: 'User', entityId: user.id, request });
     return { ok: true };
+  });
+
+  app.post(`${opts.prefix}/:id/reset-login`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+    const student = await prisma.user.findUnique({ where: { id: request.params.id }, select: { id: true, email: true, role: true } });
+    if (!student || student.role !== 'STUDENT') throw notFound('Student not found');
+    const clearedAttempts = await redis.clearLoginAttempts(normalizeEmail(student.email));
+    await audit({ actorId: request.auth.user.id, action: 'LOGIN_BLOCK_RESET', entityType: 'User', entityId: student.id, request });
+    return {
+      success: true,
+      message: clearedAttempts ? 'Student login block successfully reset.' : 'No active login block found.',
+      clearedAttempts
+    };
   });
 
   app.delete(`${opts.prefix}/:id`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {

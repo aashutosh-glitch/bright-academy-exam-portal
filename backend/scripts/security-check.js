@@ -166,6 +166,14 @@ async function runChecks() {
   const studentACookie = await login(state.studentA.email);
   const studentBCookie = await login(state.studentB.email);
 
+  await expectStatus('student cannot reset login blocks', 403, request(`/users/${state.studentA.id}/reset-login`, {
+    method: 'POST', body: JSON.stringify({})
+  }, studentACookie));
+  const resetLogin = await expectStatus('admin can reset student login blocks', 200, request(`/users/${state.studentA.id}/reset-login`, {
+    method: 'POST', body: JSON.stringify({})
+  }, teacherCookie));
+  assert(resetLogin.data.success && resetLogin.data.clearedAttempts >= 1, 'admin login reset did not clear the student counter');
+
   await expectStatus('unauthenticated exams blocked', 403, request('/exams'));
   const pendingTeacher = await expectStatus('public staff registration requires approval', 200, request('/auth/register', {
     method: 'POST',

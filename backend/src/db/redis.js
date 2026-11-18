@@ -98,6 +98,27 @@ export const redis = {
   async del(key) {
     if (env.nodeEnv !== 'production' && !client) return memoryStore.delete(key) ? 1 : 0;
     return (await getRedisClient()).del(key);
+  },
+  async clearLoginAttempts(email) {
+    const suffix = `:${email}`;
+    let deleted = 0;
+    for (const key of memoryStore.keys()) {
+      if (key.startsWith('login:') && key.endsWith(suffix)) {
+        memoryStore.delete(key);
+        deleted += 1;
+      }
+    }
+    if (env.nodeEnv !== 'production' && !client) return deleted;
+
+    const redisClient = await getRedisClient();
+    let cursor = '0';
+    do {
+      const [next, keys] = await redisClient.scan(cursor, 'MATCH', 'login:*', 'COUNT', 100);
+      const matching = keys.filter(key => key.endsWith(suffix));
+      if (matching.length) deleted += await redisClient.del(...matching);
+      cursor = next;
+    } while (cursor !== '0');
+    return deleted;
   }
 };
 
