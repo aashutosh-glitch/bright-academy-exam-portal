@@ -90,7 +90,6 @@ export async function buildApp() { console.log("DEBUG: buildApp started");
   const rateLimitOptions = {
     max: env.globalRateLimitPerMinute,
     timeWindow: '1 minute',
-    skipOnError: true,
     keyGenerator: (req) => req.ip
   };
   if (env.nodeEnv === 'production' && redis.status !== 'ready') {

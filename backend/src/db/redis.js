@@ -107,14 +107,20 @@ export async function connectRedis(logger) {
     return;
   }
 
+  let timeout;
   try {
     await Promise.race([
       redis.connect(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('Redis connection timed out')), 4000))
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('Redis connection timed out')), 4000);
+      })
     ]);
     logger.info('Redis connected');
   } catch (error) {
+    redis.disconnect();
     logger.error({ error }, 'Redis unavailable');
     throw error;
+  } finally {
+    clearTimeout(timeout);
   }
 }
