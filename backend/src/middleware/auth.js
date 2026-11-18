@@ -22,3 +22,20 @@ export function requireRole(...roles) {
 export function requireTeacherOrAdmin() {
   return requireRole('TEACHER', 'ADMIN', 'SUPER_ADMIN');
 }
+
+export function requireAdmin() {
+  return requireRole('ADMIN', 'SUPER_ADMIN');
+}
+
+export function requireSuperAdmin() {
+  return requireRole('SUPER_ADMIN');
+}
+
+export function requireSelfOrAdmin(request) {
+  return async function selfOrAdminGuard(request, userId) {
+    await requireAuth(request);
+    if (request.auth.user.id !== userId && !['ADMIN', 'SUPER_ADMIN'].includes(request.auth.user.role)) {
+      throw forbidden('Insufficient permissions');
+    }
+  };
+}

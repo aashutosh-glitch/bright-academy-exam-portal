@@ -11,3 +11,4 @@ export function validate(schema, input) {
     throw error;
   }
 }
+

@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
-import { requireTeacherOrAdmin } from '../middleware/auth.js';
+import { requireTeacherOrAdmin, requireAdmin, requireSelfOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
-import { badRequest, notFound } from '../utils/errors.js';
+import { badRequest, notFound, forbidden } from '../utils/errors.js';
 import { assertGmailEmail } from '../utils/emailPolicy.js';
 import { assertStrongPassword, hashPassword } from '../utils/security.js';
 import { audit } from '../utils/audit.js';
@@ -49,6 +50,8 @@ function userShape(user) {
     role: user.role,
     status: user.status,
     lastLoginAt: user.lastLoginAt,
+    lastLoginIp: user.lastLoginIp,
+    mfaEnabled: user.mfaEnabled,
     createdAt: user.createdAt,
     studentProfile: user.studentProfile,
     teacherProfile: user.teacherProfile,
@@ -136,6 +139,8 @@ async function createManagedUser(body, actorId, request) {
 }
 
 export async function registerUserRoutes(app, opts={}) {
+  const adminWriteRateLimit = { max: env.adminWriteRateLimitPerMinute, timeWindow: '1 minute' };
+
   app.get(opts.prefix, { preHandler: requireTeacherOrAdmin() }, async (request) => {
     const query = String(request.query?.q || '').trim();
     const role = request.query?.role ? String(request.query.role).toUpperCase() : '';
@@ -171,7 +176,7 @@ export async function registerUserRoutes(app, opts={}) {
     return { sections: sections.map(studentSectionShape) };
   });
 
-  app.post(`${opts.prefix}/sections`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.post(`${opts.prefix}/sections`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(studentSectionSchema, request.body);
     const section = await prisma.studentSection.create({
       data: {
@@ -184,7 +189,7 @@ export async function registerUserRoutes(app, opts={}) {
     return { section: studentSectionShape(section) };
   });
 
-  app.patch(`${opts.prefix}/sections/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.patch(`${opts.prefix}/sections/:id`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(studentSectionSchema.partial(), request.body);
     const existing = await prisma.studentSection.findUnique({ where: { id: request.params.id } });
     if (!existing) throw notFound('Student section not found');
@@ -200,7 +205,7 @@ export async function registerUserRoutes(app, opts={}) {
     return { section: studentSectionShape(section) };
   });
 
-  app.delete(`${opts.prefix}/sections/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.delete(`${opts.prefix}/sections/:id`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const existing = await prisma.studentSection.findUnique({ where: { id: request.params.id } });
     if (!existing) throw notFound('Student section not found');
     await prisma.studentSection.delete({ where: { id: existing.id } });
@@ -208,13 +213,13 @@ export async function registerUserRoutes(app, opts={}) {
     return { ok: true };
   });
 
-  app.post(opts.prefix, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.post(opts.prefix, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(userSchema.extend({ password: z.string().min(10).max(160) }), request.body);
     const user = await createManagedUser(body, request.auth.user.id, request);
     return { user: userShape(user) };
   });
 
-  app.patch(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.patch(`${opts.prefix}/:id`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(userSchema.partial(), request.body);
     const existing = await prisma.user.findUnique({ where: { id: request.params.id } });
     if (!existing) throw notFound('User not found');
@@ -270,7 +275,7 @@ export async function registerUserRoutes(app, opts={}) {
     return { user: userShape(user) };
   });
 
-  app.post(`${opts.prefix}/:id/reset-password`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.post(`${opts.prefix}/:id/reset-password`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(resetPasswordSchema, request.body);
     try { assertStrongPassword(body.password); } catch (error) { throw badRequest(error.message); }
     const user = await prisma.user.update({
@@ -283,7 +288,7 @@ export async function registerUserRoutes(app, opts={}) {
     return { user: userShape(user) };
   });
 
-  app.post(`${opts.prefix}/:id/approve`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.post(`${opts.prefix}/:id/approve`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const existing = await prisma.user.findUnique({ where: { id: request.params.id } });
     if (!existing) throw notFound('User not found');
     if (existing.role !== 'TEACHER') throw badRequest('Only teacher accounts require approval.');
@@ -304,7 +309,7 @@ export async function registerUserRoutes(app, opts={}) {
     return { user: userShape(user) };
   });
 
-  app.post(`${opts.prefix}/:id/force-logout`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.post(`${opts.prefix}/:id/force-logout`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const user = await prisma.user.findUnique({ where: { id: request.params.id } });
     if (!user) throw notFound('User not found');
     await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
@@ -312,7 +317,7 @@ export async function registerUserRoutes(app, opts={}) {
     return { ok: true };
   });
 
-  app.delete(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.delete(`${opts.prefix}/:id`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const existing = await prisma.user.findUnique({
       where: { id: request.params.id },
       include: userInclude()
@@ -338,7 +343,7 @@ export async function registerUserRoutes(app, opts={}) {
     return { ok: true };
   });
 
-  app.post(`${opts.prefix}/bulk`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.post(`${opts.prefix}/bulk`, { preHandler: requireAdmin(), config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (request) => {
     const body = validate(bulkSchema, request.body);
     const created = [];
     const errors = [];

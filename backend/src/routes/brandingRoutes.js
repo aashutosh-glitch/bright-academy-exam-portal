@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { requireTeacherOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
@@ -63,7 +64,7 @@ export const defaultBrandSettings = {
 
 const colorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
 const imageSchema = z.string()
-  .max(1_500_000)
+  .max(env.maxImageDataBytes)
   .refine(value => !value || /^data:image\/(png|jpe?g|webp|svg\+xml);base64,/i.test(value), 'Logo must be PNG, JPG, WEBP, or SVG');
 
 const brandSchema = z.object({
@@ -170,9 +171,11 @@ async function loadBrandSettings() {
 }
 
 export async function registerBrandingRoutes(app, opts={}) {
+  const brandingWriteRateLimit = { max: env.adminWriteRateLimitPerMinute, timeWindow: '1 minute' };
+
   app.get(opts.prefix, async () => ({ branding: await loadBrandSettings() }));
 
-  app.patch(opts.prefix, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.patch(opts.prefix, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: brandingWriteRateLimit } }, async (request) => {
     const current = await loadBrandSettings();
     const body = validate(brandSchema, mergeBrandSettingsUpdate(current, request.body || {}));
     const row = await prisma.brandSetting.upsert({

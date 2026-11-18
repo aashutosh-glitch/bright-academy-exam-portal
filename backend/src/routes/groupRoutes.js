@@ -1,9 +1,12 @@
 import { z } from 'zod';
+import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { badRequest, forbidden, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
+import { normalizeEmail } from '../utils/emailPolicy.js';
+import { assertStudentCanAccessExam } from '../utils/examAccess.js';
 
 const groupSchema = z.object({
   name: z.string().min(2).max(140),
@@ -41,9 +44,7 @@ const groupExamAssignmentSchema = z.object({
   examIds: z.array(z.string().min(1)).max(500).default([])
 });
 
-function normalizeEmail(email) {
-  return String(email || '').trim().toLowerCase();
-}
+
 
 function normalizeCode(code) {
   return String(code || '').trim().toUpperCase().replace(/\s+/g, '-');
@@ -117,26 +118,46 @@ function normalizeAllowedStudents(students=[]) {
 async function replaceAllowedStudents(tx, groupId, students) {
   const normalized = normalizeAllowedStudents(students);
   await tx.groupAllowedStudent.deleteMany({ where: { groupId } });
-  if (!normalized.length) return;
-  await tx.groupAllowedStudent.createMany({
-    data: normalized.map(student => ({
-      groupId,
-      email: student.email,
-      name: student.name
-    })),
-    skipDuplicates: true
-  });
+  if (normalized.length) {
+    await tx.groupAllowedStudent.createMany({
+      data: normalized.map(student => ({
+        groupId,
+        email: student.email,
+        name: student.name
+      })),
+      skipDuplicates: true
+    });
+  }
+  return normalized;
 }
 
-async function assertStudentCanAccessExam(userId, exam) {
-  if (!exam.groupId) return true;
-  const enrollment = await prisma.groupEnrollment.findUnique({
-    where: { groupId_userId: { groupId: exam.groupId, userId } }
+async function syncInviteOnlyEnrollments(tx, groupId, students) {
+  const emails = normalizeAllowedStudents(students).map(student => student.email);
+  const existingEnrollments = await tx.groupEnrollment.findMany({
+    where: { groupId },
+    include: { user: { select: { id: true, email: true } } }
   });
-  if (!enrollment || enrollment.status !== 'ACTIVE') {
-    throw forbidden('You are not enrolled for this exam group');
+  const selectedEmailSet = new Set(emails);
+  const staleEnrollmentIds = existingEnrollments
+    .filter(enrollment => !selectedEmailSet.has(normalizeEmail(enrollment.user?.email)))
+    .map(enrollment => enrollment.id);
+  if (staleEnrollmentIds.length) {
+    await tx.groupEnrollment.deleteMany({ where: { id: { in: staleEnrollmentIds } } });
   }
-  return true;
+  if (!emails.length) return;
+  const users = await tx.user.findMany({
+    where: { role: 'STUDENT', email: { in: emails } },
+    select: { id: true }
+  });
+  if (!users.length) return;
+  await tx.groupEnrollment.createMany({
+    data: users.map(user => ({ groupId, userId: user.id, status: 'ACTIVE' })),
+    skipDuplicates: true
+  });
+  await tx.groupEnrollment.updateMany({
+    where: { groupId, userId: { in: users.map(user => user.id) } },
+    data: { status: 'ACTIVE' }
+  });
 }
 
 async function autoActivateInviteOnlyGroupsForUser(user) {
@@ -157,11 +178,19 @@ async function autoActivateInviteOnlyGroupsForUser(user) {
   });
 }
 
-export { assertStudentCanAccessExam };
-
 export async function registerGroupRoutes(app, opts={}) {
-  app.get(opts.prefix, { preHandler: requireTeacherOrAdmin() }, async () => {
+  const adminWriteRateLimit = { max: env.adminWriteRateLimitPerMinute, timeWindow: '1 minute' };
+  const joinRateLimit = { max: 12, timeWindow: '1 minute' };
+  const assertGroupOwner = (request, group) => {
+    if (!group) throw notFound('Access group not found');
+    if (group.createdById !== request.auth.user.id && !['ADMIN', 'SUPER_ADMIN'].includes(request.auth.user.role)) {
+      throw forbidden('Insufficient permissions');
+    }
+  };
+
+  app.get(opts.prefix, { preHandler: requireTeacherOrAdmin() }, async (request) => {
     const groups = await prisma.examGroup.findMany({
+      where: ['ADMIN', 'SUPER_ADMIN'].includes(request.auth.user.role) ? {} : { createdById: request.auth.user.id },
       include: {
         allowedStudents: { orderBy: { email: 'asc' } },
         enrollments: { include: { user: { select: enrollmentUserSelect } }, orderBy: { joinedAt: 'desc' } },
@@ -195,7 +224,7 @@ export async function registerGroupRoutes(app, opts={}) {
     };
   });
 
-  app.post(opts.prefix, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.post(opts.prefix, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(groupWriteSchema, request.body);
     const accessCode = normalizeCode(body.accessCode || generateAccessCode(body.name));
     const existing = await prisma.examGroup.findUnique({ where: { accessCode } });
@@ -210,17 +239,18 @@ export async function registerGroupRoutes(app, opts={}) {
           createdById: request.auth.user.id
         }
       });
-      if (Array.isArray(body.students)) await replaceAllowedStudents(tx, created.id, body.students);
+      const students = Array.isArray(body.students) ? await replaceAllowedStudents(tx, created.id, body.students) : [];
+      if (body.accessMode === 'INVITE_ONLY') await syncInviteOnlyEnrollments(tx, created.id, students);
       return tx.examGroup.findUnique({ where: { id: created.id }, include: groupInclude });
     });
     await audit({ actorId: request.auth.user.id, action: 'GROUP_CREATED', entityType: 'ExamGroup', entityId: group.id, request, after: group });
     return { group: groupShape(group) };
   });
 
-  app.patch(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.patch(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(groupWriteSchema.partial(), request.body);
     const existing = await prisma.examGroup.findUnique({ where: { id: request.params.id } });
-    if (!existing) throw notFound('Access group not found');
+    assertGroupOwner(request, existing);
     const data = {};
     if (body.name !== undefined) data.name = body.name.trim();
     if (body.description !== undefined) data.description = body.description.trim() || null;
@@ -236,26 +266,33 @@ export async function registerGroupRoutes(app, opts={}) {
         where: { id: request.params.id },
         data
       });
-      if (Array.isArray(body.students)) await replaceAllowedStudents(tx, request.params.id, body.students);
+      const students = Array.isArray(body.students)
+        ? await replaceAllowedStudents(tx, request.params.id, body.students)
+        : await tx.groupAllowedStudent.findMany({ where: { groupId: request.params.id }, select: { email: true, name: true } });
+      const nextMode = body.accessMode || existing.accessMode;
+      if (nextMode === 'INVITE_ONLY') await syncInviteOnlyEnrollments(tx, request.params.id, students);
       return tx.examGroup.findUnique({ where: { id: request.params.id }, include: groupInclude });
     });
     await audit({ actorId: request.auth.user.id, action: 'GROUP_UPDATED', entityType: 'ExamGroup', entityId: group.id, request, before: existing, after: group });
     return { group: groupShape(group) };
   });
 
-  app.delete(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.delete(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const existing = await prisma.examGroup.findUnique({ where: { id: request.params.id } });
-    if (!existing) throw notFound('Access group not found');
+    assertGroupOwner(request, existing);
     await prisma.examGroup.delete({ where: { id: existing.id } });
     await audit({ actorId: request.auth.user.id, action: 'GROUP_DELETED', entityType: 'ExamGroup', entityId: existing.id, severity: 'WARNING', request, before: existing });
     return { ok: true };
   });
 
-  app.put(`${opts.prefix}/:id/allowed-students`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.put(`${opts.prefix}/:id/allowed-students`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(allowedStudentsSchema, request.body);
     const group = await prisma.examGroup.findUnique({ where: { id: request.params.id } });
-    if (!group) throw notFound('Access group not found');
-    await prisma.$transaction(async (tx) => replaceAllowedStudents(tx, group.id, body.students));
+    assertGroupOwner(request, group);
+    await prisma.$transaction(async (tx) => {
+      const students = await replaceAllowedStudents(tx, group.id, body.students);
+      if (group.accessMode === 'INVITE_ONLY') await syncInviteOnlyEnrollments(tx, group.id, students);
+    });
     const updated = await prisma.examGroup.findUnique({
       where: { id: group.id },
       include: groupInclude
@@ -264,19 +301,26 @@ export async function registerGroupRoutes(app, opts={}) {
     return { group: groupShape(updated) };
   });
 
-  app.put(`${opts.prefix}/:id/exams`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.put(`${opts.prefix}/:id/exams`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(groupExamAssignmentSchema, request.body);
     const group = await prisma.examGroup.findUnique({ where: { id: request.params.id } });
-    if (!group) throw notFound('Access group not found');
+    assertGroupOwner(request, group);
     const examIds = [...new Set(body.examIds)];
     if (examIds.length) {
-      const existingExamCount = await prisma.exam.count({ where: { id: { in: examIds } } });
-      if (existingExamCount !== examIds.length) throw badRequest('One or more selected exams were not found');
+      const exams = await prisma.exam.findMany({
+        where: { id: { in: examIds } },
+        select: { id: true, createdById: true }
+      });
+      if (exams.length !== examIds.length) throw badRequest('One or more selected exams were not found');
+      if (!['ADMIN', 'SUPER_ADMIN'].includes(request.auth.user.role) && exams.some(exam => exam.createdById !== request.auth.user.id)) {
+        throw forbidden('Insufficient permissions');
+      }
     }
     const updated = await prisma.$transaction(async (tx) => {
       await tx.exam.updateMany({
         where: {
           groupId: group.id,
+          ...(!['ADMIN', 'SUPER_ADMIN'].includes(request.auth.user.role) ? { createdById: request.auth.user.id } : {}),
           ...(examIds.length ? { id: { notIn: examIds } } : {})
         },
         data: { groupId: null }
@@ -300,10 +344,10 @@ export async function registerGroupRoutes(app, opts={}) {
     return { group: groupShape(updated) };
   });
 
-  app.post(`${opts.prefix}/:id/enrollments`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.post(`${opts.prefix}/:id/enrollments`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(inviteStudentSchema, request.body);
     const group = await prisma.examGroup.findUnique({ where: { id: request.params.id } });
-    if (!group) throw notFound('Access group not found');
+    assertGroupOwner(request, group);
     const email = normalizeEmail(body.email);
     const user = await prisma.user.findUnique({ where: { email } });
     const updated = await prisma.$transaction(async (tx) => {
@@ -337,13 +381,14 @@ export async function registerGroupRoutes(app, opts={}) {
     };
   });
 
-  app.patch(`${opts.prefix}/:groupId/enrollments/:enrollmentId`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.patch(`${opts.prefix}/:groupId/enrollments/:enrollmentId`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(enrollmentStatusSchema, request.body);
     const enrollment = await prisma.groupEnrollment.findUnique({
       where: { id: request.params.enrollmentId },
       include: { group: true, user: { select: enrollmentUserSelect } }
     });
     if (!enrollment || enrollment.groupId !== request.params.groupId) throw notFound('Enrollment request not found');
+    assertGroupOwner(request, enrollment.group);
     const updated = await prisma.groupEnrollment.update({
       where: { id: enrollment.id },
       data: { status: body.status }
@@ -364,7 +409,7 @@ export async function registerGroupRoutes(app, opts={}) {
     return { group: groupShape(group) };
   });
 
-  app.post(`${opts.prefix}/join`, { preHandler: requireAuth }, async (request) => {
+  app.post(`${opts.prefix}/join`, { preHandler: requireAuth, config: { rateLimit: joinRateLimit } }, async (request) => {
     if (request.auth.user.role !== 'STUDENT') throw forbidden('Only students can join exam groups');
     const body = validate(joinSchema, request.body);
     const accessCode = normalizeCode(body.accessCode);

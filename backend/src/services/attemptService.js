@@ -13,28 +13,35 @@ export function isActiveAttempt(status) {
 }
 
 export async function finalizeAttempt(attemptId, status='SUBMITTED', now=new Date()) {
-  const attempt = await prisma.examAttempt.findUnique({
-    where: { id: attemptId },
-    include: {
-      answers: true,
-      exam: { include: { questions: true } }
+  return prisma.$transaction(async tx => {
+    const claimed = await tx.examAttempt.updateMany({
+      where: { id: attemptId, status: { in: ACTIVE_STATUSES } },
+      data: { status, submittedAt: now, lastHeartbeatAt: now }
+    });
+    if (!claimed.count) {
+      return tx.examAttempt.findUnique({ where: { id: attemptId }, include: { answers: true } });
     }
-  });
-  if (!attempt) return null;
-  if (isTerminalAttempt(attempt.status)) return attempt;
 
-  const score = gradeAttempt(attempt.exam, attempt.answers);
-  const submitted = { ...attempt, submittedAt: now, score };
-  const submissionHash = createSubmissionHash({ attempt: submitted, answers: attempt.answers, score });
+    const attempt = await tx.examAttempt.findUnique({
+      where: { id: attemptId },
+      include: {
+        answers: true,
+        exam: { include: { questions: true } }
+      }
+    });
+    if (!attempt) return attempt;
 
-  await prisma.examAttempt.updateMany({
-    where: { id: attempt.id, status: { in: ACTIVE_STATUSES } },
-    data: { status, submittedAt: now, score, submissionHash, lastHeartbeatAt: now }
-  });
-
-  return prisma.examAttempt.findUnique({
-    where: { id: attempt.id },
-    include: { answers: true }
+    const score = gradeAttempt(attempt.exam, attempt.answers);
+    const submissionHash = createSubmissionHash({
+      attempt: { ...attempt, submittedAt: now, score },
+      answers: attempt.answers,
+      score
+    });
+    return tx.examAttempt.update({
+      where: { id: attemptId },
+      data: { score, submissionHash },
+      include: { answers: true }
+    });
   });
 }
 

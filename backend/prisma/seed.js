@@ -1,4 +1,4 @@
-import argon2 from 'argon2';
+import { hashPassword } from '../src/utils/security.js';
 import { PrismaClient, UserRole } from '@prisma/client';
 
 const prisma = new PrismaClient();
@@ -19,7 +19,7 @@ async function main() {
   const studentPassword = requiredSeedEnv('SEED_STUDENT_PASSWORD');
   const studentName = process.env.SEED_STUDENT_NAME || 'Priya Thapa';
 
-  const adminPasswordHash = await argon2.hash(adminPassword);
+  const adminPasswordHash = await hashPassword(adminPassword);
   await prisma.user.upsert({
     where: { email: adminEmail },
     update: { name: adminName, role: UserRole.ADMIN, passwordHash: adminPasswordHash },
@@ -32,7 +32,7 @@ async function main() {
     }
   });
 
-  const studentPasswordHash = await argon2.hash(studentPassword);
+  const studentPasswordHash = await hashPassword(studentPassword);
   await prisma.user.upsert({
     where: { email: studentEmail },
     update: { name: studentName, role: UserRole.STUDENT, passwordHash: studentPasswordHash },

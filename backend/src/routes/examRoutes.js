@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { badRequest, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
+import { assertTeacherOwnsExam } from '../utils/examAccess.js';
 
 const examSchema = z.object({
   title: z.string().min(3).max(180),
@@ -61,6 +63,11 @@ function examPublicShape(exam, includeKeys=false) {
 }
 
 export async function registerExamRoutes(app, opts={}) {
+  const adminWriteRateLimit = { max: env.adminWriteRateLimitPerMinute, timeWindow: '1 minute' };
+  const examOwnerWhere = (request) => ['ADMIN', 'SUPER_ADMIN'].includes(request.auth.user.role)
+    ? {}
+    : { createdById: request.auth.user.id };
+
   app.get(opts.prefix, { preHandler: requireAuth }, async (request) => {
     const isStaff = ['TEACHER', 'ADMIN', 'SUPER_ADMIN'].includes(request.auth.user.role);
     const studentExamAccess = {
@@ -79,7 +86,7 @@ export async function registerExamRoutes(app, opts={}) {
       ]
     };
     const exams = await prisma.exam.findMany({
-      where: isStaff ? {} : {
+      where: isStaff ? examOwnerWhere(request) : {
         AND: [
           { status: 'PUBLISHED' },
           studentExamAccess,
@@ -100,7 +107,7 @@ export async function registerExamRoutes(app, opts={}) {
     return { exams: exams.map(exam => examPublicShape(exam, isStaff)) };
   });
 
-  app.post(opts.prefix, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.post(opts.prefix, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(examSchema, request.body);
     const startAt = new Date(body.startAt);
     const endAt = new Date(body.endAt);
@@ -150,10 +157,10 @@ export async function registerExamRoutes(app, opts={}) {
     return { exam };
   });
 
-  app.patch(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.patch(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(examSchema.partial(), request.body);
     const existing = await prisma.exam.findUnique({ where: { id: request.params.id } });
-    if (!existing) throw notFound('Exam not found');
+    assertTeacherOwnsExam(request.auth.user, existing);
     const startAt = body.startAt ? new Date(body.startAt) : existing.startAt;
     const endAt = body.endAt ? new Date(body.endAt) : existing.endAt;
     assertReasonableExamDates(startAt, endAt);
@@ -177,15 +184,17 @@ export async function registerExamRoutes(app, opts={}) {
     return { exam };
   });
 
-  app.delete(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.delete(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const existing = await prisma.exam.findUnique({ where: { id: request.params.id } });
-    if (!existing) throw notFound('Exam not found');
+    assertTeacherOwnsExam(request.auth.user, existing);
     await prisma.exam.delete({ where: { id: request.params.id } });
     await audit({ actorId: request.auth.user.id, action: 'EXAM_DELETED', entityType: 'Exam', entityId: existing.id, severity: 'WARNING', request, before: existing });
     return { ok: true };
   });
 
-  app.post(`${opts.prefix}/:id/publish`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.post(`${opts.prefix}/:id/publish`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+    const existing = await prisma.exam.findUnique({ where: { id: request.params.id } });
+    assertTeacherOwnsExam(request.auth.user, existing);
     const questionCount = await prisma.question.count({ where: { examId: request.params.id } });
     if (!questionCount) throw badRequest('Add at least one question before publishing');
     const exam = await prisma.exam.update({
@@ -195,4 +204,7 @@ export async function registerExamRoutes(app, opts={}) {
     await audit({ actorId: request.auth.user.id, action: 'EXAM_PUBLISHED', entityType: 'Exam', entityId: exam.id, request });
     return { exam };
   });
+
+
 }
+

@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { badRequest, forbidden, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
 import { autoSubmitExpiredAttempts, finalizeAttempt, isTerminalAttempt } from '../services/attemptService.js';
-import { assertStudentCanAccessExam } from './groupRoutes.js';
+import { assertStudentCanAccessExam, assertTeacherOwnsExam } from '../utils/examAccess.js';
 
 const answerSaveSchema = z.object({
   answers: z.array(z.object({
@@ -152,6 +153,8 @@ function staffAttemptShape(attempt) {
 }
 
 export async function registerAttemptRoutes(app, opts={}) {
+  const attemptWriteRateLimit = { max: env.answerSaveRateLimitPerMinute, timeWindow: '1 minute' };
+
   app.get(`${opts.prefix}/attempts/mine`, { preHandler: requireAuth }, async (request) => {
     assertStudent(request);
     await autoSubmitExpiredAttempts({ userId: request.auth.user.id });
@@ -169,6 +172,7 @@ export async function registerAttemptRoutes(app, opts={}) {
   app.get(`${opts.prefix}/exams/:examId/attempts`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
     const exam = await prisma.exam.findUnique({ where: { id: request.params.examId } });
     if (!exam) throw notFound('Exam not found');
+    assertTeacherOwnsExam(request.auth.user, exam);
     await autoSubmitExpiredAttempts({ examId: exam.id });
     const attempts = await prisma.examAttempt.findMany({
       where: { examId: exam.id },
@@ -183,7 +187,7 @@ export async function registerAttemptRoutes(app, opts={}) {
     return { attempts: attempts.map(staffAttemptShape) };
   });
 
-  app.post(`${opts.prefix}/exams/:examId/start`, { preHandler: requireAuth }, async (request) => {
+  app.post(`${opts.prefix}/exams/:examId/start`, { preHandler: requireAuth, config: { rateLimit: attemptWriteRateLimit } }, async (request) => {
     assertStudent(request);
     const now = new Date();
     const exam = await prisma.exam.findUnique({
@@ -255,7 +259,7 @@ export async function registerAttemptRoutes(app, opts={}) {
     };
   });
 
-  app.patch(`${opts.prefix}/attempts/:attemptId/answers`, { preHandler: requireAuth }, async (request) => {
+  app.patch(`${opts.prefix}/attempts/:attemptId/answers`, { preHandler: requireAuth, config: { rateLimit: attemptWriteRateLimit } }, async (request) => {
     assertStudent(request);
     const body = validate(answerSaveSchema, request.body);
     const attempt = await prisma.examAttempt.findUnique({
@@ -271,22 +275,24 @@ export async function registerAttemptRoutes(app, opts={}) {
     }
 
     validateAttemptAnswers(attempt.exam.questions, body.answers);
-    for (const answer of body.answers) {
-      await prisma.attemptAnswer.upsert({
-        where: { attemptId_questionId: { attemptId: attempt.id, questionId: answer.questionId } },
-        create: { attemptId: attempt.id, questionId: answer.questionId, selected: answer.selected },
-        update: { selected: answer.selected, savedAt: new Date() }
+    await prisma.$transaction(async tx => {
+      const claimed = await tx.examAttempt.updateMany({
+        where: { id: attempt.id, userId: request.auth.user.id, status: 'IN_PROGRESS' },
+        data: { lastHeartbeatAt: now }
       });
-    }
-
-    await prisma.examAttempt.update({
-      where: { id: attempt.id },
-      data: { status: 'IN_PROGRESS', lastHeartbeatAt: now }
+      if (!claimed.count) throw forbidden('Attempt is locked');
+      for (const answer of body.answers) {
+        await tx.attemptAnswer.upsert({
+          where: { attemptId_questionId: { attemptId: attempt.id, questionId: answer.questionId } },
+          create: { attemptId: attempt.id, questionId: answer.questionId, selected: answer.selected },
+          update: { selected: answer.selected, savedAt: now }
+        });
+      }
     });
     return { ok: true, savedAt: now.toISOString() };
   });
 
-  app.post(`${opts.prefix}/attempts/:attemptId/submit`, { preHandler: requireAuth }, async (request) => {
+  app.post(`${opts.prefix}/attempts/:attemptId/submit`, { preHandler: requireAuth, config: { rateLimit: attemptWriteRateLimit } }, async (request) => {
     assertStudent(request);
     const attempt = await prisma.examAttempt.findUnique({
       where: { id: request.params.attemptId },
@@ -305,4 +311,5 @@ export async function registerAttemptRoutes(app, opts={}) {
     }
     return { attempt: updated };
   });
+
 }

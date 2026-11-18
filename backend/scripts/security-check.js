@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { PrismaClient, UserRole } from '@prisma/client';
 import { hashPassword } from '../src/utils/security.js';
+import { createSubmissionHash } from '../src/services/gradingService.js';
 
 const prisma = new PrismaClient();
 
@@ -15,10 +16,13 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const CSRF_EXEMPT_PATHS = new Set(['/auth/login', '/auth/register']);
 const state = {
   teacher: null,
+  otherTeacher: null,
   studentA: null,
   studentB: null,
   exam: null,
   question: null,
+  group: null,
+  enrollment: null,
   attempt: null
 };
 
@@ -83,9 +87,9 @@ async function setup() {
   const passwordHash = await hashPassword(password);
   state.teacher = await prisma.user.create({
     data: {
-      email: `${runId}.teacher@gmail.com`,
-      name: 'Security Teacher',
-      role: UserRole.TEACHER,
+      email: `${runId}.admin@gmail.com`,
+      name: 'Security Admin',
+      role: UserRole.ADMIN,
       passwordHash,
       teacherProfile: { create: { department: 'Security QA' } }
     }
@@ -97,6 +101,15 @@ async function setup() {
       role: UserRole.STUDENT,
       passwordHash,
       studentProfile: { create: { className: 'Security', section: 'A' } }
+    }
+  });
+  state.otherTeacher = await prisma.user.create({
+    data: {
+      email: `${runId}.other-teacher@gmail.com`,
+      name: 'Security Other Teacher',
+      role: UserRole.TEACHER,
+      passwordHash,
+      teacherProfile: { create: { department: 'Security QA' } }
     }
   });
   state.studentB = await prisma.user.create({
@@ -135,15 +148,26 @@ async function setup() {
       sortOrder: 1
     }
   });
+  state.group = await prisma.examGroup.create({
+    data: {
+      name: 'Security Check Group',
+      accessCode: `SEC-${runId.toUpperCase()}`,
+      createdById: state.teacher.id
+    }
+  });
+  state.enrollment = await prisma.groupEnrollment.create({
+    data: { groupId: state.group.id, userId: state.studentA.id, status: 'PENDING' }
+  });
 }
 
 async function runChecks() {
   const teacherCookie = await login(state.teacher.email);
+  const otherTeacherCookie = await login(state.otherTeacher.email);
   const studentACookie = await login(state.studentA.email);
   const studentBCookie = await login(state.studentB.email);
 
   await expectStatus('unauthenticated exams blocked', 403, request('/exams'));
-  await expectStatus('public staff registration blocked', 403, request('/auth/register', {
+  const pendingTeacher = await expectStatus('public staff registration requires approval', 200, request('/auth/register', {
     method: 'POST',
     body: JSON.stringify({
       name: 'Bad Teacher',
@@ -152,6 +176,8 @@ async function runChecks() {
       role: 'TEACHER'
     })
   }));
+  assert(pendingTeacher.data.pending === true, 'public teacher registration did not require approval');
+  assert(pendingTeacher.data.user?.status === 'PENDING', 'public teacher registration did not create a pending account');
 
   await expectStatus('student cannot list users', 403, request('/users', {}, studentACookie));
   await expectStatus('student cannot create exams', 403, request('/exams', {
@@ -219,18 +245,98 @@ async function runChecks() {
     method: 'PATCH',
     body: JSON.stringify({ reviewEnabled: true })
   }, teacherCookie));
-  await expectStatus('student A can submit own attempt', 200, request(`/attempts/${state.attempt.id}/submit`, {
+  const otherTeacherExams = await expectStatus('other teacher can list own exams', 200, request('/exams', {}, otherTeacherCookie));
+  assert(!otherTeacherExams.data.exams.some(exam => exam.id === state.exam.id), 'teacher exam list exposed another teacher exam');
+  await expectStatus('other teacher cannot edit another teacher exam', 403, request(`/exams/${state.exam.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ title: 'Unauthorized change' })
+  }, otherTeacherCookie));
+  await expectStatus('other teacher cannot add questions to another teacher exam', 403, request(`/exams/${state.exam.id}/questions`, {
     method: 'POST',
-    body: JSON.stringify({})
+    body: JSON.stringify({ type: 'SINGLE', text: 'Unauthorized question?', options: { A: 'One', B: 'Two' }, correctKeys: ['A'] })
+  }, otherTeacherCookie));
+  await expectStatus('other teacher cannot change review settings', 403, request(`/exams/${state.exam.id}/review-settings`, {
+    method: 'PATCH',
+    body: JSON.stringify({ reviewEnabled: false })
+  }, otherTeacherCookie));
+  const otherTeacherGroups = await expectStatus('other teacher can list own groups', 200, request('/groups', {}, otherTeacherCookie));
+  assert(!otherTeacherGroups.data.groups.some(group => group.id === state.group.id), 'teacher group list exposed another teacher group');
+  await expectStatus('other teacher cannot edit another teacher group', 403, request(`/groups/${state.group.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ name: 'Unauthorized group change' })
+  }, otherTeacherCookie));
+  await expectStatus('other teacher cannot delete another teacher group', 403, request(`/groups/${state.group.id}`, {
+    method: 'DELETE'
+  }, otherTeacherCookie));
+  await expectStatus('other teacher cannot change another teacher group allowlist', 403, request(`/groups/${state.group.id}/allowed-students`, {
+    method: 'PUT',
+    body: JSON.stringify({ students: [] })
+  }, otherTeacherCookie));
+  await expectStatus('other teacher cannot reassign another teacher group exams', 403, request(`/groups/${state.group.id}/exams`, {
+    method: 'PUT',
+    body: JSON.stringify({ examIds: [] })
+  }, otherTeacherCookie));
+  await expectStatus('other teacher cannot enroll students in another teacher group', 403, request(`/groups/${state.group.id}/enrollments`, {
+    method: 'POST',
+    body: JSON.stringify({ email: state.studentB.email })
+  }, otherTeacherCookie));
+  await expectStatus('other teacher cannot change another teacher group enrollment', 403, request(`/groups/${state.group.id}/enrollments/${state.enrollment.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status: 'ACTIVE' })
+  }, otherTeacherCookie));
+  await expectStatus('other teacher cannot read another teacher attempts', 403, request(`/exams/${state.exam.id}/attempts`, {}, otherTeacherCookie));
+  await expectStatus('other teacher cannot read another teacher proctor feed', 403, request(`/exams/${state.exam.id}/proctor-feed`, {}, otherTeacherCookie));
+  const [raceSave, raceSubmit] = await Promise.all([
+    request(`/attempts/${state.attempt.id}/answers`, {
+      method: 'PATCH',
+      body: JSON.stringify({ answers: [{ questionId: state.question.id, selected: ['B'] }] })
+    }, studentACookie),
+    request(`/attempts/${state.attempt.id}/submit`, { method: 'POST', body: JSON.stringify({}) }, studentACookie)
+  ]);
+  assert([200, 403].includes(raceSave.status), `concurrent answer save returned ${raceSave.status}`);
+  assert(raceSubmit.status === 200, `concurrent submit returned ${raceSubmit.status}`);
+  const finalized = await prisma.examAttempt.findUnique({
+    where: { id: state.attempt.id },
+    include: { answers: true }
+  });
+  assert(finalized.status === 'SUBMITTED', 'concurrent submit did not finalize the attempt');
+  const savedAnswer = finalized.answers.find(answer => answer.questionId === state.question.id)?.selected?.[0];
+  assert(['A', 'B'].includes(savedAnswer), 'final attempt has no saved answer');
+  assert(finalized.score === (savedAnswer === 'A' ? 1 : 0), 'final score does not match the saved answer');
+  assert(finalized.submissionHash === createSubmissionHash({
+    attempt: finalized,
+    answers: finalized.answers,
+    score: finalized.score
+  }), 'final submission hash does not match the finalized attempt');
+  await expectStatus('student cannot change answers after submission', 403, request(`/attempts/${state.attempt.id}/answers`, {
+    method: 'PATCH',
+    body: JSON.stringify({ answers: [{ questionId: state.question.id, selected: savedAnswer === 'A' ? ['B'] : ['A'] }] })
   }, studentACookie));
+  const unchanged = await prisma.examAttempt.findUnique({
+    where: { id: state.attempt.id },
+    include: { answers: true }
+  });
+  assert(unchanged.submissionHash === finalized.submissionHash, 'late answer save changed the submission hash');
+  assert(unchanged.answers.find(answer => answer.questionId === state.question.id)?.selected?.[0] === savedAnswer, 'late answer save changed the submitted answer');
+  await expectStatus('teacher can disable review', 200, request(`/exams/${state.exam.id}/review-settings`, {
+    method: 'PATCH',
+    body: JSON.stringify({ reviewEnabled: false })
+  }, teacherCookie));
+  await expectStatus('student cannot review after review is disabled', 403, request(`/exams/${state.exam.id}/review`, {}, studentACookie));
+  await expectStatus('teacher can re-enable review', 200, request(`/exams/${state.exam.id}/review-settings`, {
+    method: 'PATCH',
+    body: JSON.stringify({ reviewEnabled: true })
+  }, teacherCookie));
   const review = await expectStatus('student A can review own submitted attempt when enabled', 200, request(`/exams/${state.exam.id}/review`, {}, studentACookie));
   assert(review.data.attempt?.userId === state.studentA.id, 'student review returned the wrong attempt');
+  assert(review.data.attempt?.answers?.[0]?.selected?.[0] === 'A', 'answer changed after submission');
 
   await expectStatus('teacher can list users', 200, request('/users', {}, teacherCookie));
   await expectStatus('teacher can read audit logs', 200, request('/audit-logs?limit=5', {}, teacherCookie));
 }
 
 async function cleanup() {
+  if (state.group) await prisma.examGroup.delete({ where: { id: state.group.id } });
   await prisma.exam.deleteMany({ where: { title: { startsWith: `Security Check ${runId}` } } });
   await prisma.user.deleteMany({ where: { email: { contains: `${runId}.` } } });
 }
@@ -239,7 +345,7 @@ async function main() {
   try {
     await setup();
     await runChecks();
-    console.log(JSON.stringify({ ok: true, runId, checks: 24 }, null, 2));
+    console.log(JSON.stringify({ ok: true, runId, checks: 38 }, null, 2));
   } finally {
     await cleanup();
   }

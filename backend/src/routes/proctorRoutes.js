@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
-import { forbidden, notFound } from '../utils/errors.js';
+import { badRequest, forbidden, notFound } from '../utils/errors.js';
 import { autoSubmitExpiredAttempts, finalizeAttempt, isActiveAttempt, isTerminalAttempt } from '../services/attemptService.js';
+import { assertTeacherOwnsExam } from '../utils/examAccess.js';
 
 const eventSchema = z.object({
   type: z.string().min(2).max(80),
@@ -55,6 +57,14 @@ function isReviewEvent(type='') {
   return String(type || '').toUpperCase().startsWith('REVIEW_');
 }
 
+function assertMetadataSize(metadata, label='metadata') {
+  if (!metadata) return;
+  const size = Buffer.byteLength(JSON.stringify(metadata), 'utf8');
+  if (size > env.maxProctorMetadataBytes) {
+    throw badRequest(`${label} is too large`);
+  }
+}
+
 function clampViolationLimit(value) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return 3;
@@ -83,9 +93,13 @@ async function loadActiveAttempts(where={}) {
 }
 
 export async function registerProctorRoutes(app, opts={}) {
-  app.post(`${opts.prefix}/attempts/:attemptId/proctor-heartbeat`, { preHandler: requireAuth }, async (request) => {
+  const heartbeatRateLimit = { max: env.proctorHeartbeatRateLimitPerMinute, timeWindow: '1 minute' };
+  const eventRateLimit = { max: env.proctorEventRateLimitPerMinute, timeWindow: '1 minute' };
+
+  app.post(`${opts.prefix}/attempts/:attemptId/proctor-heartbeat`, { preHandler: requireAuth, config: { rateLimit: heartbeatRateLimit } }, async (request) => {
     if (request.auth.user.role !== 'STUDENT') throw forbidden('Only students can emit proctor heartbeats');
     const body = validate(heartbeatSchema, request.body || {});
+    assertMetadataSize(body.metadata, 'Heartbeat metadata');
     const attempt = await prisma.examAttempt.findUnique({
       where: { id: request.params.attemptId },
       include: { exam: { select: { timerEnabled: true } } }
@@ -115,9 +129,10 @@ export async function registerProctorRoutes(app, opts={}) {
     return { ok: true, lastHeartbeatAt: updated.lastHeartbeatAt };
   });
 
-  app.post(`${opts.prefix}/attempts/:attemptId/proctor-events`, { preHandler: requireAuth }, async (request) => {
+  app.post(`${opts.prefix}/attempts/:attemptId/proctor-events`, { preHandler: requireAuth, config: { rateLimit: eventRateLimit } }, async (request) => {
     if (request.auth.user.role !== 'STUDENT') throw forbidden('Only students can emit proctor events');
     const body = validate(eventSchema, request.body);
+    assertMetadataSize(body.metadata, 'Proctor event metadata');
     const attempt = await prisma.examAttempt.findUnique({
       where: { id: request.params.attemptId },
       include: { exam: { select: { timerEnabled: true } } }
@@ -164,13 +179,16 @@ export async function registerProctorRoutes(app, opts={}) {
     return { event, autoSubmitted };
   });
 
-  app.get(`${opts.prefix}/proctor-feed`, { preHandler: requireTeacherOrAdmin() }, async () => {
-    await autoSubmitExpiredAttempts();
-    const attempts = await loadActiveAttempts();
+  app.get(`${opts.prefix}/proctor-feed`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const where = ['ADMIN', 'SUPER_ADMIN'].includes(request.auth.user.role) ? {} : { exam: { is: { createdById: request.auth.user.id } } };
+    await autoSubmitExpiredAttempts(where);
+    const attempts = await loadActiveAttempts(where);
     return { attempts: attempts.map(proctorAttemptShape) };
   });
 
   app.get(`${opts.prefix}/exams/:examId/proctor-feed`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const exam = await prisma.exam.findUnique({ where: { id: request.params.examId } });
+    assertTeacherOwnsExam(request.auth.user, exam);
     await autoSubmitExpiredAttempts({ examId: request.params.examId });
     const attempts = await loadActiveAttempts({ examId: request.params.examId });
     return { attempts: attempts.map(proctorAttemptShape) };

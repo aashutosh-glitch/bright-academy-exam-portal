@@ -19,6 +19,7 @@ import { registerAuditRoutes } from './routes/auditRoutes.js';
 import { registerBrandingRoutes } from './routes/brandingRoutes.js';
 import { registerHealthRoutes } from './routes/healthRoutes.js';
 import { registerProctorSocket } from './websocket/proctorSocket.js';
+import { registerWebhookRoutes } from './routes/webhookRoutes.js';
 
 const require = createRequire(import.meta.url);
 const Fastify = require('fastify');
@@ -28,17 +29,20 @@ const helmet = require('@fastify/helmet');
 const rateLimit = require('@fastify/rate-limit');
 const websocket = require('@fastify/websocket');
 
-export async function buildApp() {
+export async function buildApp() { console.log("DEBUG: buildApp started");
   const app = Fastify({
     logger: {
-      level: env.nodeEnv === 'development' ? 'info' : 'warn'
+      level: env.nodeEnv === 'development' ? 'info' : 'warn',
+      redact: ['req.headers.authorization', 'req.headers.cookie', 'req.cookies.*', 'req.body.password', 'req.body.mfaCode', 'req.body.currentPassword', 'req.body.newPassword']
     },
+    bodyLimit: env.maxRequestBodyBytes,
     trustProxy: env.nodeEnv === 'production',
     genReqId: () => crypto.randomUUID()
   });
 
-  await connectRedis(app.log);
+  console.log("DEBUG: Connecting Redis..."); await connectRedis(app.log); console.log("DEBUG: Redis connected.");
 
+  // Security headers with Helmet
   await app.register(helmet, {
     contentSecurityPolicy: env.nodeEnv === 'production' ? {
       directives: {
@@ -46,36 +50,87 @@ export async function buildApp() {
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", 'https://fonts.googleapis.com', "'unsafe-inline'"],
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-        imgSrc: ["'self'", 'data:'],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        mediaSrc: ["'self'", 'data:', 'blob:'],
         connectSrc: ["'self'", ...env.frontendOrigins],
-        frameAncestors: ["'none'"]
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'none'"],
+        upgradeInsecureRequests: []
       }
     } : false,
-    hsts: env.nodeEnv === 'production'
+    hsts: env.nodeEnv === 'production' ? { maxAge: 31536000, includeSubDomains: true, preload: true } : false,
+    noSniff: true,
+    xssFilter: true,
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    frameguard: { action: 'deny' },
+    hidePoweredBy: true,
+    ieNoOpen: true,
+    dnsPrefetchControl: { allow: false },
+    permittedCrossDomainPolicies: { permittedPolicies: 'none' }
   });
+
+  // CORS with strict origin checking
   await app.register(cors, {
     origin(origin, callback) {
       if (!origin && env.nodeEnv !== 'production') return callback(null, true);
       if (env.frontendOrigins.includes(origin)) return callback(null, true);
-      return callback(null, false);
+      return callback(new Error('CORS origin not allowed'), false);
     },
     methods: ['GET', 'HEAD', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    credentials: true
+    credentials: true,
+    maxAge: 86400
   });
+
+  // Signed cookies
   await app.register(cookie, { secret: env.sessionSecret });
+
+  // Rate limiting
   const rateLimitOptions = {
     max: env.globalRateLimitPerMinute,
     timeWindow: '1 minute',
-    skipOnError: true
+    skipOnError: true,
+    keyGenerator: (req) => req.ip
   };
-  if (env.nodeEnv === 'production' && redis.status === 'ready') rateLimitOptions.redis = await getRedisClient();
+  if (env.nodeEnv === 'production' && redis.status !== 'ready') {
+    throw new Error('Redis must be ready before starting in production');
+  }
+  if (env.nodeEnv === 'production' && redis.status === 'ready') {
+    rateLimitOptions.redis = await getRedisClient();
+  }
   await app.register(rateLimit, rateLimitOptions);
+
   await app.register(websocket);
 
+  // Security headers on every response
+  app.addHook('onRequest', async (_request, reply) => {
+    reply.header('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), serial=(), clipboard-read=(), clipboard-write=(self)');
+    reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('X-Frame-Options', 'DENY');
+    reply.header('X-XSS-Protection', '1; mode=block');
+    reply.header('Cross-Origin-Opener-Policy', 'same-origin');
+    reply.header('Cross-Origin-Resource-Policy', 'same-origin');
+    reply.header('Cross-Origin-Embedder-Policy', 'require-corp');
+  });
+
+  // No caching for API responses
+  app.addHook('onSend', async (request, reply, payload) => {
+    if (request.url.startsWith('/api/')) {
+      reply.header('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      reply.header('Pragma', 'no-cache');
+      reply.header('Expires', '0');
+    }
+    return payload;
+  });
+
+  // Auth and CSRF hooks
   app.addHook('preHandler', attachUser);
   app.addHook('preHandler', validateCsrf);
   app.setErrorHandler(errorHandler);
 
+  // Register routes
   await registerHealthRoutes(app);
   await registerBrandingRoutes(app, { prefix: '/api/branding' });
   await registerAuthRoutes(app, { prefix: '/api/auth' });
@@ -88,7 +143,10 @@ export async function buildApp() {
   await registerProctorRoutes(app, { prefix: '/api' });
   await registerUserRoutes(app, { prefix: '/api/users' });
   await registerAuditRoutes(app, { prefix: '/api/audit-logs' });
+  await registerWebhookRoutes(app);
   await registerProctorSocket(app);
+
+  // Cleanup on close
   app.addHook('onClose', async () => {
     await prisma.$disconnect();
     redis.disconnect();

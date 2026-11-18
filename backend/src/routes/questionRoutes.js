@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { requireTeacherOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { badRequest, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
+import { assertTeacherOwnsExam } from '../utils/examAccess.js';
 
 const questionSchema = z.object({
   type: z.enum(['SINGLE', 'MULTI', 'WRITTEN', 'TRUE_FALSE', 'NUMERIC', 'MATRIX', 'SCENARIO']).default('SINGLE'),
@@ -20,13 +22,13 @@ const questionSchema = z.object({
 
 function imageDataSchema() {
   return z.string()
-    .max(1_500_000, 'Image must be under 1.5 MB after compression')
+    .max(env.maxImageDataBytes, 'Image is too large after compression')
     .refine(value => !value || /^data:image\/(png|jpe?g|webp);base64,/i.test(value), 'Image must be PNG, JPG, JPEG, or WEBP');
 }
 
 function videoDataSchema() {
   return z.string()
-    .max(27_000_000, 'Video must be under 20 MB')
+    .max(env.maxVideoDataBytes, 'Video is too large')
     .refine(value => !value || /^data:video\/(mp4|webm|ogg);base64,/i.test(value), 'Video must be MP4, WEBM, or OGG');
 }
 
@@ -107,7 +109,10 @@ function validateCorrectKeys(body) {
 }
 
 export async function registerQuestionRoutes(app, opts={}) {
+  const adminWriteRateLimit = { max: env.adminWriteRateLimitPerMinute, timeWindow: '1 minute' };
   app.get(`${opts.prefix}/exams/:examId/questions`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const exam = await prisma.exam.findUnique({ where: { id: request.params.examId } });
+    assertTeacherOwnsExam(request.auth.user, exam);
     const questions = await prisma.question.findMany({
       where: { examId: request.params.examId },
       orderBy: { sortOrder: 'asc' }
@@ -115,11 +120,11 @@ export async function registerQuestionRoutes(app, opts={}) {
     return { questions };
   });
 
-  app.post(`${opts.prefix}/exams/:examId/questions`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.post(`${opts.prefix}/exams/:examId/questions`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(questionSchema, request.body);
     validateCorrectKeys(body);
     const exam = await prisma.exam.findUnique({ where: { id: request.params.examId } });
-    if (!exam) throw notFound('Exam not found');
+    assertTeacherOwnsExam(request.auth.user, exam);
 
     const recentDuplicate = await prisma.question.findFirst({
       where: {
@@ -141,10 +146,14 @@ export async function registerQuestionRoutes(app, opts={}) {
     return { question };
   });
 
-  app.patch(`${opts.prefix}/questions/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.patch(`${opts.prefix}/questions/:id`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(questionSchema.partial(), request.body);
-    const existing = await prisma.question.findUnique({ where: { id: request.params.id } });
+    const existing = await prisma.question.findUnique({
+      where: { id: request.params.id },
+      include: { exam: { select: { createdById: true } } }
+    });
     if (!existing) throw notFound('Question not found');
+    assertTeacherOwnsExam(request.auth.user, existing.exam);
     const merged = { ...existing, ...body };
     validateCorrectKeys(merged);
     const question = await prisma.question.update({ where: { id: request.params.id }, data: body });
@@ -152,9 +161,13 @@ export async function registerQuestionRoutes(app, opts={}) {
     return { question };
   });
 
-  app.delete(`${opts.prefix}/questions/:id`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
-    const existing = await prisma.question.findUnique({ where: { id: request.params.id } });
+  app.delete(`${opts.prefix}/questions/:id`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+    const existing = await prisma.question.findUnique({
+      where: { id: request.params.id },
+      include: { exam: { select: { createdById: true } } }
+    });
     if (!existing) throw notFound('Question not found');
+    assertTeacherOwnsExam(request.auth.user, existing.exam);
     await prisma.question.delete({ where: { id: request.params.id } });
     await audit({ actorId: request.auth.user.id, action: 'QUESTION_DELETED', entityType: 'Question', entityId: existing.id, severity: 'WARNING', request, before: existing });
     return { ok: true };

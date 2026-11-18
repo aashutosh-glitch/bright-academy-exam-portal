@@ -9,7 +9,7 @@ const config = {
   users: Number(process.env.LOAD_TEST_USERS || 50),
   concurrency: Number(process.env.LOAD_TEST_CONCURRENCY || 25),
   cleanup: String(process.env.LOAD_TEST_CLEANUP || 'true').toLowerCase() !== 'false',
-  adminEmail: process.env.SEED_ADMIN_EMAIL || 'teacher.brightacademy@gmail.com',
+  adminEmail: process.env.SEED_ADMIN_EMAIL,
   adminPassword: process.env.SEED_ADMIN_PASSWORD
 };
 
@@ -225,8 +225,11 @@ function printReport(scores, failures, startedAt) {
 }
 
 async function main() {
-  if (!config.adminPassword) {
-    throw new Error('SEED_ADMIN_PASSWORD is required to run the load test.');
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Load testing in production is forbidden.');
+  }
+  if (!config.adminEmail || !config.adminPassword) {
+    throw new Error('SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD must be explicitly configured for load testing.');
   }
 
   const startedAt = performance.now();

@@ -1,12 +1,15 @@
 import { z } from 'zod';
+import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { audit } from '../utils/audit.js';
 import { assertGmailEmail } from '../utils/emailPolicy.js';
+import { assertStrongPassword, hashPassword } from '../utils/security.js';
+import { createSession, setSessionCookie } from '../services/sessionService.js';
 
 const profileImageSchema = z.string()
-  .max(750_000)
+  .max(env.maxProfileImageDataBytes)
   .refine(value => !value || /^data:image\/(png|jpe?g|webp);base64,/i.test(value), 'Profile picture must be PNG, JPG, or WEBP');
 
 const profileSchema = z.object({
@@ -23,7 +26,14 @@ const profileSchema = z.object({
   department: z.string().max(120).optional().nullable()
 });
 
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(10).max(160)
+});
+
 export async function registerProfileRoutes(app, opts={}) {
+  const profileWriteRateLimit = { max: 20, timeWindow: '1 minute' };
+
   app.get(opts.prefix, { preHandler: requireAuth }, async (request) => {
     const user = await prisma.user.findUnique({
       where: { id: request.auth.user.id },
@@ -32,7 +42,7 @@ export async function registerProfileRoutes(app, opts={}) {
     return { user };
   });
 
-  app.patch(opts.prefix, { preHandler: requireAuth }, async (request) => {
+  app.patch(opts.prefix, { preHandler: requireAuth, config: { rateLimit: profileWriteRateLimit } }, async (request) => {
     const body = validate(profileSchema, request.body);
     const userId = request.auth.user.id;
     const email = assertGmailEmail(body.email);
@@ -84,4 +94,33 @@ export async function registerProfileRoutes(app, opts={}) {
     await audit({ actorId: userId, action: 'PROFILE_UPDATED', entityType: 'User', entityId: userId, request });
     return { user: updated };
   });
+
+  app.post(`${opts.prefix}/change-password`, { preHandler: requireAuth, config: { rateLimit: profileWriteRateLimit } }, async (request, reply) => {
+    const body = validate(changePasswordSchema, request.body);
+    const user = await prisma.user.findUnique({ where: { id: request.auth.user.id } });
+    if (!user) throw notFound('User not found');
+
+    if (!await verifyPassword(user.passwordHash, body.currentPassword)) {
+      throw forbidden('Current password is incorrect');
+    }
+
+    try { assertStrongPassword(body.newPassword); } catch (error) { throw badRequest(error.message); }
+
+    await prisma.user.update({
+      where: { id: request.auth.user.id },
+      data: { passwordHash: await hashPassword(body.newPassword) }
+    });
+    await prisma.session.updateMany({
+      where: { userId: request.auth.user.id, revokedAt: null },
+      data: { revokedAt: new Date() }
+    });
+    const session = await createSession({ userId: request.auth.user.id, request });
+    setSessionCookie(reply, session.rawToken, session.expiresAt);
+    await audit({ actorId: request.auth.user.id, action: 'PASSWORD_CHANGED', entityType: 'User', entityId: request.auth.user.id, request });
+    return { ok: true };
+  });
 }
+
+// Import needed functions
+import { badRequest, forbidden, notFound } from '../utils/errors.js';
+import { verifyPassword } from '../utils/security.js';

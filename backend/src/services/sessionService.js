@@ -49,11 +49,18 @@ export async function revokeSession(rawToken) {
   });
 }
 
+export async function revokeAllUserSessions(userId) {
+  await prisma.session.updateMany({
+    where: { userId, revokedAt: null },
+    data: { revokedAt: new Date() }
+  });
+}
+
 export function setSessionCookie(reply, rawToken, expiresAt) {
   reply.setCookie(env.sessionCookieName, rawToken, {
     httpOnly: true,
     secure: env.cookieSecure,
-    sameSite: env.cookieSecure ? 'none' : 'lax',
+    sameSite: env.cookieSecure ? 'strict' : 'lax',
     path: '/',
     domain: env.cookieDomain,
     expires: expiresAt
@@ -65,6 +72,6 @@ export function clearSessionCookie(reply) {
     path: '/',
     domain: env.cookieDomain,
     secure: env.cookieSecure,
-    sameSite: env.cookieSecure ? 'none' : 'lax'
+    sameSite: env.cookieSecure ? 'strict' : 'lax'
   });
 }

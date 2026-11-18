@@ -1,15 +1,15 @@
 import { z } from 'zod';
-import { Prisma } from '@prisma/client';
 import { env } from '../config/env.js';
 import { redis } from '../db/redis.js';
 import { prisma } from '../db/prisma.js';
 import { validate } from '../utils/validation.js';
-import { badRequest, forbidden } from '../utils/errors.js';
+import { AppError, badRequest, forbidden } from '../utils/errors.js';
 import { assertGmailEmail, normalizeEmail } from '../utils/emailPolicy.js';
 import { assertStrongPassword, hashPassword, verifyPassword } from '../utils/security.js';
 import { audit } from '../utils/audit.js';
 import { csrfTokenForSession } from '../middleware/csrf.js';
 import { createSession, setSessionCookie, clearSessionCookie, revokeSession } from '../services/sessionService.js';
+import { generateTotpSecret, buildTotpUri, verifyTotp } from '../utils/totp.js';
 
 const registerSchema = z.object({
   name: z.string().min(2).max(120),
@@ -29,20 +29,20 @@ const registerSchema = z.object({
 
 const loginSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(1)
+  password: z.string().min(1),
+  mfaCode: z.string().length(6).optional()
 });
 
 async function rateLimitLogin(email, ip) {
   const key = `login:${ip}:${normalizeEmail(email)}`;
-  const count = await Promise.race([
-    redis.incr(key),
-    new Promise(resolve => setTimeout(() => resolve(1), 1500))
-  ]);
-  if (count === 1) {
-    await Promise.race([
-      redis.expire(key, 15 * 60),
-      new Promise(resolve => setTimeout(resolve, 500))
+  let count;
+  try {
+    count = await Promise.race([
+      redis.incrWithExpiry(key, 15 * 60),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Login limiter timed out')), 1500))
     ]);
+  } catch {
+    throw new AppError(503, 'SERVICE_UNAVAILABLE', 'Login is temporarily unavailable. Try again shortly.');
   }
   if (count > env.maxLoginAttemptsPer15Min) throw forbidden('Too many login attempts. Try again later.');
 }
@@ -55,6 +55,7 @@ function publicUser(user) {
     profileImageData: user.profileImageData,
     role: user.role,
     status: user.status,
+    mfaEnabled: user.mfaEnabled,
     studentProfile: user.studentProfile,
     teacherProfile: user.teacherProfile
   };
@@ -99,7 +100,8 @@ export async function registerAuthRoutes(app, opts={}) {
     }
     const passwordHash = await hashPassword(body.password);
 
-    const { user, bootstrapAdmin } = await prisma.$transaction(async tx => {
+    const registration = await prisma.$transaction(async tx => {
+      if (isTeacherRequest) await tx.$queryRaw`SELECT 1 WHERE pg_advisory_xact_lock(485021, 1) IS NULL`;
       const activeAdminCount = isTeacherRequest
         ? await tx.user.count({
           where: {
@@ -132,7 +134,11 @@ export async function registerAuthRoutes(app, opts={}) {
         include: { studentProfile: { include: { studentSection: true } }, teacherProfile: true }
       });
       return { user: createdUser, bootstrapAdmin: shouldBootstrapAdmin };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }).catch(error => {
+      if (error.code === 'P2002') throw badRequest('Email is already registered');
+      throw error;
+    });
+    const { user, bootstrapAdmin } = registration;
 
     await audit({
       actorId: user.id,
@@ -169,6 +175,12 @@ export async function registerAuthRoutes(app, opts={}) {
     if (!user || user.status !== 'ACTIVE') throw forbidden('Invalid email or password');
     if (!await verifyPassword(user.passwordHash, body.password)) throw forbidden('Invalid email or password');
 
+    // MFA check
+    if (user.mfaEnabled) {
+      if (!body.mfaCode) throw forbidden('MFA code required');
+      if (!verifyTotp(user.mfaSecret, body.mfaCode)) throw forbidden('Invalid MFA code');
+    }
+
     await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     await audit({ actorId: user.id, action: 'USER_LOGIN', entityType: 'User', entityId: user.id, request });
     const session = await createSession({ userId: user.id, request });
@@ -181,9 +193,10 @@ export async function registerAuthRoutes(app, opts={}) {
     return { user: publicUser(request.auth.user) };
   });
 
-  app.get(`${opts.prefix}/csrf`, async (request) => {
+  app.get(`${opts.prefix}/csrf`, async (request, reply) => {
     if (!request.auth?.user) throw forbidden('Authentication required');
-    return { csrfToken: csrfTokenForSession(request.cookies?.[env.sessionCookieName]) };
+    const token = csrfTokenForSession(request.cookies?.[env.sessionCookieName]);
+    return { csrfToken: token };
   });
 
   app.post(`${opts.prefix}/logout`, async (request, reply) => {
@@ -191,4 +204,43 @@ export async function registerAuthRoutes(app, opts={}) {
     clearSessionCookie(reply);
     return { ok: true };
   });
+
+  // MFA endpoints
+  app.post(`${opts.prefix}/mfa/setup`, { preHandler: requireAuth }, async (request) => {
+    const secret = generateTotpSecret();
+    const user = await prisma.user.findUnique({ where: { id: request.auth.user.id } });
+    if (!user) throw forbidden('User not found');
+    await redis.set(`mfa:pending:${user.id}`, secret, 5 * 60);
+    return { secret, uri: buildTotpUri(user.email, secret) };
+  });
+
+  app.post(`${opts.prefix}/mfa/verify`, { preHandler: requireAuth }, async (request) => {
+    const body = validate(z.object({ code: z.string().length(6) }).strict(), request.body);
+    const secret = await redis.get(`mfa:pending:${request.auth.user.id}`);
+    if (!secret) throw forbidden('MFA setup expired. Start setup again.');
+    const valid = verifyTotp(secret, body.code);
+    if (!valid) throw forbidden('Invalid MFA code');
+    await prisma.user.update({
+      where: { id: request.auth.user.id },
+      data: { mfaSecret: secret, mfaEnabled: true }
+    });
+    await redis.del(`mfa:pending:${request.auth.user.id}`);
+    await audit({ actorId: request.auth.user.id, action: 'MFA_ENABLED', entityType: 'User', entityId: request.auth.user.id, request });
+    return { ok: true };
+  });
+
+  app.post(`${opts.prefix}/mfa/disable`, { preHandler: requireAuth }, async (request) => {
+    const body = z.object({ password: z.string(), mfaCode: z.string().length(6) }).parse(request.body);
+    const user = await prisma.user.findUnique({ where: { id: request.auth.user.id } });
+    if (!await verifyPassword(user.passwordHash, body.password)) throw forbidden('Invalid password');
+    if (!verifyTotp(user.mfaSecret, body.mfaCode)) throw forbidden('Invalid MFA code');
+    await prisma.user.update({
+      where: { id: request.auth.user.id },
+      data: { mfaSecret: null, mfaEnabled: false }
+    });
+    await audit({ actorId: request.auth.user.id, action: 'MFA_DISABLED', entityType: 'User', entityId: request.auth.user.id, request });
+    return { ok: true };
+  });
 }
+
+import { requireAuth } from '../middleware/auth.js';

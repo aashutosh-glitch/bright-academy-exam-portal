@@ -36,8 +36,10 @@ export const redis = {
     if (env.nodeEnv !== 'production' && !client) {
       const key = args[0];
       const existing = memoryStore.get(key);
-      const next = Number(existing?.value || 0) + 1;
-      memoryStore.set(key, { value: next, expiresAt: existing?.expiresAt || 0 });
+      if (existing?.expiresAt && existing.expiresAt <= Date.now()) memoryStore.delete(key);
+      const current = memoryStore.get(key);
+      const next = Number(current?.value || 0) + 1;
+      memoryStore.set(key, { value: next, expiresAt: current?.expiresAt || 0 });
       return next;
     }
     return (await getRedisClient()).incr(...args);
@@ -53,6 +55,49 @@ export const redis = {
       return 1;
     }
     return (await getRedisClient()).expire(...args);
+  },
+  async incrWithExpiry(key, seconds) {
+    if (env.nodeEnv !== 'production' && !client) {
+      let existing = memoryStore.get(key);
+      if (existing?.expiresAt && existing.expiresAt <= Date.now()) {
+        memoryStore.delete(key);
+        existing = null;
+      }
+      const next = Number(existing?.value || 0) + 1;
+      memoryStore.set(key, {
+        value: next,
+        expiresAt: existing?.expiresAt || Date.now() + seconds * 1000
+      });
+      return next;
+    }
+    return (await getRedisClient()).eval(
+      "local n = redis.call('INCR', KEYS[1]); if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; return n",
+      1,
+      key,
+      seconds
+    );
+  },
+  async get(key) {
+    if (env.nodeEnv !== 'production' && !client) {
+      const entry = memoryStore.get(key);
+      if (entry?.expiresAt && entry.expiresAt <= Date.now()) {
+        memoryStore.delete(key);
+        return null;
+      }
+      return entry?.value == null ? null : String(entry.value);
+    }
+    return (await getRedisClient()).get(key);
+  },
+  async set(key, value, seconds) {
+    if (env.nodeEnv !== 'production' && !client) {
+      memoryStore.set(key, { value: String(value), expiresAt: Date.now() + seconds * 1000 });
+      return 'OK';
+    }
+    return (await getRedisClient()).set(key, value, 'EX', seconds);
+  },
+  async del(key) {
+    if (env.nodeEnv !== 'production' && !client) return memoryStore.delete(key) ? 1 : 0;
+    return (await getRedisClient()).del(key);
   }
 };
 
@@ -69,6 +114,7 @@ export async function connectRedis(logger) {
     ]);
     logger.info('Redis connected');
   } catch (error) {
-    logger.warn({ error }, 'Redis unavailable; live presence and rate limits will fail until Redis is running');
+    logger.error({ error }, 'Redis unavailable');
+    throw error;
   }
 }

@@ -48,5 +48,14 @@ export const env = {
   proctorHeartbeatTtlSeconds: numberEnv('PROCTOR_HEARTBEAT_TTL_SECONDS', '20'),
   maxLoginAttemptsPer15Min: numberEnv('MAX_LOGIN_ATTEMPTS_PER_15_MIN', '8'),
   globalRateLimitPerMinute: numberEnv('GLOBAL_RATE_LIMIT_PER_MINUTE', nodeEnv === 'production' ? '90' : '180'),
-  authRateLimitPerMinute: numberEnv('AUTH_RATE_LIMIT_PER_MINUTE', nodeEnv === 'production' ? '20' : '60')
+  authRateLimitPerMinute: numberEnv('AUTH_RATE_LIMIT_PER_MINUTE', nodeEnv === 'production' ? '20' : '60'),
+  maxRequestBodyBytes: numberEnv('MAX_REQUEST_BODY_BYTES', String(32 * 1024 * 1024)),
+  maxImageDataBytes: numberEnv('MAX_IMAGE_DATA_BYTES', String(1_500_000)),
+  maxProfileImageDataBytes: numberEnv('MAX_PROFILE_IMAGE_DATA_BYTES', String(750_000)),
+  maxVideoDataBytes: numberEnv('MAX_VIDEO_DATA_BYTES', String(27_000_000)),
+  maxProctorMetadataBytes: numberEnv('MAX_PROCTOR_METADATA_BYTES', String(16_000)),
+  answerSaveRateLimitPerMinute: numberEnv('ANSWER_SAVE_RATE_LIMIT_PER_MINUTE', nodeEnv === 'production' ? '45' : '120'),
+  proctorEventRateLimitPerMinute: numberEnv('PROCTOR_EVENT_RATE_LIMIT_PER_MINUTE', nodeEnv === 'production' ? '45' : '120'),
+  proctorHeartbeatRateLimitPerMinute: numberEnv('PROCTOR_HEARTBEAT_RATE_LIMIT_PER_MINUTE', nodeEnv === 'production' ? '90' : '180'),
+  adminWriteRateLimitPerMinute: numberEnv('ADMIN_WRITE_RATE_LIMIT_PER_MINUTE', nodeEnv === 'production' ? '30' : '90')
 };
