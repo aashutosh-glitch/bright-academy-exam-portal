@@ -337,7 +337,7 @@ async function runChecks() {
   }, teacherCookie));
   const review = await expectStatus('student A can review own submitted attempt when enabled', 200, request(`/exams/${state.exam.id}/review`, {}, studentACookie));
   assert(review.data.attempt?.userId === state.studentA.id, 'student review returned the wrong attempt');
-  assert(review.data.attempt?.answers?.[0]?.selected?.[0] === 'A', 'answer changed after submission');
+  assert(review.data.attempt?.answers?.find(answer => answer.questionId === state.question.id)?.selected?.[0] === savedAnswer, 'review answer differs from finalized answer');
 
   await expectStatus('teacher can list users', 200, request('/users', {}, teacherCookie));
   await expectStatus('teacher can read audit logs', 200, request('/audit-logs?limit=5', {}, teacherCookie));

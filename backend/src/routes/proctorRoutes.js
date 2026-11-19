@@ -11,12 +11,12 @@ const eventSchema = z.object({
   type: z.string().min(2).max(80),
   reason: z.string().min(2).max(500),
   severity: z.enum(['INFO', 'WARNING', 'HIGH', 'CRITICAL']).default('WARNING'),
-  metadata: z.record(z.any()).optional()
+  metadata: z.record(z.string(), z.any()).optional()
 });
 
 const heartbeatSchema = z.object({
   status: z.string().min(2).max(80).optional(),
-  metadata: z.record(z.any()).optional()
+  metadata: z.record(z.string(), z.any()).optional()
 });
 
 function proctorAttemptShape(attempt) {
