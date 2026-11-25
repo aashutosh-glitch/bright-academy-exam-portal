@@ -99,7 +99,7 @@ function renderQuestionBank() {
         </div>
         <h3>No exam folders yet</h3>
         <p>Create an exam first, then add questions continuously inside that folder.</p>
-        <button class="btn btn-primary btn-sm" onclick="showPage('exams',document.querySelectorAll('.nav-item')[1]);openExamModal()">Create Exam</button>
+        <button class="btn btn-primary btn-sm" onclick="showPage('exams',document.querySelectorAll('.nav-item')[1]);openExamModal()">Create Paper</button>
       </div>`;
   }
   if (tableCard) tableCard.style.display = selectedExam ? 'table' : 'none';
@@ -142,7 +142,7 @@ function renderQuestionBank() {
     return `<tr>
       <td class="mono-muted">${i+1}</td>
       <td class="question-text-cell">
-        <div class="question-text-line">${q.text}</div>
+        <div class="question-text-line">${formatQuestionText(q.text)}</div>
         ${q.imageData ? '<div class="question-asset-note">Question image attached</div>' : ''}
         <div class="question-options-line">${optionsDisplay}</div>
       </td>
@@ -603,17 +603,31 @@ function questionDraftTemplate(draftId, number, question={}) {
 function questionComposerTemplate(draftId, imageData, text='') {
   return `<div class="question-composer">
     <div class="question-composer-title-row">
-      <label class="input-label">Question *</label>
-      <button class="btn btn-ghost btn-sm question-toolbar-btn" type="button" onclick="addContentTable('${draftId}')">
-        <span class="question-toolbar-icon">▦</span>
-        Table
-      </button>
+      <label class="input-label">Question text</label>
+      <div class="question-toolbar-actions">
+        <button class="btn btn-ghost btn-sm question-toolbar-btn" type="button" onclick="boldQuestionSelection('${draftId}')" aria-label="Bold selected question text" title="Select text, then click to make it bold"><strong>B</strong></button>
+        <button class="btn btn-ghost btn-sm question-toolbar-btn" type="button" onclick="addContentTable('${draftId}')">
+          <span class="question-toolbar-icon">▦</span>
+          Table
+        </button>
+      </div>
     </div>
     <div class="question-composer-box">
-      <textarea class="input-field question-composer-text" id="qText_${draftId}" rows="4" placeholder="Write the question here. Add a table, diagram, or supporting photo when needed.">${escapeHTML(text)}</textarea>
+      <textarea class="input-field question-composer-text" id="qText_${draftId}" rows="4" placeholder="Write the question here, or add a question photo. Add a table when needed.">${escapeHTML(text)}</textarea>
       ${questionImageUploadTemplate(draftId, 'imageData', 'Question photo', imageData, { compact:true })}
     </div>
   </div>`;
+}
+
+function boldQuestionSelection(draftId) {
+  const field = document.getElementById(`qText_${draftId}`);
+  if (!field) return;
+  const start = field.selectionStart;
+  const end = field.selectionEnd;
+  const selected = field.value.slice(start, end);
+  field.setRangeText(`**${selected}**`, start, end, 'select');
+  field.setSelectionRange(start + 2, start + 2 + selected.length);
+  field.focus();
 }
 
 function questionImageUploadTemplate(draftId, field, label, value='') {
@@ -770,7 +784,6 @@ function clearQuestionReviewMedia(draftId) {
 function bindQuestionDraftEnterFlow(draftId) {
   bindEnterAdvance(`qType_${draftId}`, `qPoints_${draftId}`);
   bindEnterAdvance(`qPoints_${draftId}`, `qText_${draftId}`);
-  bindEnterAdvance(`qText_${draftId}`, `opt_${draftId}_A`, { allowShiftNewline:true });
   bindEnterAdvance(`opt_${draftId}_A`, `opt_${draftId}_B`);
   bindEnterAdvance(`opt_${draftId}_B`, `opt_${draftId}_C`);
   bindEnterAdvance(`opt_${draftId}_C`, `opt_${draftId}_D`);
@@ -793,9 +806,40 @@ function renderQuestionDrafts(questions=[]) {
     updateCorrectKeyUI(draftId);
     bindQuestionDraftEnterFlow(draftId);
   });
+  list.oninput = event => {
+    if (event.target.id.startsWith('qPoints_') || event.target.id.startsWith('scenarioPoints_')) updateQuestionMarksSummary();
+  };
   const saveBtn = document.getElementById('saveQuestionBtn');
   const editId = document.getElementById('editQuestionId')?.value;
   if (saveBtn) saveBtn.textContent = editId || questionDraftIds.length === 1 ? 'Save Question' : 'Save Questions';
+  updateQuestionMarksSummary();
+}
+
+function updateQuestionMarksSummary() {
+  const examId = document.getElementById('qExamAssign')?.value;
+  const exam = getExams().find(item => item.id === examId);
+  const total = Number(exam?.totalMarks || 100);
+  const editId = document.getElementById('editQuestionId')?.value;
+  const existing = (exam?.questions || []).reduce((sum, question) => sum + Number(question.points || 1), 0);
+  const editedPoints = editId ? Number(exam?.questions?.find(question => question.id === editId)?.points || 0) : 0;
+  const drafts = questionDraftIds.reduce((sum, draftId) => {
+    const type = document.getElementById(`qType_${draftId}`)?.value;
+    const points = type === 'scenario'
+      ? Array.from(document.querySelectorAll(`#scenarioParts_${draftId} .scenario-part-item`)).reduce((partSum, part) => partSum + Number(document.getElementById(`scenarioPoints_${draftId}_${part.dataset.partId}`)?.value || 0), 0)
+      : Number(document.getElementById(`qPoints_${draftId}`)?.value || 0);
+    return sum + points;
+  }, 0);
+  const assigned = existing - editedPoints + drafts;
+  const remaining = total - assigned;
+  const summary = document.getElementById('questionMarksSummary');
+  const progress = summary?.querySelector('.question-marks-progress');
+  if (!summary) return;
+  document.getElementById('questionMarksAssigned').textContent = `${assigned} / ${total}`;
+  document.getElementById('questionMarksRemaining').textContent = String(remaining);
+  document.getElementById('questionMarksProgress').style.width = `${Math.min(100, Math.max(0, assigned / total * 100))}%`;
+  progress.setAttribute('aria-valuemax', String(total));
+  progress.setAttribute('aria-valuenow', String(Math.max(0, Math.min(total, assigned))));
+  summary.classList.toggle('is-over-budget', remaining < 0);
 }
 
 function addQuestionDraft(question={}) {
@@ -837,6 +881,7 @@ function updateCorrectKeyUI(draftId) {
   document.querySelectorAll(`#scenarioParts_${draftId} .scenario-part-item`).forEach(item => {
     toggleScenarioPartAnswer(draftId, item.dataset.partId);
   });
+  updateQuestionMarksSummary();
 }
 
 function addMatrixRow(draftId) {
@@ -862,12 +907,14 @@ function addScenarioPart(draftId) {
   const partId = `p${partsEl.children.length + 1}_${Math.floor(Math.random() * 10000)}`;
   partsEl.insertAdjacentHTML('beforeend', scenarioPartTemplate(draftId, { id: partId, prompt: '', responseType: 'NUMERIC', points: 1, tolerance: 0 }, partsEl.children.length));
   toggleScenarioPartAnswer(draftId, partId);
+  updateQuestionMarksSummary();
 }
 
 function removeScenarioPart(draftId, partId) {
   const partsEl = document.getElementById(`scenarioParts_${draftId}`);
   const partEl = Array.from(partsEl?.children || []).find(child => child.dataset.partId === partId);
   if (partEl && partsEl.children.length > 1) partEl.remove();
+  updateQuestionMarksSummary();
 }
 
 function toggleScenarioPartAnswer(draftId, partId) {
@@ -1046,7 +1093,7 @@ function getDraftQuestionData(draftId, index, opts={}) {
   }
 
   const label = `Question ${index + 1}`;
-  if (!text) throw new Error(`${label}: please enter question text.`);
+  if (text.length < 3 && !imageData) throw new Error(`${label}: enter question text or add a question photo.`);
   if (!Number.isInteger(points) || points < 1 || points > 100) throw new Error(`${label}: marks must be a whole number from 1 to 100.`);
 
   if (type === 'written') {

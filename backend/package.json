@@ -7,6 +7,7 @@
     "dev": "tsx watch src/server.js",
     "start": "node src/server.js",
     "lint": "node scripts/check-js-syntax.js",
+    "pretest:e2e": "npm run prisma:generate",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
@@ -14,6 +15,7 @@
     "seed": "node prisma/seed.js",
     "load:test": "node scripts/load-test.js",
     "security:check": "node scripts/security-check.js",
+    "test:e2e": "playwright test",
     "integrity:check": "node scripts/integrity-check.js",
     "healthcheck": "./scripts/healthcheck.sh",
     "validate:prod-env": "node scripts/validate-production-env.js",
@@ -33,10 +35,12 @@
     "dotenv": "^16.4.5",
     "fastify": "^5.8.5",
     "ioredis": "^5.4.1",
+    "nodemailer": "^10.6.1",
     "prisma": "^5.22.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "tsx": "^4.16.2"
   },
   "engines": {

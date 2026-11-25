@@ -1,15 +1,17 @@
 import { z } from 'zod';
+import { randomInt } from 'node:crypto';
 import { env } from '../config/env.js';
 import { redis } from '../db/redis.js';
 import { prisma } from '../db/prisma.js';
 import { validate } from '../utils/validation.js';
 import { AppError, badRequest, forbidden } from '../utils/errors.js';
 import { assertGmailEmail, normalizeEmail } from '../utils/emailPolicy.js';
-import { assertStrongPassword, hashPassword, verifyPassword } from '../utils/security.js';
+import { assertStrongPassword, hashPassword, verifyPassword, hmacSha256, timingSafeEqual } from '../utils/security.js';
 import { audit } from '../utils/audit.js';
 import { csrfTokenForSession } from '../middleware/csrf.js';
 import { createSession, setSessionCookie, clearSessionCookie, revokeSession } from '../services/sessionService.js';
 import { generateTotpSecret, buildTotpUri, verifyTotp } from '../utils/totp.js';
+import { sendStudentVerificationCode } from '../services/emailService.js';
 
 const registerSchema = z.object({
   name: z.string().min(2).max(120),
@@ -32,6 +34,15 @@ const loginSchema = z.object({
   password: z.string().min(1),
   mfaCode: z.string().length(6).optional()
 });
+
+const emailSchema = z.object({ email: z.string().email().max(255) }).strict();
+const emailVerificationSchema = emailSchema.extend({ code: z.string().regex(/^\d{6}$/) }).strict();
+
+async function issueStudentVerificationCode(user) {
+  const code = String(randomInt(100000, 1000000));
+  await redis.set(`email-verification:${user.id}`, hmacSha256(env.sessionSecret, code), 10 * 60);
+  await sendStudentVerificationCode(user.email, code);
+}
 
 async function rateLimitLogin(email, ip) {
   const key = `login:${ip}:${normalizeEmail(email)}`;
@@ -116,7 +127,7 @@ export async function registerAuthRoutes(app, opts={}) {
           email,
           name: body.name,
           role: shouldBootstrapAdmin ? 'ADMIN' : body.role,
-          status: shouldBootstrapAdmin || !isTeacherRequest ? 'ACTIVE' : 'PENDING',
+          status: shouldBootstrapAdmin ? 'ACTIVE' : 'PENDING',
           passwordHash,
           studentProfile: body.role === 'STUDENT' ? { create: {
             studentSectionId: body.profile?.studentSectionId || null,
@@ -147,6 +158,14 @@ export async function registerAuthRoutes(app, opts={}) {
       entityId: user.id,
       request
     });
+    if (user.role === 'STUDENT') {
+      await issueStudentVerificationCode(user);
+      return {
+        pending: true,
+        emailVerificationRequired: true,
+        message: 'A verification code was sent to your Gmail address. It expires in 10 minutes.'
+      };
+    }
     if (isTeacherRequest && !bootstrapAdmin) {
       return {
         pending: true,
@@ -161,6 +180,56 @@ export async function registerAuthRoutes(app, opts={}) {
       bootstrapAdmin,
       message: bootstrapAdmin ? 'Initial administrator account created.' : undefined
     };
+  });
+
+  app.post(`${opts.prefix}/verify-email`, { config: { rateLimit: authRateLimit } }, async (request, reply) => {
+    const body = validate(emailVerificationSchema, request.body);
+    const email = assertGmailEmail(body.email);
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user || user.role !== 'STUDENT' || user.status !== 'PENDING') {
+      throw forbidden('Invalid or expired verification code');
+    }
+
+    const attemptKey = `email-verification-attempts:${user.id}`;
+    if (await redis.incrWithExpiry(attemptKey, 15 * 60) > 5) {
+      throw forbidden('Too many verification attempts. Request a new code.');
+    }
+    const storedHash = await redis.get(`email-verification:${user.id}`);
+    if (!storedHash || !timingSafeEqual(storedHash, hmacSha256(env.sessionSecret, body.code))) {
+      throw forbidden('Invalid or expired verification code');
+    }
+
+    const updated = await prisma.user.updateMany({
+      where: { id: user.id, role: 'STUDENT', status: 'PENDING' },
+      data: { status: 'ACTIVE' }
+    });
+    if (!updated.count) throw forbidden('Invalid or expired verification code');
+
+    const verifiedUser = await prisma.user.findUnique({
+      where: { id: user.id },
+      include: { studentProfile: { include: { studentSection: true } }, teacherProfile: true }
+    });
+    await redis.del(`email-verification:${user.id}`);
+    await redis.del(attemptKey);
+    await redis.del(`email-verification-resends:${user.id}`);
+    await audit({ actorId: user.id, action: 'EMAIL_VERIFIED', entityType: 'User', entityId: user.id, request });
+    const session = await createSession({ userId: user.id, request });
+    setSessionCookie(reply, session.rawToken, session.expiresAt);
+    return { user: publicUser(verifiedUser) };
+  });
+
+  app.post(`${opts.prefix}/resend-verification`, { config: { rateLimit: authRateLimit } }, async (request) => {
+    const { email: submittedEmail } = validate(emailSchema, request.body);
+    const email = assertGmailEmail(submittedEmail);
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (user?.role === 'STUDENT' && user.status === 'PENDING') {
+      if (await redis.incrWithExpiry(`email-verification-resends:${user.id}`, 60 * 60) > 3) {
+        throw forbidden('Too many code requests. Try again later.');
+      }
+      await redis.del(`email-verification-attempts:${user.id}`);
+      await issueStudentVerificationCode(user);
+    }
+    return { ok: true, message: 'If the account needs verification, a new code has been sent.' };
   });
 
   app.post(`${opts.prefix}/login`, { config: { rateLimit: authRateLimit } }, async (request, reply) => {

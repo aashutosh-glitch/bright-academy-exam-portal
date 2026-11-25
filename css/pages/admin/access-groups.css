@@ -19,6 +19,81 @@
   background:var(--grey-50);
 }
 
+.access-setup-modal {
+  max-width:min(1120px,calc(100vw - 32px));
+}
+
+.access-setup-body {
+  display:grid;
+  gap:14px;
+  background:var(--grey-50);
+}
+
+.access-setup-panel {
+  border:1px solid var(--border);
+  border-radius:var(--radius-lg);
+  background:var(--white);
+  box-shadow:var(--shadow-sm);
+}
+
+.access-setup-basics,
+.access-setup-body > .access-setup-panel:not(.access-exam-panel):not(.access-student-picker):not(.access-enrollment-panel) {
+  padding:16px;
+}
+
+.access-setup-panel-head,
+.access-panel-title-row {
+  display:flex;
+  align-items:flex-start;
+  gap:12px;
+}
+
+.access-setup-panel-head {
+  margin-bottom:14px;
+}
+
+.access-setup-panel-head h3,
+.access-panel-title-row h3 {
+  margin:0;
+  color:var(--text-primary);
+  font-size:.96rem;
+}
+
+.access-setup-panel-head p,
+.access-panel-title-row p {
+  margin:3px 0 0;
+  color:var(--text-muted);
+  font-size:.78rem;
+  line-height:1.45;
+}
+
+.access-step {
+  width:28px;
+  height:28px;
+  display:inline-grid;
+  place-items:center;
+  border-radius:50%;
+  background:var(--primary);
+  color:var(--white);
+  flex:0 0 auto;
+  font-size:.78rem;
+  font-weight:800;
+}
+
+.access-setup-fields {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+
+.access-field-wide {
+  grid-column:1/-1;
+}
+
+.access-mode-field {
+  max-width:520px;
+}
+
 .access-groups-grid {
   display:grid;
   grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
@@ -32,6 +107,19 @@
   border-radius:var(--radius-md);
   background:var(--white);
   padding:14px;
+}
+
+.access-group-card {
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  transition:border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+.access-group-card:hover {
+  border-color:rgba(190,18,60,.28);
+  box-shadow:var(--shadow-sm);
+  transform:translateY(-1px);
 }
 
 .access-group-empty {
@@ -70,7 +158,6 @@
   align-items:center;
   justify-content:space-between;
   gap:10px;
-  margin-top:12px;
   padding:9px 10px;
   border:1px dashed var(--border-strong);
   border-radius:var(--radius-md);
@@ -84,11 +171,16 @@
   color:var(--text-primary);
 }
 
+.access-code-row small {
+  color:var(--text-muted);
+  font-size:.75rem;
+  font-weight:700;
+}
+
 .access-group-stats {
   display:grid;
   grid-template-columns:repeat(3,1fr);
   gap:8px;
-  margin-top:12px;
 }
 
 .access-group-stats span {
@@ -111,11 +203,10 @@
   display:flex;
   justify-content:flex-end;
   gap:8px;
-  margin-top:12px;
+  padding-top:2px;
 }
 
 .access-pending-note {
-  margin-top:10px;
   padding:8px 10px;
   border-radius:var(--radius-sm);
   background:#fff7ed;
@@ -125,7 +216,6 @@
 }
 
 .access-exam-panel {
-  margin-top:18px;
   border:1px solid var(--border);
   border-radius:var(--radius-md);
   background:var(--white);
@@ -204,7 +294,6 @@
 }
 
 .access-student-picker {
-  margin-top:18px;
   border:1px solid var(--border);
   border-radius:var(--radius-md);
   background:var(--white);
@@ -235,10 +324,12 @@
 
 .access-student-tools {
   display:grid;
-  grid-template-columns:minmax(220px,1fr) minmax(160px,200px) auto auto auto;
+  grid-template-columns:minmax(230px,1fr) minmax(180px,220px) repeat(3,max-content);
+  align-items:center;
   gap:8px;
   padding:12px 14px;
   border-bottom:1px solid var(--border);
+  background:var(--white);
 }
 
 .access-student-list {
@@ -325,11 +416,16 @@
 }
 
 .access-enrollment-panel {
-  margin-top:18px;
   border:1px solid var(--border);
   border-radius:var(--radius-md);
   background:var(--grey-50);
   overflow:hidden;
+}
+
+.access-exam-panel.access-setup-panel,
+.access-student-picker.access-setup-panel,
+.access-enrollment-panel.access-setup-panel {
+  border-radius:var(--radius-lg);
 }
 
 .access-enrollment-panel.is-muted {
@@ -413,10 +509,18 @@
 }
 
 @media(max-width:820px) {
+  .access-setup-fields {
+    grid-template-columns:1fr;
+  }
+
   .access-student-tools,
   .access-invite-row,
   .access-enrollment-item {
     grid-template-columns:1fr;
+  }
+
+  .access-student-tools .btn {
+    justify-content:center;
   }
 
   .access-enrollment-actions {

@@ -15,6 +15,7 @@ function initSharedData() {
 
 // ===================== AUTH =====================
 let session = null;
+let studentProfileSyncInterval = null;
 const STUDENT_THEME_KEY = 'ba_student_theme_mode';
 
 function studentThemePreference() {
@@ -96,6 +97,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     await syncExamsFromApiIfReady();
     await syncAttemptsFromApiIfReady();
     renderStudentPortal();
+    ensureStudentSectionAssigned();
+    if (!studentProfileSyncInterval) studentProfileSyncInterval = setInterval(syncStudentProfileFromApi, 30000);
   } catch(e) {
     console.error('Student portal failed to load:', e);
     showToast(e.message || 'Student portal could not load. Please refresh.', 'error');
@@ -112,6 +115,7 @@ function renderStudentPortal() {
 
 async function logout() {
   window.BrightAPI.logout().catch(()=>{});
+  if (studentProfileSyncInterval) clearInterval(studentProfileSyncInterval);
   sessionStorage.removeItem('ces_session');
   sessionStorage.removeItem('ba_shared_data');
   window.location.href = 'index.html?v=20260627&logout=1';
@@ -134,8 +138,13 @@ function escapeHTML(value) {
   return escapeAttr(value);
 }
 
+function formatQuestionText(value) {
+  return escapeHTML(value).replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+}
+
 let pendingProfileImageData = '';
 let studentProfileSections = [];
+let studentSectionPromptShown = false;
 
 async function loadStudentProfileSections() {
   try {
@@ -150,6 +159,39 @@ function studentProfileSectionOptions(selectedId='') {
   return '<option value="">Select section</option>' + studentProfileSections.map(section => (
     `<option value="${escapeAttr(section.id)}" ${section.id === selectedId ? 'selected' : ''}>${escapeHTML(section.name)}</option>`
   )).join('');
+}
+
+async function ensureStudentSectionAssigned() {
+  if (studentSectionPromptShown || !session || session.role !== 'student') return;
+  await loadStudentProfileSections();
+  if (!studentProfileSections.length) return;
+  const sectionId = session.profile?.studentSectionId || '';
+  const sectionExists = sectionId && studentProfileSections.some(section => section.id === sectionId);
+  if (sectionExists) return;
+  studentSectionPromptShown = true;
+  showToast('Choose your current section to continue.', 'info');
+  await openProfileModal();
+}
+
+async function syncStudentProfileFromApi() {
+  try {
+    if (!await window.BrightAPI.isReady()) return;
+    const result = await window.BrightAPI.me();
+    if (!result.user || result.user.role !== 'student') return;
+    const previousSectionId = session?.profile?.studentSectionId || '';
+    session = { ...session, ...result.user };
+    updateSidebarAvatar();
+    document.getElementById('sidebarName').textContent = session.name || 'Student';
+    document.getElementById('welcomeLine').textContent = 'Welcome back, ' + (session.name || 'Student');
+    const nextSectionId = session.profile?.studentSectionId || '';
+    if (previousSectionId !== nextSectionId) renderStudentPortal();
+    if (!nextSectionId) {
+      studentSectionPromptShown = false;
+      ensureStudentSectionAssigned();
+    }
+  } catch(e) {
+    // Profile sync is a background convenience; normal API errors are shown elsewhere.
+  }
 }
 
 function profileAvatarHTML(name, imageData, sizeClass='profile-avatar-lg') {

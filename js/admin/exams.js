@@ -8,7 +8,7 @@ function renderExamPage() {
     const startStr = new Date(e.start).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
     const group = getGroups().find(item => item.id === e.groupId) || e.group;
     const groupLabel = group ? `<span class="badge badge-grey">${escapeHTML(group.name)}</span>` : '<span class="badge badge-amber">Open access</span>';
-    return `<tr>
+    return `<tr class="exam-navigation-row" onclick="if (!event.target.closest('button')) openQuestionFolder('${e.id}')">
       <td><strong>${e.title}</strong></td>
       <td>${e.subject}</td>
       <td>${groupLabel}</td>
@@ -26,11 +26,11 @@ function renderExamPage() {
         <button class="btn btn-ghost btn-sm force-logout-btn" onclick="deleteExam('${e.id}')">Delete</button>
       </td>
     </tr>`;
-  }).join('') || '<tr><td colspan="10" class="table-empty">No exams yet. Create one above.</td></tr>';
+  }).join('') || '<tr><td colspan="10" class="table-empty">No examination papers yet. Create one above.</td></tr>';
 }
 
 function openExamModal() {
-  document.getElementById('examModalTitle').textContent = 'Create New Exam';
+  document.getElementById('examModalTitle').textContent = 'Create Examination Paper';
   document.getElementById('editExamId').value = '';
   document.getElementById('newExamTitle').value = '';
   updateExamGroupOptions('');
@@ -52,7 +52,7 @@ function openExamModal() {
 function openEditExam(id) {
   const exam = getExams().find(e=>e.id===id);
   if (!exam) return;
-  document.getElementById('examModalTitle').textContent = 'Edit Exam';
+  document.getElementById('examModalTitle').textContent = 'Edit Examination Paper';
   document.getElementById('editExamId').value = id;
   document.getElementById('newExamTitle').value = exam.title;
   updateExamGroupOptions(exam.groupId || '');
@@ -93,9 +93,17 @@ function toggleExamTimerFields() {
   const durationEl = document.getElementById('newExamDuration');
   const startEl = document.getElementById('newExamStart');
   const endEl = document.getElementById('newExamEnd');
-  if (durationEl) durationEl.disabled = Boolean(noTimer);
-  [startEl, endEl].forEach(el => {
-    if (el) el.disabled = Boolean(openAnytime);
+  [
+    [durationEl, Boolean(noTimer)],
+    [startEl, Boolean(openAnytime)],
+    [endEl, Boolean(openAnytime)]
+  ].forEach(([input, disabled]) => {
+    if (!input) return;
+    input.disabled = disabled;
+    input.setAttribute('aria-disabled', String(disabled));
+    const group = input.closest('.input-group');
+    group?.classList.toggle('is-disabled', disabled);
+    group?.querySelector('.exam-timing-required')?.toggleAttribute('hidden', disabled);
   });
   if (openAnytime) {
     if (durationEl) durationEl.value = durationEl.value || '60';
@@ -133,7 +141,7 @@ async function saveExamUnlocked(options={}) {
     end = now + 5 * 365 * 24 * 60 * 60 * 1000;
   }
 
-  if (!title||!subject||!duration||!totalMarks||!passMarks||!start||!end) { showToast('Please fill all required fields.','error'); return; }
+  if (!title||!subject||!duration||!totalMarks||!passMarks||!start||!end) { showToast('Please complete the required paper setup fields.','error'); return; }
   if (passMarks > totalMarks) { showToast('Pass marks cannot be higher than total marks.','error'); return; }
   if (!examDatesAreReasonable(start, end)) { showToast('Please check the exam year. The date looks invalid.','error'); return; }
   if (end <= start) { showToast('End time must be after start time.','error'); return; }
@@ -159,7 +167,7 @@ async function saveExamUnlocked(options={}) {
     const result = await window.BrightAPI.saveExam(payload);
     const savedExam = upsertExamLocal(result.exam);
     addAuditEntry(editId ? 'EXAM_UPDATED' : 'EXAM_CREATED', savedExam.id);
-    showToast(editId ? 'Exam updated.' : `"${title}" created. Now add questions in Question Bank.`, 'success');
+    showToast(editId ? 'Paper updated.' : `"${title}" created. You can now add questions.`, 'success');
     closeModal('examModal');
     refreshAll();
     if (options.continueToQuestions) {

@@ -18,7 +18,8 @@ function saveCachedData(data) {
 }
 
 async function requireBackendAuth() {
-  if (!await apiAuthenticated()) throw new Error('Backend login is required.');
+  const result = await apiRequest('/auth/me');
+  if (!result?.user) throw new Error('Backend login is required.');
 }
 
 function normalizeStatus(status) {

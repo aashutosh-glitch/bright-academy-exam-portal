@@ -41,7 +41,7 @@
         <p data-brand="sign-in-subtitle">Use your Gmail account to continue.</p>
       </div>
 
-      <div class="role-selector">
+      <div class="role-selector" id="createRoleSelector">
         <button class="role-btn active" data-role="student" onclick="selectRole('student', this)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
           Student
@@ -62,7 +62,10 @@
         <label class="login-label" for="loginEmail">Email</label>
         <input class="login-input" id="loginEmail" type="email" autocomplete="username" placeholder="name@gmail.com">
         <label class="login-label" for="loginPassword">Password</label>
-        <input class="login-input" id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password">
+        <div class="password-field">
+          <input class="login-input" id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password">
+          <button class="password-visibility-toggle" type="button" data-password-toggle="loginPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
         <button class="google-btn real-login-btn" onclick="loginWithPassword()">Sign in</button>
       </div>
 
@@ -73,6 +76,7 @@
         <a href="https://brightacademy.edu.np" target="_blank" data-brand="footer-link">brightacademy.edu.np</a>
         <span class="footer-break"></span>
         <button class="link-button" onclick="showCreateAccount()">Create ID</button>
+        <button class="link-button" type="button" onclick="resendStudentVerification()">Resend verification code</button>
       </div>
     </div>
 
@@ -92,14 +96,17 @@
         <button class="role-btn" data-create-role="teacher" onclick="selectCreateRole('teacher', this)">Teacher request</button>
       </div>
 
-      <div class="password-login">
+      <div class="password-login" id="createAccountFields">
         <button class="google-btn secondary-login-btn" type="button" onclick="continueWithGoogleAccount()">Continue with Google account</button>
         <label class="login-label" for="createName">Full name</label>
         <input class="login-input" id="createName" autocomplete="name" placeholder="Full name">
         <label class="login-label" for="createEmail">Email</label>
         <input class="login-input" id="createEmail" type="email" autocomplete="username" placeholder="name@gmail.com">
         <label class="login-label" for="createPassword">Password</label>
-        <input class="login-input" id="createPassword" type="password" autocomplete="new-password" placeholder="At least 10 characters">
+        <div class="password-field">
+          <input class="login-input" id="createPassword" type="password" autocomplete="new-password" placeholder="At least 10 characters">
+          <button class="password-visibility-toggle" type="button" data-password-toggle="createPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
         <div class="create-grid">
           <div>
             <label class="login-label" for="createClass" id="createClassLabel">Class / Grade</label>
@@ -115,6 +122,14 @@
         </div>
         <div class="input-help" id="teacherRequestHelp">Teacher accounts are reviewed by an admin before access is opened.</div>
         <button class="google-btn real-login-btn" onclick="createAccount()">Create ID</button>
+      </div>
+
+      <div class="password-login is-hidden" id="emailVerificationSection">
+        <p id="emailVerificationMessage">Enter the code sent to your Gmail address.</p>
+        <label class="login-label" for="emailVerificationCode">Email verification code</label>
+        <input class="login-input" id="emailVerificationCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit code">
+        <button class="google-btn real-login-btn" type="button" onclick="verifyStudentEmail()">Verify email</button>
+        <button class="link-button" type="button" onclick="resendStudentVerification()">Resend code</button>
       </div>
 
       <div class="login-footer"><a href="#" onclick="showLogin()">Back to sign in</a></div>
@@ -135,5 +150,6 @@
 <script src="js/login/create-account.js?v=20260725-student-sections-2"></script>
 <script src="js/login/ui.js?v=20260719-teacher-request-1"></script>
 <script src="js/login/auto-redirect.js?v=20260629-2"></script>
+<script src="js/password-visibility.js?v=20261125-1"></script>
 </body>
 </html>

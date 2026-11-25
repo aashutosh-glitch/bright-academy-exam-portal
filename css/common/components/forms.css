@@ -43,3 +43,47 @@ textarea.input-field {
   resize: vertical;
   min-height: 80px;
 }
+
+.password-field {
+  position: relative;
+}
+
+.password-field .input-field,
+.password-field .login-input {
+  padding-right: 2.75rem;
+}
+
+.password-visibility-toggle {
+  position: absolute;
+  top: 50%;
+  right: .55rem;
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.password-visibility-toggle:hover,
+.password-visibility-toggle:focus-visible {
+  color: var(--text-primary);
+  background: var(--grey-100);
+}
+
+.password-visibility-toggle:focus-visible {
+  outline: 2px solid var(--red-500);
+  outline-offset: 1px;
+}
+
+.password-visibility-toggle svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}

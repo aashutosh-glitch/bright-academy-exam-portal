@@ -63,7 +63,7 @@ function renderQuestion() {
   document.getElementById('questionNumber').textContent = `Question ${currentQ+1} of ${activeExam.questions.length}`;
   const markText = Number(q.points || 1) === 1 ? '1 mark' : `${Number(q.points || 1)} marks`;
   document.getElementById('questionNumber').textContent = `Question ${currentQ+1} of ${activeExam.questions.length} · ${markText}`;
-  document.getElementById('questionText').textContent = q.text;
+  document.getElementById('questionText').innerHTML = formatQuestionText(q.text);
   const imageWrap = document.getElementById('questionImageWrap');
   if (imageWrap) {
     imageWrap.innerHTML = q.imageData

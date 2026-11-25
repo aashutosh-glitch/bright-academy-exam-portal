@@ -56,6 +56,48 @@ function accessModeLabel(mode) {
   return labels[mode] || mode || 'Allowed Gmail + code';
 }
 
+function accessModeContent(mode) {
+  const content = {
+    ALLOWLIST_CODE: {
+      codeLabel: 'Access code *',
+      codeHelp: 'Only selected Gmail accounts can use this code to join the group.',
+      modeHelp: 'Use this for normal batches: teacher selects allowed students, then shares the code.',
+      studentTitle: 'Allowed students',
+      studentHelp: 'Tick registered students who can use this group’s access code.',
+      extraSummary: 'Add Gmail accounts that are not registered yet',
+      extraHelp: 'Optional. These Gmail accounts will be allowed after they create an account.',
+      enrollmentTitle: 'Enrollment control',
+      enrollmentHelp: 'Students are enrolled automatically after using the code.',
+      inviteButton: 'Add Student'
+    },
+    APPROVAL_REQUIRED: {
+      codeLabel: 'Access code *',
+      codeHelp: 'Selected Gmail accounts can request access with this code. Teacher approval is still required.',
+      modeHelp: 'Use this when students may request access, but the teacher must approve before exams unlock.',
+      studentTitle: 'Pre-approved Gmail list',
+      studentHelp: 'Tick registered students who are allowed to request access with the code.',
+      extraSummary: 'Add Gmail accounts that can request approval later',
+      extraHelp: 'Optional. These Gmail accounts can request approval after creating an account.',
+      enrollmentTitle: 'Approval queue',
+      enrollmentHelp: 'Approve pending requests or add a student manually.',
+      inviteButton: 'Add Request'
+    },
+    INVITE_ONLY: {
+      codeLabel: 'Internal code',
+      codeHelp: 'Students do not need this code. Selected Gmail accounts are invited directly.',
+      modeHelp: 'Invite-only groups are hidden from everyone except selected students. Registered selected students get access immediately after saving.',
+      studentTitle: 'Invited students',
+      studentHelp: 'Tick registered students who should see this group and its exams automatically.',
+      extraSummary: 'Invite Gmail accounts that are not registered yet',
+      extraHelp: 'Optional. When these Gmail accounts create an account, the group will appear automatically.',
+      enrollmentTitle: 'Invited and enrolled students',
+      enrollmentHelp: 'Selected registered students are enrolled automatically. You can also invite one Gmail account at a time.',
+      inviteButton: 'Invite Student'
+    }
+  };
+  return content[mode] || content.ALLOWLIST_CODE;
+}
+
 function enrollmentStatusLabel(status) {
   const labels = {
     ACTIVE: 'Active',
@@ -122,6 +164,7 @@ function renderAccessGroups() {
   }
   el.innerHTML = groups.map(group => {
     const code = escapeHTML(group.accessCode || '');
+    const isInviteOnly = group.accessMode === 'INVITE_ONLY';
     return `
       <article class="access-group-card">
         <div class="access-group-main">
@@ -132,8 +175,8 @@ function renderAccessGroups() {
           <span class="badge badge-grey">${accessModeLabel(group.accessMode)}</span>
         </div>
         <div class="access-code-row">
-          <span>${code}</span>
-          <button class="btn btn-ghost btn-sm" onclick="copyAccessCode('${escapeAttr(group.accessCode || '')}')">Copy</button>
+          <span>${isInviteOnly ? 'Invite-only access' : code}</span>
+          ${isInviteOnly ? '<small>No student code required</small>' : `<button class="btn btn-ghost btn-sm" onclick="copyAccessCode('${escapeAttr(group.accessCode || '')}')">Copy</button>`}
         </div>
         <div class="access-group-stats">
           <span><strong>${Number(group.examCount || group.exams?.length || 0)}</strong> exams</span>
@@ -172,11 +215,36 @@ function openAccessGroupModal(groupId='') {
   document.getElementById('accessInviteEmail').value = '';
   document.getElementById('accessInviteName').value = '';
   document.getElementById('accessInviteStatus').value = 'ACTIVE';
+  updateAccessGroupModeUi();
   renderAccessExamAssignments(group);
   loadAccessStudentPicker(group);
   renderEnrollmentControl(group);
   document.getElementById('accessGroupModal').style.display = 'flex';
   setTimeout(() => focusField('accessGroupName'), 50);
+}
+
+function updateAccessGroupModeUi() {
+  const mode = document.getElementById('accessGroupMode')?.value || 'ALLOWLIST_CODE';
+  const content = accessModeContent(mode);
+  const setText = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  };
+  setText('accessGroupCodeLabel', content.codeLabel);
+  setText('accessGroupCodeHelp', content.codeHelp);
+  setText('accessGroupModeHelp', content.modeHelp);
+  setText('accessStudentPickerTitle', content.studentTitle);
+  setText('accessStudentPickerHelp', content.studentHelp);
+  setText('accessExtraStudentsSummary', content.extraSummary);
+  setText('accessExtraStudentsHelp', content.extraHelp);
+  setText('accessEnrollmentTitle', content.enrollmentTitle);
+  setText('accessEnrollmentHelp', content.enrollmentHelp);
+  setText('accessInviteButton', content.inviteButton);
+  const statusSelect = document.getElementById('accessInviteStatus');
+  if (statusSelect) {
+    statusSelect.disabled = mode === 'INVITE_ONLY';
+    if (mode === 'INVITE_ONLY') statusSelect.value = 'ACTIVE';
+  }
 }
 
 async function loadAccessStudentPicker(group) {
@@ -253,12 +321,17 @@ function selectAccessStudentSection() {
     showToast('Choose a section first.', 'error');
     return;
   }
+  let added = 0;
   accessStudentPickerUsers.forEach(user => {
     if (user.profile?.studentSectionId === sectionId) {
-      accessStudentPickerSelected.add(String(user.email || '').toLowerCase());
+      const email = String(user.email || '').toLowerCase();
+      if (email && !accessStudentPickerSelected.has(email)) added += 1;
+      if (email) accessStudentPickerSelected.add(email);
     }
   });
   renderAccessStudentPicker();
+  const sectionName = document.getElementById('accessStudentSectionFilter')?.selectedOptions?.[0]?.textContent || 'section';
+  showToast(added ? `${added} student${added === 1 ? '' : 's'} selected from ${sectionName}.` : `All students from ${sectionName} were already selected.`, 'success');
 }
 
 function toggleAccessStudent(email, checked) {
@@ -374,6 +447,8 @@ async function saveAccessGroup() {
     const name = document.getElementById('accessGroupName').value.trim();
     const accessCode = document.getElementById('accessGroupCode').value.trim();
     if (!name) { showToast('Group name is required.', 'error'); return; }
+    const accessMode = document.getElementById('accessGroupMode').value;
+    if (accessMode !== 'INVITE_ONLY' && !accessCode) { showToast('Access code is required for this access mode.', 'error'); return; }
     if (accessCode && accessCode.length < 4) { showToast('Access code must be at least 4 characters.', 'error'); return; }
     const students = selectedAllowedStudents();
     try {
@@ -382,7 +457,7 @@ async function saveAccessGroup() {
         name,
         accessCode,
         description: document.getElementById('accessGroupDescription').value.trim(),
-        accessMode: document.getElementById('accessGroupMode').value,
+        accessMode,
         students
       });
       let group = upsertGroupLocal(saved.group);

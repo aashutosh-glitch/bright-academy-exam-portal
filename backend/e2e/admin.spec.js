@@ -1,0 +1,80 @@
+import { request, test, expect } from '@playwright/test';
+import { resetStudentLogin, signIn, testState } from './support.js';
+
+test('admin creates and edits a paper with timing controls and can reset login blocks', async ({ page }) => {
+  const { runId, accounts } = await testState();
+  await signIn(page, accounts.admin, 'admin');
+  await page.getByRole('button', { name: 'Exams' }).click();
+  await page.getByRole('button', { name: '+ Create Paper' }).click();
+
+  const openAnytime = page.locator('#newExamOpenAnytime');
+  const noTimer = page.locator('#newExamNoTimer');
+  const noTimerToggle = noTimer.locator('xpath=..');
+  await expect(openAnytime).toBeChecked();
+  await expect(page.locator('#newExamStart')).toBeDisabled();
+  await expect(page.locator('#newExamEnd')).toBeDisabled();
+  await expect(page.locator('#newExamStart')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('#newExamStart').locator('xpath=..')).toHaveClass(/is-disabled/);
+  await expect(page.locator('#newExamDuration')).toBeEnabled();
+  await noTimerToggle.click();
+  await expect(page.locator('#newExamDuration')).toBeDisabled();
+  await noTimerToggle.click();
+  await expect(page.locator('#newExamDuration')).toBeEnabled();
+  await noTimerToggle.click();
+
+  const title = `${runId} Timing paper`;
+  await page.locator('#newExamTitle').fill(title);
+  await page.locator('#newExamSubject').fill('E2E Accounting');
+  await page.getByRole('button', { name: 'Save Exam' }).click();
+  const row = page.locator('#examPageRows tr').filter({ hasText: title });
+  await expect(row).toBeVisible();
+  await row.getByRole('button', { name: 'Edit' }).click();
+  await expect(page.locator('#examModalTitle')).toHaveText('Edit Examination Paper');
+  await expect(openAnytime).toBeChecked();
+  await expect(noTimer).toBeChecked();
+  await expect(page.locator('#newExamStart')).toBeDisabled();
+  await expect(page.locator('#newExamEnd')).toBeDisabled();
+  await expect(page.locator('#newExamDuration')).toBeDisabled();
+  await page.locator('#newExamSubject').fill('E2E Updated Accounting');
+  await page.getByRole('button', { name: 'Save Exam' }).click();
+  await expect(page.locator('#examPageRows').filter({ hasText: title })).toContainText('E2E Updated Accounting');
+
+  await page.getByRole('button', { name: 'Students' }).click();
+  await expect(page.locator('#studentRows')).toContainText(accounts.student.email);
+  await page.getByRole('button', { name: 'Live Proctor' }).click();
+  await expect(page.locator('#page-proctor')).toBeVisible();
+
+  for (let i = 0; i < 9; i += 1) {
+    const failed = await page.request.post('http://127.0.0.1:4000/api/auth/login', {
+      data: { email: accounts.student.email, password: 'WrongPassword9' }
+    });
+    expect(failed.status()).toBe(403);
+  }
+  const reset = await resetStudentLogin(page.request, accounts.student.id);
+  expect(reset.ok()).toBeTruthy();
+  expect((await reset.json()).clearedAttempts).toBeGreaterThan(0);
+
+  const nonAdmin = await request.newContext();
+  try {
+    const login = await nonAdmin.post('http://127.0.0.1:4000/api/auth/login', { data: accounts.teacher });
+    expect(login.ok()).toBeTruthy();
+    const denied = await resetStudentLogin(nonAdmin, accounts.student.id);
+    expect(denied.status()).toBe(403);
+  } finally {
+    await nonAdmin.dispose();
+  }
+});
+
+test('student cannot open the teacher/admin portal', async ({ page }) => {
+  const { accounts } = await testState();
+  await signIn(page, accounts.student, 'student');
+  await page.goto('/admin.html', { waitUntil: 'commit' });
+  await expect(page).toHaveURL(/student\.html/, { timeout: 30_000 });
+});
+
+test('teacher cannot open the student portal', async ({ page }) => {
+  const { accounts } = await testState();
+  await signIn(page, accounts.teacher, 'admin');
+  await page.goto('/student.html', { waitUntil: 'commit' });
+  await expect(page).toHaveURL(/index\.html/, { timeout: 30_000 });
+});

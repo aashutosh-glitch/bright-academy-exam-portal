@@ -99,3 +99,20 @@
   cursor: not-allowed;
   pointer-events: none;
 }
+
+:root[data-theme="dark"] .btn-outline,
+:root[data-theme="dark"] .btn-ghost.force-logout-btn {
+  color: #ff7779;
+}
+
+:root[data-theme="dark"] .btn-outline {
+  border-color: #ff7779;
+}
+
+:root[data-theme="dark"] .btn-ghost:hover {
+  background: rgba(255,255,255,.08);
+}
+
+:root[data-theme="dark"] .btn-ghost.force-logout-btn:hover {
+  background: rgba(192,24,26,.22);
+}

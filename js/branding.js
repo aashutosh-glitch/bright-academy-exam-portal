@@ -155,7 +155,13 @@
     setText('[data-brand="login-eyebrow"]', brand.login.eyebrow);
     setText('[data-brand="login-title"]', brand.login.title);
     const loginTitle = document.querySelector('[data-brand="login-title"]');
-    if (loginTitle) loginTitle.innerHTML = String(brand.login.title || '').split('\n').map(line => line.trim()).join('<br>');
+    if (loginTitle) {
+      loginTitle.replaceChildren();
+      String(brand.login.title || '').split('\n').forEach((line, index) => {
+        if (index) loginTitle.append(document.createElement('br'));
+        loginTitle.append(document.createTextNode(line.trim()));
+      });
+    }
     setText('[data-brand="login-subtitle"]', brand.login.subtitle);
     setText('[data-brand="sign-in-title"]', brand.login.signInTitle);
     setText('[data-brand="sign-in-subtitle"]', brand.login.signInSubtitle);

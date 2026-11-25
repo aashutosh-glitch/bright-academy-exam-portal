@@ -18,6 +18,7 @@ let session = null;
 let proctorRefreshInterval = null;
 let gradeAttemptCache = {};
 const adminActionLocks = new Set();
+let questionBankSelectionResetTimer = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
   const auth = await window.BrightAPI.me();
@@ -56,6 +57,19 @@ async function logout() {
 
 // ===================== NAV =====================
 function showPage(id, el) {
+  const currentPage = Array.from(document.querySelectorAll('.main-content > div[id^="page-"]'))
+    .find(page => getComputedStyle(page).display !== 'none')?.id.replace('page-', '');
+  if (currentPage === 'questionbank' && id !== 'questionbank') {
+    clearTimeout(questionBankSelectionResetTimer);
+    questionBankSelectionResetTimer = setTimeout(() => {
+      qFilter = '';
+      renderQuestionBank();
+      questionBankSelectionResetTimer = null;
+    }, 30_000);
+  } else if (id === 'questionbank') {
+    clearTimeout(questionBankSelectionResetTimer);
+    questionBankSelectionResetTimer = null;
+  }
   document.querySelectorAll('.main-content > div[id^="page-"]').forEach(p => p.style.display='none');
   document.getElementById('page-'+id).style.display='block';
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
@@ -125,6 +139,10 @@ function goDashboard() {
 }
 function escapeHTML(value) {
   return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+
+function formatQuestionText(value) {
+  return escapeHTML(value).replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
 }
 
 function escapeAttr(value) {

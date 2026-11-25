@@ -1,4 +1,16 @@
 let createAccountInFlight = false;
+let pendingVerificationEmail = '';
+
+function showStudentEmailVerification(email, message='Enter the code sent to your Gmail address.') {
+  pendingVerificationEmail = email;
+  document.getElementById('loginCard').style.display = 'none';
+  document.getElementById('createCard').style.display = 'block';
+  document.getElementById('createAccountFields').classList.add('is-hidden');
+  document.getElementById('createRoleSelector').classList.add('is-hidden');
+  document.getElementById('emailVerificationSection').classList.remove('is-hidden');
+  document.getElementById('emailVerificationMessage').textContent = `${message} ${email}`;
+  document.getElementById('emailVerificationCode').focus();
+}
 
 function showCreateAccount() {
   document.getElementById('loginCard').style.display = 'none';
@@ -37,6 +49,14 @@ async function createAccount() {
         ? { department: classOrDepartment, phone: sectionOrPhone }
         : { className: classOrDepartment, studentSectionId }
     });
+    if (result.emailVerificationRequired) {
+      showStudentEmailVerification(email, result.message);
+      showToast(result.message, 'success');
+      createAccountInFlight = false;
+      btn.disabled = false;
+      refreshCreateRoleCopy();
+      return;
+    }
     if (result.pending) {
       showToast(result.message || 'Teacher request submitted for admin approval.', 'success');
       showLogin();
@@ -49,10 +69,38 @@ async function createAccount() {
     }
     redirectForRole(result.user.role);
   } catch(e) {
+    if (e.data?.error?.code === 'EMAIL_DELIVERY_UNAVAILABLE') {
+      showStudentEmailVerification(email, 'Your account was created, but the code could not be sent. Resend it below.');
+    }
     showToast(e.message || 'Could not create ID.','error');
     createAccountInFlight = false;
     btn.disabled = false;
     refreshCreateRoleCopy();
+  }
+}
+
+async function verifyStudentEmail() {
+  const email = pendingVerificationEmail || document.getElementById('loginEmail').value.trim().toLowerCase();
+  const code = document.getElementById('emailVerificationCode').value.trim();
+  if (!email || !/^\d{6}$/.test(code)) { showToast('Enter the 6-digit code sent to your Gmail.','error'); return; }
+  try {
+    const result = await window.BrightAPI.verifyStudentEmail({ email, code });
+    if (!result.user) throw new Error('Email verification failed. Request a new code.');
+    redirectForRole(result.user.role);
+  } catch(e) {
+    showToast(e.message || 'Could not verify email.','error');
+  }
+}
+
+async function resendStudentVerification() {
+  const email = pendingVerificationEmail || document.getElementById('loginEmail').value.trim().toLowerCase();
+  if (!email) { showToast('Enter your Gmail address first.','error'); return; }
+  try {
+    const result = await window.BrightAPI.resendStudentVerification(email);
+    showStudentEmailVerification(email, result.message || 'If the account needs verification, a new code has been sent.');
+    showToast(result.message || 'If the account needs verification, a new code has been sent.', 'success');
+  } catch(e) {
+    showToast(e.message || 'Could not send a new code.','error');
   }
 }
 

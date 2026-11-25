@@ -108,5 +108,5 @@
 }
 
 .force-logout-btn {
-  color: var(--red-500) !important;
+  color: var(--red-500);
 }

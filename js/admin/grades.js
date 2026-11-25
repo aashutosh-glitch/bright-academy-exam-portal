@@ -302,7 +302,7 @@ function openAttemptReview(examId, attemptId) {
         <strong>Question ${index + 1} · ${Number(q.points || 1)} mark${Number(q.points || 1)!==1?'s':''}${type==='multi'?' · Multiple correct':type==='written'?' · Written response':type==='true_false'?' · True/False':''}</strong>
         ${badge}
       </div>
-      <div class="answer-review-text">${escapeHTML(q.text)}</div>
+      <div class="answer-review-text">${formatQuestionText(q.text)}</div>
       ${questionImageHTML}
       ${questionContentTablesHTML(q)}
       <div class="answer-review-options">${optionsHTML}</div>

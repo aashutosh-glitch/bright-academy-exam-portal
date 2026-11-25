@@ -26,6 +26,8 @@ logs/
 coverage/
 dist/
 build/
+backend/test-results/
+backend/playwright-report/
 .DS_Store
 
 # Editor/system files

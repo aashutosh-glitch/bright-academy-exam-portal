@@ -2,6 +2,9 @@
 let studentSearch = '';
 let managedUsers = [];
 let studentSections = [];
+let activeSectionMembersId = '';
+let activeSectionMembers = [];
+let activeSectionMembersSearch = '';
 
 async function renderStudents() {
   const tbody = document.getElementById('studentRows');
@@ -98,13 +101,14 @@ function renderStudentSections() {
     return;
   }
   el.innerHTML = studentSections.map(section => `
-    <article class="student-section-card">
+    <article class="student-section-card" onclick="openStudentSectionMembers('${section.id}')">
       <strong>${escapeHTML(section.name)}</strong>
       <span>${escapeHTML(section.description || 'No description')}</span>
       <span>${Number(section.studentCount || 0)} student${Number(section.studentCount || 0) === 1 ? '' : 's'}</span>
       <div class="student-section-actions">
-        <button class="btn btn-ghost btn-sm" onclick="openStudentSectionModal('${section.id}')">Edit</button>
-        <button class="btn btn-ghost btn-sm force-logout-btn" onclick="deleteStudentSection('${section.id}')">Delete</button>
+        <button class="btn btn-outline btn-sm" onclick="event.stopPropagation();openStudentSectionMembers('${section.id}')">View students</button>
+        <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openStudentSectionModal('${section.id}')">Edit</button>
+        <button class="btn btn-ghost btn-sm force-logout-btn" onclick="event.stopPropagation();deleteStudentSection('${section.id}')">Delete</button>
       </div>
     </article>`).join('');
 }
@@ -157,7 +161,7 @@ async function saveStudentSection() {
 async function deleteStudentSection(id) {
   const section = studentSectionById(id);
   if (!section) return;
-  if (!confirm(`Delete "${section.name}"?\n\nStudents will remain enrolled, but they will no longer be assigned to this section.`)) return;
+  if (!confirm(`Delete "${section.name}"?\n\nStudents will remain enrolled, but their section will be cleared. The next time they open the student portal, they will be asked to choose from the available sections.`)) return;
   return runAdminActionOnce(`student-section:delete:${id}`, async () => {
     try {
       await window.BrightAPI.deleteStudentSection(id);
@@ -167,6 +171,153 @@ async function deleteStudentSection(id) {
       showToast(e.message || 'Could not delete section.', 'error');
     }
   }, { busyText: 'Deleting...' });
+}
+
+function sectionMemberOptions(selectedId='', includeEmpty=true) {
+  const empty = includeEmpty ? '<option value="">No section assigned</option>' : '';
+  return empty + studentSections.map(section => (
+    `<option value="${escapeAttr(section.id)}" ${section.id === selectedId ? 'selected' : ''}>${escapeHTML(section.name)}</option>`
+  )).join('');
+}
+
+async function openStudentSectionMembers(id) {
+  const section = studentSectionById(id);
+  if (!section) return;
+  activeSectionMembersId = id;
+  document.getElementById('studentSectionMembersTitle').textContent = section.name;
+  document.getElementById('studentSectionMembersMeta').textContent = section.description || 'Students currently assigned to this section.';
+  document.getElementById('studentSectionMembersBody').innerHTML = '<div class="section-members-empty">Loading students...</div>';
+  document.getElementById('studentSectionMembersModal').style.display = 'flex';
+  try {
+    const result = await window.BrightAPI.listUsers({ role: 'STUDENT', studentSectionId: id, limit: 500 });
+    activeSectionMembers = result.users || [];
+    activeSectionMembersSearch = '';
+    renderStudentSectionMembers(section, activeSectionMembers);
+  } catch(e) {
+    document.getElementById('studentSectionMembersBody').innerHTML = `<div class="section-members-empty">${escapeHTML(e.message || 'Could not load section students.')}</div>`;
+  }
+}
+
+function filterStudentSectionMembers(value) {
+  activeSectionMembersSearch = String(value || '').trim().toLowerCase();
+  if (activeSectionMembersId) {
+    const section = studentSectionById(activeSectionMembersId);
+    if (section) renderStudentSectionMembers(section, activeSectionMembers);
+  }
+}
+
+function renderStudentSectionMembers(section, users=[]) {
+  const body = document.getElementById('studentSectionMembersBody');
+  if (!body) return;
+  const query = activeSectionMembersSearch;
+  const filteredUsers = users.filter(user => {
+    if (!query) return true;
+    const profile = user.profile || {};
+    return [
+      user.name,
+      user.email,
+      profile.studentSectionName,
+      profile.className,
+      profile.phone,
+      profile.guardian,
+      profile.address
+    ].some(value => String(value || '').toLowerCase().includes(query));
+  });
+  if (!users.length) {
+    body.innerHTML = '<div class="section-members-empty">No students are assigned to this section yet.</div>';
+    return;
+  }
+  body.innerHTML = `
+    <div class="section-members-toolbar">
+      <span>${users.length} student${users.length === 1 ? '' : 's'} in ${escapeHTML(section.name)}</span>
+      <input class="input-field section-members-search" value="${escapeAttr(activeSectionMembersSearch)}" placeholder="Search this section" oninput="filterStudentSectionMembers(this.value)">
+      <button class="btn btn-outline btn-sm" onclick="renderStudents()">Refresh registry</button>
+    </div>
+    ${filteredUsers.length ? '' : '<div class="section-members-empty">No students match this search.</div>'}
+    <div class="section-members-list">
+      ${filteredUsers.map(user => {
+        const profile = user.profile || {};
+        return `
+          <div class="section-member-row">
+            ${userAvatarCell(user)}
+            <div class="section-member-main">
+              <strong>${escapeHTML(user.name || user.email)}</strong>
+              <span>${escapeHTML(user.email)}</span>
+              <small>${escapeHTML([profile.className, profile.phone, profile.guardian].filter(Boolean).join(' · ') || 'No extra details')}</small>
+            </div>
+            <select class="input-field section-member-select" id="sectionMove_${escapeAttr(user.id)}" data-current-section="${escapeAttr(profile.studentSectionId || '')}" onchange="updateSectionMoveButton('${escapeAttr(user.id)}')">
+              ${sectionMemberOptions(profile.studentSectionId || '')}
+            </select>
+            <button class="btn btn-outline btn-sm" id="sectionMoveBtn_${escapeAttr(user.id)}" onclick="moveSectionMember('${escapeAttr(user.id)}')" disabled>Move</button>
+            <button class="btn btn-ghost btn-sm force-logout-btn" onclick="removeSectionMember('${escapeAttr(user.id)}')">Remove</button>
+          </div>`;
+      }).join('')}
+    </div>`;
+}
+
+function updateSectionMoveButton(userId) {
+  const select = document.getElementById(`sectionMove_${userId}`);
+  const button = document.getElementById(`sectionMoveBtn_${userId}`);
+  if (!select || !button) return;
+  const current = String(select.dataset.currentSection || '');
+  const next = String(select.value || '');
+  button.disabled = !next || next === current;
+}
+
+async function updateMemberSection(userId, studentSectionId) {
+  const existing = managedUsers.find(user => user.id === userId)
+    || (await window.BrightAPI.listUsers({ role: 'STUDENT', limit: 500 })).users.find(user => user.id === userId);
+  if (!existing) throw new Error('Student account not found.');
+  const profile = existing.profile || {};
+  const result = await window.BrightAPI.saveUser({
+    id: existing.id,
+    name: existing.name,
+    email: existing.email,
+    role: existing.roleRaw || 'STUDENT',
+    status: existing.status,
+    profile: {
+      ...profile,
+      studentSectionId,
+      className: profile.className || '',
+      department: '',
+      section: profile.section || '',
+      rollNumber: profile.rollNumber || '',
+      phone: profile.phone || '',
+      guardian: profile.guardian || '',
+      address: profile.address || ''
+    }
+  });
+  return result.user;
+}
+
+async function moveSectionMember(userId) {
+  const select = document.getElementById(`sectionMove_${userId}`);
+  const sectionId = select?.value || '';
+  if (!sectionId) { showToast('Choose a destination section or use Remove.', 'error'); return; }
+  return runAdminActionOnce(`section-member:move:${userId}`, async () => {
+    try {
+      await updateMemberSection(userId, sectionId);
+      showToast('Student section updated.', 'success');
+      await renderStudents();
+      if (activeSectionMembersId) openStudentSectionMembers(activeSectionMembersId);
+    } catch(e) {
+      showToast(e.message || 'Could not move student.', 'error');
+    }
+  }, { busyText: 'Moving...' });
+}
+
+async function removeSectionMember(userId) {
+  if (!confirm('Remove this student from the section?\n\nThe account stays active. The student will be asked to choose an available section in their portal.')) return;
+  return runAdminActionOnce(`section-member:remove:${userId}`, async () => {
+    try {
+      await updateMemberSection(userId, '');
+      showToast('Student removed from section.', 'success');
+      await renderStudents();
+      if (activeSectionMembersId) openStudentSectionMembers(activeSectionMembersId);
+    } catch(e) {
+      showToast(e.message || 'Could not remove student from section.', 'error');
+    }
+  }, { busyText: 'Removing...' });
 }
 
 function setRegistryText(id, value) {
@@ -210,7 +361,11 @@ function openUserModal(id='') {
   document.getElementById('userRole').value = user?.roleRaw || 'STUDENT';
   updateUserRoleFields();
   document.getElementById('userStatus').value = user?.status || 'ACTIVE';
-  document.getElementById('userPassword').value = '';
+  const passwordInput = document.getElementById('userPassword');
+  passwordInput.value = '';
+  passwordInput.type = 'password';
+  document.querySelector('[data-password-toggle="userPassword"]')?.setAttribute('aria-pressed', 'false');
+  document.querySelector('[data-password-toggle="userPassword"]')?.setAttribute('aria-label', 'Show password');
   document.getElementById('userPasswordGroup').style.display = user ? 'none' : 'block';
   const profile = user?.profile || {};
   updateStudentSectionOptions(profile.studentSectionId || '');

@@ -98,6 +98,23 @@ npm run integrity:check
 
 The integrity check verifies server-side scoring, submission hashes, locked submitted attempts, invalid option rejection, and that active exam responses do not expose correct answers or teacher remarks.
 
+## Playwright browser tests
+
+The E2E suite starts the local static frontend and backend. It creates temporary users and a published exam in a dedicated PostgreSQL database, then removes those records afterward. The database name must end in `_test` or `_e2e`; the runner refuses other database names.
+
+```bash
+createdb bright_academy_e2e
+cd backend
+npm ci
+npx playwright install chromium
+DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/bright_academy_e2e npm run prisma:deploy
+E2E_DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/bright_academy_e2e npm run test:e2e
+```
+
+`E2E_BASE_URL` can point to another local frontend origin; default is `http://127.0.0.1:8790`. Stop any existing server on ports 8790 and 4000 before running, because the suite starts its own servers. The backend runs with `NODE_ENV=test`, so Redis is not required. Playwright saves screenshots on failure and traces/videos on retries under `test-results/`.
+
+Coverage includes login errors/session persistence/logout, student role guards and exam start/autosave/countdown/submission immutability, paper create/edit timing states, student/proctoring admin pages, and the admin-only login-block reset API (the current admin UI has no reset-login button). The suite does not cover Google sign-in, external integrations, or large-scale load behavior.
+
 ## Main API Areas
 
 - `POST /api/auth/register`

@@ -1,12 +1,12 @@
 /* Shared CSS index. Edit the imported file that matches the feature. */
 @import url("foundation/tokens.css");
 @import url("components/badges.css");
-@import url("components/buttons.css");
+@import url("components/buttons.css?v=20261125-dark-action-contrast-1");
 @import url("components/cards.css?v=20260719-portal-palette-1");
 @import url("components/forms.css");
 @import url("components/tables.css?v=20260719-portal-palette-1");
-@import url("components/toasts.css");
-@import url("layout/app-shell.css?v=20260724-profile-photo-1");
+@import url("components/toasts.css?v=20261125-dark-toast-1");
+@import url("layout/app-shell.css?v=20261125-dark-nav-contrast-1");
 @import url("components/modals.css");
 @import url("components/progress.css");
 @import url("utilities/divider.css");

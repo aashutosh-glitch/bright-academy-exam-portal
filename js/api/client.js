@@ -33,9 +33,20 @@ window.BrightAPI = {
     csrfToken = '';
     return {
       pending: Boolean(result.pending),
+      emailVerificationRequired: Boolean(result.emailVerificationRequired),
       message: result.message || '',
       user: normalizeUser(result.user)
     };
+  },
+
+  async verifyStudentEmail({ email, code }) {
+    const result = await apiRequest('/auth/verify-email', { method: 'POST', body: { email, code } });
+    csrfToken = '';
+    return { user: normalizeUser(result.user) };
+  },
+
+  async resendStudentVerification(email) {
+    return apiRequest('/auth/resend-verification', { method: 'POST', body: { email } });
   },
 
   async bootstrapStatus() {

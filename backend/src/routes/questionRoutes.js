@@ -9,7 +9,7 @@ import { assertTeacherOwnsExam } from '../utils/examAccess.js';
 
 const questionSchema = z.object({
   type: z.enum(['SINGLE', 'MULTI', 'WRITTEN', 'TRUE_FALSE', 'NUMERIC', 'MATRIX', 'SCENARIO']).default('SINGLE'),
-  text: z.string().min(3).max(4000),
+  text: z.string().max(4000).default(''),
   imageData: imageDataSchema().optional().nullable(),
   options: z.record(z.string(), z.any()).default({}),
   correctKeys: z.array(z.string().min(1).max(160)).default([]),
@@ -108,6 +108,12 @@ function validateCorrectKeys(body) {
   if (body.type === 'MULTI' && body.correctKeys.length < 2) throw badRequest('Multi-answer questions need at least two correct keys');
 }
 
+function validateQuestionPrompt(body) {
+  if (String(body.text || '').trim().length < 3 && !body.imageData) {
+    throw badRequest('Enter question text or add a question image');
+  }
+}
+
 export async function registerQuestionRoutes(app, opts={}) {
   const adminWriteRateLimit = { max: env.adminWriteRateLimitPerMinute, timeWindow: '1 minute' };
   app.get(`${opts.prefix}/exams/:examId/questions`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
@@ -122,6 +128,7 @@ export async function registerQuestionRoutes(app, opts={}) {
 
   app.post(`${opts.prefix}/exams/:examId/questions`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(questionSchema, request.body);
+    validateQuestionPrompt(body);
     validateCorrectKeys(body);
     const exam = await prisma.exam.findUnique({ where: { id: request.params.examId } });
     assertTeacherOwnsExam(request.auth.user, exam);
@@ -155,6 +162,7 @@ export async function registerQuestionRoutes(app, opts={}) {
     if (!existing) throw notFound('Question not found');
     assertTeacherOwnsExam(request.auth.user, existing.exam);
     const merged = { ...existing, ...body };
+    validateQuestionPrompt(merged);
     validateCorrectKeys(merged);
     const question = await prisma.question.update({ where: { id: request.params.id }, data: body });
     await audit({ actorId: request.auth.user.id, action: 'QUESTION_UPDATED', entityType: 'Question', entityId: question.id, request, before: existing, after: question });

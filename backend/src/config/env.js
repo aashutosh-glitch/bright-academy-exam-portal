@@ -26,6 +26,7 @@ const frontendOrigins = listEnv('FRONTEND_ORIGINS', process.env.FRONTEND_ORIGIN 
 if (nodeEnv === 'production') {
   if (sessionSecret.length < 32) throw new Error('SESSION_SECRET must be at least 32 characters in production');
   if (!cookieSecure) throw new Error('COOKIE_SECURE must be true in production');
+  if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) throw new Error('GMAIL_USER and GMAIL_APP_PASSWORD are required in production');
   if (frontendOrigins.some(origin => origin.includes('localhost') || origin.includes('127.0.0.1'))) {
     throw new Error('FRONTEND_ORIGINS must not contain localhost in production');
   }
@@ -44,6 +45,8 @@ export const env = {
   sessionTtlSeconds: numberEnv('SESSION_TTL_SECONDS', '28800'),
   cookieSecure,
   cookieDomain: process.env.COOKIE_DOMAIN || undefined,
+  gmailUser: process.env.GMAIL_USER || '',
+  gmailAppPassword: process.env.GMAIL_APP_PASSWORD || '',
   answerAutosaveMinIntervalMs: numberEnv('ANSWER_AUTOSAVE_MIN_INTERVAL_MS', '1200'),
   proctorHeartbeatTtlSeconds: numberEnv('PROCTOR_HEARTBEAT_TTL_SECONDS', '20'),
   maxLoginAttemptsPer15Min: numberEnv('MAX_LOGIN_ATTEMPTS_PER_15_MIN', '8'),

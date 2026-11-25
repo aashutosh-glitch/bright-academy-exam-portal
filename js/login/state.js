@@ -89,9 +89,8 @@ function renderCreateSectionOptions() {
   const select = document.getElementById('createStudentSection');
   if (!select) return;
   const current = select.value;
-  select.innerHTML = '<option value="">Select section</option>' + publicStudentSections.map(section => (
-    `<option value="${section.id}">${section.name}</option>`
-  )).join('');
+  select.replaceChildren(new Option('Select section', ''));
+  publicStudentSections.forEach(section => select.add(new Option(section.name, section.id)));
   select.value = current;
 }
 

@@ -197,7 +197,7 @@ function reviewQuestionCardHTML(q, i, sub) {
         <div class="review-q-num">Question ${i+1} · ${Number(q.points || 1)} mark${Number(q.points || 1)!==1?'s':''}${typeLabel}</div>
         ${resultBadge}
       </div>
-      <div class="review-q-text">${escapeHTML(q.text)}</div>
+      <div class="review-q-text">${formatQuestionText(q.text)}</div>
       ${questionImageHTML}
       ${questionContentTablesHTML(q)}
       <div class="review-options">${optionsHTML}</div>

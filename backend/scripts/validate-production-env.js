@@ -12,6 +12,8 @@ const checks = [
   ['NODE_ENV', env.nodeEnv === 'production'],
   ['SESSION_SECRET length', env.sessionSecret.length >= 32],
   ['SESSION_SECRET is not a placeholder', !env.sessionSecret.toLowerCase().includes('replace-with')],
+  ['GMAIL_USER configured', /^[^\s@]+@gmail\.com$/i.test(env.gmailUser) && !env.gmailUser.toLowerCase().startsWith('your-sender@')],
+  ['GMAIL_APP_PASSWORD is not a placeholder', Boolean(env.gmailAppPassword) && !env.gmailAppPassword.toLowerCase().includes('replace-with')],
   ['COOKIE_SECURE', env.cookieSecure === true],
   ['FRONTEND_ORIGINS configured', env.frontendOrigins.length > 0],
   ['No localhost frontend origins', env.frontendOrigins.every(origin => !origin.includes('localhost') && !origin.includes('127.0.0.1'))],

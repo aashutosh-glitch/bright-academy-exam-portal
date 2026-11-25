@@ -36,6 +36,12 @@
   border-left: 3px solid var(--amber-600);
 }
 
+:root[data-theme="dark"] .toast {
+  background: #1e293b;
+  border: 1px solid #334155;
+  color: #f8fafc;
+}
+
 @keyframes toastIn {
   from {
     opacity:0;

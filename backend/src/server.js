@@ -2,7 +2,9 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const config = await import('./config/env.js');
+console.log('Loading Fastify app modules...');
 const appBuilder = await import('./app.js');
+console.log('Fastify app modules loaded.');
 
 const env = config.env;
 const buildApp = appBuilder.buildApp;

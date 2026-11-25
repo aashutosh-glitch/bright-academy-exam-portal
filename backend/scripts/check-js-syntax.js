@@ -2,7 +2,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const roots = ['src', 'scripts', 'prisma'];
+const roots = ['src', 'scripts', 'prisma', 'e2e'];
 const ignoredParts = new Set(['node_modules', 'migrations']);
 const files = [];
 
@@ -22,6 +22,7 @@ function collect(dir) {
 for (const root of roots) {
   collect(root);
 }
+files.push('playwright.config.js');
 
 const failures = [];
 

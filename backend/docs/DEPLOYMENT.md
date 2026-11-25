@@ -46,6 +46,7 @@ Edit `.env.production`:
 - Set `FRONTEND_ORIGINS=https://exam.brightacademy.edu.np`.
 - Set `DATABASE_URL` to the production PostgreSQL URL.
 - Set `REDIS_URL` to the production Redis URL.
+- Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` for Gmail SMTP. Create an app password on the sender Google account; do not use its normal password or commit the app password.
 - Set seed passwords only for initial bootstrap, then rotate them.
 
 For `deploy/docker-compose.production.yml`, export database container secrets before starting:
