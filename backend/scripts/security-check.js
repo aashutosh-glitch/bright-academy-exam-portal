@@ -180,7 +180,7 @@ async function runChecks() {
     body: JSON.stringify({
       name: 'Bad Teacher',
       email: `${runId}.bad-teacher@gmail.com`,
-      password: 'BadTeacher12345',
+      password,
       role: 'TEACHER'
     })
   }));

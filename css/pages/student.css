@@ -1,8 +1,404 @@
 /* Student CSS index. */
-@import url("student/exam-topbar.css?v=20260724-proctor-shield-1");
-@import url("student/exam-workspace.css?v=20260724-question-tables-1");
+@import url("student/exam-topbar.css?v=20261126-exam-header-fix-1");
+@import url("student/exam-workspace.css?v=20261125-exam-polish-1");
 @import url("student/submission.css");
 @import url("student/access-groups.css?v=20260724-access-groups-1");
 @import url("student/exam-cards.css");
 @import url("student/review.css?v=20260724-live-proctor-review-1");
-@import url("student/generated-states.css?v=20260717-1");
+@import url("student/generated-states.css?v=20261126-exam-header-fix-1");
+
+.written-answer-input:focus-visible,
+.numeric-answer-input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Student portal polish: keep the shared admin surfaces untouched. */
+.student-portal-page .sidebar-brand {
+  min-height: 72px;
+  padding-inline: 20px;
+}
+
+.student-portal-page .nav-item {
+  min-height: 44px;
+  padding-inline: 12px;
+}
+
+.student-portal-page .nav-item:focus-visible,
+.student-portal-page .sidebar-brand[role="button"]:focus-visible,
+.student-portal-page .sidebar-user[role="button"]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.student-portal-page .page-header {
+  padding: 22px clamp(18px, 3vw, 36px);
+}
+
+.student-portal-page .page-title {
+  letter-spacing: -0.02em;
+}
+
+.student-portal-page .page-body {
+  padding: 24px clamp(16px, 3vw, 36px);
+}
+
+.student-portal-page #page-results .card,
+.student-portal-page #page-dashboard > .page-body > .card {
+  border: 1px solid var(--portal-border, var(--border));
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+
+.student-portal-page #page-results .data-table th {
+  white-space: nowrap;
+}
+
+.student-portal-page .stat-card-block,
+.student-portal-page .join-group-card,
+.student-portal-page .exam-card,
+.student-portal-page .review-player-rail,
+.student-portal-page .review-question-card {
+  box-shadow: none;
+  border-radius: var(--radius-lg);
+}
+
+.student-portal-page .stat-card-block[class*="stat-accent-"] {
+  border-top: 1px solid var(--portal-border, var(--border));
+}
+
+.student-portal-page .stat-card-label,
+.student-portal-page .stat-card-sub {
+  color: var(--text-secondary);
+}
+
+.student-portal-page .join-group-card {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 360px);
+  align-items: center;
+}
+
+.student-portal-page .join-group-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.student-portal-page .join-group-form .input-label {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.student-portal-page .join-group-form .input-field {
+  min-height: 44px;
+}
+
+.student-portal-page .joined-group-chip.is-pending {
+  border-color: var(--amber-600);
+  background: color-mix(in srgb, var(--amber-100) 35%, var(--white));
+  color: var(--text-primary);
+}
+
+.student-portal-page .joined-group-chip.is-pending small {
+  color: var(--text-secondary);
+}
+
+.student-portal-page .exam-card {
+  padding: 20px;
+  gap: 20px;
+}
+
+.student-portal-page .exam-card-title {
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.student-portal-page .exam-card-meta {
+  line-height: 1.5;
+  row-gap: 6px;
+}
+
+.student-portal-page .exam-card-actions {
+  gap: 10px;
+}
+
+.student-portal-page #profileModal .modal {
+  display: flex;
+  flex-direction: column;
+  max-height: min(92dvh, 900px);
+  overflow: hidden;
+}
+
+.student-portal-page #profileModal .profile-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+}
+
+.student-portal-page #profileModal .profile-photo-editor {
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--portal-border, var(--border));
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.student-portal-page #profileModal .input-label {
+  color: var(--text-secondary);
+}
+
+.student-portal-page .review-topbar {
+  padding: 14px clamp(16px, 3vw, 40px);
+}
+
+.student-portal-page .review-score-banner {
+  display: grid;
+  grid-template-columns: auto 1px auto auto minmax(180px, 1fr);
+  gap: clamp(12px, 2vw, 24px);
+  padding: 18px clamp(16px, 3vw, 40px);
+}
+
+.student-portal-page .review-help {
+  max-width: none;
+  margin-left: 0;
+  justify-self: end;
+}
+
+.student-portal-page .review-player-rail {
+  grid-template-columns: minmax(100px, 150px) minmax(0, 1fr) minmax(100px, 150px);
+}
+
+.student-portal-page .review-nav-btn {
+  min-height: 44px;
+}
+
+.student-portal-page .review-question-card {
+  padding: clamp(16px, 3vw, 24px);
+}
+
+.student-portal-page .review-option {
+  min-height: 44px;
+  line-height: 1.5;
+}
+
+.student-portal-page .review-option.correct-answer,
+.student-portal-page .review-option.correct-answer.student-picked {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--green-100) 35%, var(--white));
+}
+
+.student-portal-page .review-matrix-table td.correct-answer {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--green-100) 35%, var(--white));
+}
+
+.student-portal-page .review-remark-box {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--amber-100) 28%, var(--white));
+}
+
+.student-portal-page .review-remark-label {
+  color: var(--amber-600);
+}
+
+@media (max-width: 760px) {
+  .student-portal-page .join-group-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .student-portal-page .join-group-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .student-portal-page .join-group-form .input-label {
+    grid-column: auto;
+  }
+
+  .student-portal-page .join-group-form .btn {
+    min-height: 44px;
+  }
+
+  .student-portal-page .exam-card {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .student-portal-page .exam-card-actions {
+    flex-wrap: wrap;
+  }
+
+  .student-portal-page .review-topbar {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .student-portal-page .review-score-banner {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px 10px;
+  }
+
+  .student-portal-page .review-divider {
+    display: none;
+  }
+
+  .student-portal-page .review-help {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .student-portal-page .review-player-rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .student-portal-page .review-player-progress {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .student-portal-page .review-nav-btn {
+    width: 100%;
+  }
+
+  .student-portal-page .review-body {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .student-portal-page #profileModal .profile-photo-editor {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .student-portal-page #profileModal .profile-photo-actions {
+    width: 100%;
+  }
+
+  .student-portal-page .review-score-big {
+    font-size: 2rem;
+  }
+
+  .student-portal-page .review-back-btn {
+    min-height: 40px;
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 720px) {
+  .exam-modal-inner {
+    height: 100dvh;
+  }
+
+  .exam-topbar {
+    display: grid;
+    grid-template-areas: "identity timer" "identity status";
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    height: auto;
+    min-height: 68px;
+    padding: 8px 12px;
+  }
+
+  .exam-topbar-left {
+    grid-area: identity;
+    gap: 8px;
+  }
+
+  .exam-topbar-center {
+    grid-area: timer;
+    justify-self: end;
+  }
+
+  .exam-topbar-right {
+    grid-area: status;
+    justify-self: end;
+  }
+
+  .exam-timer {
+    font-size: .9rem;
+    padding: 5px 9px;
+  }
+
+  .exam-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .exam-sidebar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    border-right: 0;
+    flex-direction: row;
+    gap: 10px;
+    max-height: 88px;
+    overflow: hidden;
+    padding: 8px 12px;
+  }
+
+  .question-nav-title {
+    flex: 0 0 auto;
+    margin: 0;
+  }
+
+  .question-nav-grid {
+    grid-row: 1;
+    display: flex;
+    flex: 1 1 auto;
+    gap: 6px;
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  .q-nav-btn {
+    aspect-ratio: auto;
+    flex: 0 0 40px;
+    height: 40px;
+    width: 40px;
+  }
+
+  .autosave-note {
+    grid-column: 1 / -1;
+    justify-self: end;
+    margin-top: 0;
+    padding-top: 0;
+    font-size: .68rem;
+    white-space: nowrap;
+  }
+
+  .exam-question-area {
+    padding: 22px 16px;
+  }
+
+  .exam-nav-btns {
+    gap: 6px;
+  }
+
+  .exam-nav-btns .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-right: 8px;
+    padding-left: 8px;
+    min-height: 44px;
+    white-space: normal;
+  }
+
+  .exam-footer {
+    gap: 8px;
+    padding: 10px 14px max(10px, env(safe-area-inset-bottom));
+  }
+
+  .exam-footer .btn-lg {
+    font-size: .9rem;
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+}

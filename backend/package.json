@@ -13,6 +13,7 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
     "seed": "node prisma/seed.js",
+    "import:mock1": "node prisma/import-mock1-practice.js",
     "load:test": "node scripts/load-test.js",
     "security:check": "node scripts/security-check.js",
     "test:e2e": "playwright test",

@@ -4,16 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bright Academy — Admin Portal</title>
+<link rel="icon" type="image/png" href="logo.png?v=20261125-logo-optimization-1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Lato:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/common/shared.css?v=20261125-dark-toast-1">
-<link rel="stylesheet" href="css/pages/admin.css?v=20261125-question-builder-redesign-1">
+<link rel="stylesheet" href="css/common/shared.css?v=20261125-ui-audit-1">
+<link rel="stylesheet" href="css/pages/admin.css?v=20261125-login-brand-1">
 </head>
 <body>
 
 <div class="app-shell is-hidden" id="appShell">
   <aside class="sidebar">
-    <div class="sidebar-brand" role="button" tabindex="0" onclick="goDashboard()" onkeydown="if(event.key==='Enter')goDashboard()"><img data-brand-logo src="logo.png?v=20260627" alt="Bright Academy"></div>
+    <div class="sidebar-brand" role="button" tabindex="0" onclick="goDashboard()" onkeydown="if(event.key==='Enter')goDashboard()"><img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" alt="Bright Academy"></div>
     <nav class="sidebar-nav">
       <div class="sidebar-section-label">Overview</div>
       <button class="nav-item active" onclick="showPage('dashboard',this)">
@@ -422,7 +423,7 @@
                     <option value="large">Large</option>
                   </select>
                 </div>
-                <div class="brand-preview"><img id="brandLogoPreview" data-brand-logo src="logo.png?v=20260627" alt="Logo preview"></div>
+                <div class="brand-preview"><img id="brandLogoPreview" data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" alt="Logo preview"></div>
               </div>
               </details>
             </div>
@@ -612,7 +613,7 @@
             </div>
             <div class="branding-device" id="brandingPreviewDevice">
               <div class="branding-preview-left">
-                <div class="branding-preview-logo-wrap"><img id="previewLogoHero" src="logo.png?v=20260627" alt="Preview logo"></div>
+                <div class="branding-preview-logo-wrap"><img id="previewLogoHero" src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" alt="Preview logo"></div>
                 <div class="branding-preview-copy">
                   <div class="branding-preview-eyebrow" id="previewEyebrow"></div>
                   <div class="branding-preview-title" id="previewTitle"></div>
@@ -623,7 +624,7 @@
               <div class="branding-preview-right">
                 <div class="branding-preview-card">
                   <div class="branding-preview-card-header">
-                    <img id="previewLogoCard" src="logo.png?v=20260627" alt="Preview logo">
+                    <img id="previewLogoCard" src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" alt="Preview logo">
                     <div class="branding-preview-lock">
                       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                     </div>
@@ -917,7 +918,7 @@
   <div class="modal modal-wide question-builder-modal">
     <div class="modal-header">
       <h2 id="qModalTitle">Add Question</h2>
-      <button class="modal-close" onclick="closeModal('questionModal')">
+      <button class="modal-close" aria-label="Close question editor" onclick="closeModal('questionModal')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
@@ -1130,26 +1131,26 @@
 </div>
 
 <div class="toast-area"></div>
-<script src="js/frontend-config.js?v=20260719-local-direct-2"></script>
-<script src="js/branding.js?v=20260725-decoration-styles-1"></script>
-<script src="js/api/http.js?v=20260629-2"></script>
-<script src="js/api/user-normalizers.js?v=20260725-student-sections-1"></script>
-<script src="js/api/payloads.js?v=20260724-access-groups-1"></script>
-<script src="js/api/attempt-normalizers.js?v=20260629-2"></script>
-<script src="js/api/client.js?v=20260725-student-sections-1"></script>
-<script src="js/admin/core.js?v=20261125-question-bank-timeout-1"></script>
-<script src="js/admin/dashboard.js?v=20260719-folder-bank-1"></script>
-<script src="js/admin/groups.js?v=20260725-student-sections-1"></script>
-<script src="js/admin/exams.js?v=20261125-exam-row-nav-1"></script>
-<script src="js/admin/question-bank.js?v=20261125-image-only-question-1"></script>
-<script src="js/admin/review-settings.js?v=20260721-action-guard-1"></script>
-<script src="js/admin/users.js?v=20260725-student-sections-1"></script>
-<script src="js/admin/proctor.js?v=20260724-proctor-limit-1"></script>
-<script src="js/admin/grades.js?v=20261125-question-format-1"></script>
-<script src="js/admin/audit.js?v=20260629-2"></script>
-<script src="js/admin/branding.js?v=20260725-preview-decoration-1"></script>
-<script src="js/admin/ui.js?v=20260629-2"></script>
-<script src="js/admin/theme.js"></script>
-<script src="js/password-visibility.js?v=20261125-1"></script>
+<script defer src="js/frontend-config.js?v=20261126-local-cookie-origin-1"></script>
+<script defer src="js/branding.js?v=20260725-decoration-styles-1"></script>
+<script defer src="js/api/http.js?v=20260629-2"></script>
+<script defer src="js/api/user-normalizers.js?v=20260725-student-sections-1"></script>
+<script defer src="js/api/payloads.js?v=20260724-access-groups-1"></script>
+<script defer src="js/api/attempt-normalizers.js?v=20260629-2"></script>
+<script defer src="js/api/client.js?v=20260725-student-sections-1"></script>
+<script defer src="js/admin/core.js?v=20261125-question-bank-timeout-1"></script>
+<script defer src="js/admin/dashboard.js?v=20260719-folder-bank-1"></script>
+<script defer src="js/admin/groups.js?v=20260725-student-sections-1"></script>
+<script defer src="js/admin/exams.js?v=20261125-exam-row-nav-1"></script>
+<script defer src="js/admin/question-bank.js?v=20261125-image-only-question-1"></script>
+<script defer src="js/admin/review-settings.js?v=20260721-action-guard-1"></script>
+<script defer src="js/admin/users.js?v=20260725-student-sections-1"></script>
+<script defer src="js/admin/proctor.js?v=20260724-proctor-limit-1"></script>
+<script defer src="js/admin/grades.js?v=20261125-question-format-1"></script>
+<script defer src="js/admin/audit.js?v=20260629-2"></script>
+<script defer src="js/admin/branding.js?v=20260725-preview-decoration-1"></script>
+<script defer src="js/admin/ui.js?v=20260629-2"></script>
+<script defer src="js/admin/theme.js"></script>
+<script defer src="js/password-visibility.js?v=20261125-1"></script>
 </body>
 </html>

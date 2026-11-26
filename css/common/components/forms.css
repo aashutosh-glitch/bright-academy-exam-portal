@@ -24,11 +24,14 @@
   border-radius: var(--radius-md);
   outline: none;
   transition: border-color .15s;
+  min-height: 40px;
 }
 
 .input-field:focus {
   border-color: var(--red-500);
   box-shadow: 0 0 0 3px rgba(192,24,26,0.1);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 
 .input-field::placeholder {
@@ -58,8 +61,8 @@ textarea.input-field {
   top: 50%;
   right: .55rem;
   display: grid;
-  width: 2rem;
-  height: 2rem;
+  width: 2.5rem;
+  height: 2.5rem;
   place-items: center;
   transform: translateY(-50%);
   border: 0;
@@ -86,4 +89,15 @@ textarea.input-field {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
+}
+
+@media (max-width: 760px) {
+  .input-field {
+    min-height: 44px;
+  }
+
+  .password-visibility-toggle {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
 }

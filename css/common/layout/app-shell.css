@@ -2,7 +2,7 @@
 
 .app-shell {
   display: grid;
-  grid-template-columns: 230px 1fr;
+  grid-template-columns: minmax(210px, 230px) minmax(0, 1fr);
   height: 100vh;
   min-height: 100vh;
   overflow: hidden;
@@ -19,6 +19,7 @@
   top: 0;
   height: 100vh;
   overflow-y: auto;
+  min-width: 0;
 }
 
 .sidebar-brand {
@@ -76,6 +77,7 @@
   background: none;
   width: 100%;
   text-align: left;
+  min-height: 40px;
 }
 
 .nav-item svg {
@@ -155,6 +157,7 @@
   background: var(--portal-background, var(--surface));
   min-height: 0;
   overflow-y: auto;
+  min-width: 0;
 }
 
 .page-header {
@@ -168,7 +171,7 @@
 }
 
 .page-title {
-  font-size: 1.2rem;
+  font-size: 1.35rem;
   font-weight: 700;
   color: var(--text-primary);
 }
@@ -236,7 +239,76 @@
 }
 
 .section-title {
-  font-size: .95rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text-primary);
+}
+
+@media (max-width: 760px) {
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .sidebar {
+    position: relative;
+    height: auto;
+    overflow: visible;
+  }
+
+  .sidebar-brand {
+    padding: 10px 16px;
+  }
+
+  .sidebar-brand img {
+    height: 30px;
+  }
+
+  .sidebar-nav {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 4px;
+    overflow-x: auto;
+    padding: 8px 12px;
+    scrollbar-width: thin;
+    white-space: nowrap;
+  }
+
+  .sidebar-section-label {
+    display: none;
+  }
+
+  .nav-item {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 44px;
+    margin: 0;
+  }
+
+  .sidebar-user {
+    padding: 8px 16px;
+  }
+
+  .main-content {
+    overflow: visible;
+  }
+
+  .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 18px 16px;
+  }
+
+  .page-body {
+    padding: 16px;
+  }
+
+  .toolbar-row {
+    flex-wrap: wrap;
+    width: 100%;
+  }
 }

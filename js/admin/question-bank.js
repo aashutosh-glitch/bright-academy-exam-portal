@@ -34,7 +34,7 @@ function addQuestionsForExam(examId) {
 function questionFolderCard(exam) {
   const count = exam.questions.length;
   const duration = exam.timerEnabled === false ? 'No timer' : `${exam.duration} min`;
-  return `<article class="question-folder-card" onclick="openQuestionFolder('${exam.id}')">
+  return `<article class="question-folder-card" role="button" tabindex="0" aria-label="Open exam folder: ${escapeAttr(exam.title)}" onclick="openQuestionFolder('${exam.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openQuestionFolder('${exam.id}')}">
     <div class="question-folder-card-head">
       <div class="question-folder-card-icon">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
@@ -483,7 +483,7 @@ function questionDraftTemplate(draftId, number, question={}) {
   const optionRows = ['A','B','C','D'].map(key => `
     <div class="option-row">
       <span class="opt-key">${key}</span>
-      <input class="input-field" id="opt_${draftId}_${key}" placeholder="Option ${key} text" value="${escapeHTML(options[key] || '')}">
+      <input class="input-field" id="opt_${draftId}_${key}" aria-label="Option ${key}" placeholder="Option ${key} text" value="${escapeHTML(options[key] || '')}">
     </div>
   `).join('');
   const multiChecks = ['A','B','C','D'].map(key => `
@@ -523,7 +523,7 @@ function questionDraftTemplate(draftId, number, question={}) {
       </div>
       <div class="question-draft-meta-row">
         <div class="input-group">
-          <label class="input-label">Response type</label>
+          <label class="input-label" for="qType_${draftId}">Response type</label>
           <select class="input-field" id="qType_${draftId}" onchange="updateCorrectKeyUI('${draftId}')">
             <option value="single" ${type === 'single' ? 'selected' : ''}>Single answer</option>
             <option value="multi" ${type === 'multi' ? 'selected' : ''}>Multiple answers</option>
@@ -535,7 +535,7 @@ function questionDraftTemplate(draftId, number, question={}) {
           </select>
         </div>
         <div class="input-group">
-          <label class="input-label">Marks *</label>
+          <label class="input-label" for="qPoints_${draftId}">Marks *</label>
           <input class="input-field" id="qPoints_${draftId}" type="number" min="1" max="100" step="1" value="${points}">
         </div>
       </div>
@@ -547,7 +547,7 @@ function questionDraftTemplate(draftId, number, question={}) {
 
       <div id="singleKeyUI_${draftId}" class="answer-key-panel">
         <div class="input-group">
-          <label class="input-label">Correct answer *</label>
+          <label class="input-label" for="correctKeySingle_${draftId}">Correct answer *</label>
           <select class="input-field" id="correctKeySingle_${draftId}">
             ${['A','B','C','D'].map(key => `<option value="${key}" ${correctKeys[0] === key ? 'selected' : ''}>${key}</option>`).join('')}
           </select>
@@ -592,7 +592,7 @@ function questionDraftTemplate(draftId, number, question={}) {
         </div>
       </div>
       <div class="input-group">
-        <label class="input-label">Teacher explanation</label>
+        <label class="input-label" for="qRemark_${draftId}">Teacher explanation</label>
         <textarea class="remark-editor-area" id="qRemark_${draftId}" placeholder="Write the solution method, reason, or examiner remark...">${escapeHTML(question.remark || '')}</textarea>
       </div>
       ${questionReviewMediaTemplate(draftId, remarkImageData, remarkVideoUrl)}
@@ -603,7 +603,7 @@ function questionDraftTemplate(draftId, number, question={}) {
 function questionComposerTemplate(draftId, imageData, text='') {
   return `<div class="question-composer">
     <div class="question-composer-title-row">
-      <label class="input-label">Question text</label>
+      <label class="input-label" for="qText_${draftId}">Question text</label>
       <div class="question-toolbar-actions">
         <button class="btn btn-ghost btn-sm question-toolbar-btn" type="button" onclick="boldQuestionSelection('${draftId}')" aria-label="Bold selected question text" title="Select text, then click to make it bold"><strong>B</strong></button>
         <button class="btn btn-ghost btn-sm question-toolbar-btn" type="button" onclick="addContentTable('${draftId}')">

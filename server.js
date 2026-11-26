@@ -6,8 +6,9 @@
 const http = require('http');
 const fs   = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 3000);
 const ROOT = __dirname;
 
 const MIME = {
@@ -15,6 +16,7 @@ const MIME = {
   '.css':  'text/css; charset=utf-8',
   '.js':   'text/javascript; charset=utf-8',
   '.json': 'application/json',
+  '.txt':  'text/plain; charset=utf-8',
   '.png':  'image/png',
   '.ico':  'image/x-icon',
   '.svg':  'image/svg+xml',
@@ -53,10 +55,20 @@ const server = http.createServer((req, res) => {
       return;
     }
 
-    res.writeHead(200, {
+    const headers = {
       'Content-Type': contentType,
-      'Cache-Control': 'no-cache',
-    });
+      'Cache-Control': ext === '.html' ? 'no-cache' : (req.url.includes('?v=') ? 'public, max-age=31536000, immutable' : 'no-cache'),
+      'Vary': 'Accept-Encoding',
+    };
+    if (/\.(html|css|js|json|svg)$/.test(ext) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+      headers['Content-Encoding'] = 'gzip';
+      res.writeHead(200, headers);
+      return zlib.gzip(data, (error, compressed) => {
+        if (error) return res.destroy(error);
+        res.end(compressed);
+      });
+    }
+    res.writeHead(200, headers);
     res.end(data);
   });
 });

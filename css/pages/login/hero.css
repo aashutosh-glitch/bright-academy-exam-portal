@@ -269,3 +269,23 @@
   font-size: .7rem;
   color: rgba(255,255,255,0.6);
 }
+
+/* Refined login composition that keeps each configured brand preset intact. */
+.login-left {
+  padding: clamp(36px, 5vw, 64px);
+}
+
+.brand .hero-brand-logo {
+  max-height: 84px;
+  object-fit: contain;
+}
+
+.hero-title {
+  max-width: 16ch;
+  line-height: 1.12;
+}
+
+.hero-sub {
+  max-width: 42ch;
+  font-size: .96rem;
+}

@@ -4,17 +4,39 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bright Academy — Examination Portal</title>
+<meta name="description" content="Secure Bright Academy examinations, student results, and academic assessments.">
+<link rel="icon" type="image/png" href="logo.png?v=20261125-logo-optimization-1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Lato:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/common/shared.css?v=20260719-portal-palette-1">
-<link rel="stylesheet" href="css/pages/login.css?v=20260725-decoration-styles-1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lato:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lato:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap"></noscript>
+<!-- Direct links avoid CSS @import waterfalls; preserve the shared.css and login.css order. -->
+<link rel="stylesheet" href="css/common/foundation/tokens.css?v=20261125-ui-audit-1">
+<link rel="stylesheet" href="css/common/components/badges.css">
+<link rel="stylesheet" href="css/common/components/buttons.css?v=20261125-ui-audit-1">
+<link rel="stylesheet" href="css/common/components/cards.css?v=20260719-portal-palette-1">
+<link rel="stylesheet" href="css/common/components/forms.css?v=20261125-ui-audit-1">
+<link rel="stylesheet" href="css/common/components/tables.css?v=20261125-ui-audit-1">
+<link rel="stylesheet" href="css/common/components/toasts.css?v=20261125-ui-audit-1">
+<link rel="stylesheet" href="css/common/layout/app-shell.css?v=20261125-ui-audit-1">
+<link rel="stylesheet" href="css/common/components/modals.css?v=20261125-ui-audit-1">
+<link rel="stylesheet" href="css/common/components/progress.css">
+<link rel="stylesheet" href="css/common/utilities/divider.css">
+<link rel="stylesheet" href="css/common/components/profile.css?v=20260724-profile-photo-1">
+<link rel="stylesheet" href="css/common/components/empty-state.css">
+<link rel="stylesheet" href="css/common/components/checkbox.css">
+<link rel="stylesheet" href="css/common/utilities/helpers.css">
+<link rel="stylesheet" href="css/pages/login/hero.css?v=20261125-login-brand-1">
+<link rel="stylesheet" href="css/pages/login/card.css?v=20261125-email-verification-1">
+<link rel="stylesheet" href="css/pages/login/responsive.css?v=20261125-login-brand-1">
+<link rel="stylesheet" href="css/pages/login.css?v=20261125-email-verification-1">
 </head>
 <body>
 <div class="login-shell">
   <!-- Left panel -->
   <div class="login-left">
     <div class="brand" data-brand-block="heroLogo">
-      <img class="hero-brand-logo" data-brand-logo src="logo.png?v=20260627" alt="Bright Academy">
+      <img class="hero-brand-logo" data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" fetchpriority="high" alt="Bright Academy">
     </div>
     <div class="hero-block">
       <div class="hero-eyebrow" data-brand="login-eyebrow" data-brand-block="eyebrow">Secure · Proctored · Verifiable</div>
@@ -29,11 +51,11 @@
   </div>
 
   <!-- Right panel -->
-  <div class="login-right">
+  <div class="login-right" role="main">
     <!-- Login card -->
     <div class="login-card" id="loginCard">
       <div class="login-card-header">
-        <img class="login-card-logo" data-brand-logo data-brand-block="cardLogo" src="logo.png?v=20260627" alt="Bright Academy">
+        <img class="login-card-logo" data-brand-logo data-brand-block="cardLogo" src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" fetchpriority="high" alt="Bright Academy">
         <div class="lock-icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </div>
@@ -76,14 +98,13 @@
         <a href="https://brightacademy.edu.np" target="_blank" data-brand="footer-link">brightacademy.edu.np</a>
         <span class="footer-break"></span>
         <button class="link-button" onclick="showCreateAccount()">Create ID</button>
-        <button class="link-button" type="button" onclick="resendStudentVerification()">Resend verification code</button>
       </div>
     </div>
 
     <!-- Create ID card -->
     <div class="login-card is-hidden" id="createCard">
       <div class="login-card-header">
-        <img class="login-card-logo" data-brand-logo data-brand-block="cardLogo" src="logo.png?v=20260627" alt="Bright Academy">
+        <img class="login-card-logo" data-brand-logo data-brand-block="cardLogo" src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" fetchpriority="high" alt="Bright Academy">
         <div class="lock-icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         </div>
@@ -91,7 +112,7 @@
         <p data-brand="create-subtitle">Register a student account for the examination portal.</p>
       </div>
 
-      <div class="role-selector">
+      <div class="role-selector" id="createAccountRoleSelector">
         <button class="role-btn active" data-create-role="student" onclick="selectCreateRole('student', this)">Student</button>
         <button class="role-btn" data-create-role="teacher" onclick="selectCreateRole('teacher', this)">Teacher request</button>
       </div>
@@ -125,6 +146,7 @@
       </div>
 
       <div class="password-login is-hidden" id="emailVerificationSection">
+        <h2>Email verification</h2>
         <p id="emailVerificationMessage">Enter the code sent to your Gmail address.</p>
         <label class="login-label" for="emailVerificationCode">Email verification code</label>
         <input class="login-input" id="emailVerificationCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit code">
@@ -138,18 +160,18 @@
   </div>
 </div>
 <div class="toast-area"></div>
-<script src="js/frontend-config.js?v=20260719-local-direct-2"></script>
-<script src="js/branding.js?v=20260725-decoration-styles-1"></script>
-<script src="js/api/http.js?v=20260629-2"></script>
-<script src="js/api/user-normalizers.js?v=20260725-student-sections-2"></script>
-<script src="js/api/payloads.js?v=20260629-2"></script>
-<script src="js/api/attempt-normalizers.js?v=20260629-2"></script>
-<script src="js/api/client.js?v=20260725-student-sections-2"></script>
-<script src="js/login/state.js?v=20260725-student-sections-2"></script>
-<script src="js/login/auth.js?v=20260629-2"></script>
-<script src="js/login/create-account.js?v=20260725-student-sections-2"></script>
-<script src="js/login/ui.js?v=20260719-teacher-request-1"></script>
-<script src="js/login/auto-redirect.js?v=20260629-2"></script>
-<script src="js/password-visibility.js?v=20261125-1"></script>
+<script defer src="js/frontend-config.js?v=20261126-local-cookie-origin-1"></script>
+<script defer src="js/branding.js?v=20260725-decoration-styles-1"></script>
+<script defer src="js/api/http.js?v=20260629-2"></script>
+<script defer src="js/api/user-normalizers.js?v=20260725-student-sections-2"></script>
+<script defer src="js/api/payloads.js?v=20260629-2"></script>
+<script defer src="js/api/attempt-normalizers.js?v=20260629-2"></script>
+<script defer src="js/api/client.js?v=20260725-student-sections-2"></script>
+<script defer src="js/login/state.js?v=20260725-student-sections-2"></script>
+<script defer src="js/login/auth.js?v=20260629-2"></script>
+<script defer src="js/login/create-account.js?v=20260725-student-sections-2"></script>
+<script defer src="js/login/ui.js?v=20260719-teacher-request-1"></script>
+<script defer src="js/login/auto-redirect.js?v=20260629-2"></script>
+<script defer src="js/password-visibility.js?v=20261125-1"></script>
 </body>
 </html>

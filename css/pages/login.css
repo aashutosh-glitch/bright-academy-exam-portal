@@ -1,7 +1,4 @@
-/* Login CSS index. */
-@import url("login/hero.css?v=20260725-decoration-styles-1");
-@import url("login/card.css?v=20260721-brand-studio-1");
-@import url("login/responsive.css?v=20260721-brand-studio-1");
+/* Login state visibility override; the page links its component styles in parallel. */
 
 [data-brand-block][hidden] {
   display: none !important;

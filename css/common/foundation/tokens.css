@@ -36,6 +36,7 @@ Theme: Crimson Red #C0181A + White + Light greys
   --text-primary:   #111827;
   --text-secondary: #4b5563;
   --text-muted:     #9ca3af;
+  --focus-ring: #a01315;
   --radius-sm: 5px;
   --radius-md: 9px;
   --radius-lg: 14px;
@@ -69,6 +70,7 @@ Theme: Crimson Red #C0181A + White + Light greys
   --text-primary: #f8fafc;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
+  --focus-ring: #ff9a9c;
   --shadow-sm: 0 1px 3px rgba(0,0,0,0.35);
   --shadow-md: 0 8px 24px rgba(0,0,0,0.32);
   --shadow-lg: 0 18px 48px rgba(0,0,0,0.42);
@@ -123,4 +125,29 @@ a {
 
 a:hover {
   text-decoration: underline;
+}
+
+:root[data-theme="dark"] a {
+  color: #ff9a9c;
+}
+
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
 }

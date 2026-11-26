@@ -160,7 +160,7 @@
   align-items: center;
   gap: 6px;
   font-size: .76rem;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   background: var(--surface);
   border: 1px solid var(--border);
   padding: 7px 11px;
@@ -179,8 +179,8 @@
 }
 
 .login-label {
-  font-size: .72rem;
-  color: var(--text-muted);
+  font-size: .78rem;
+  color: var(--text-secondary);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .04em;
@@ -197,11 +197,14 @@
   background: var(--white);
   outline: none;
   transition: border-color .15s, box-shadow .15s;
+  min-height: 44px;
 }
 
 .login-input:focus {
   border-color: var(--red-500);
   box-shadow: 0 0 0 3px rgba(192,24,26,0.1);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 
 .google-btn {
@@ -259,12 +262,12 @@
   flex-wrap: wrap;
   margin-top: 18px;
   font-size: .73rem;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   text-align: center;
 }
 
 .login-footer a {
-  color: var(--text-muted);
+  color: var(--text-secondary);
   text-decoration: underline;
 }
 
@@ -294,4 +297,56 @@
   color: var(--text-muted);
   font-size: .76rem;
   line-height: 1.4;
+}
+
+.login-right {
+  padding: clamp(20px, 4vw, 56px);
+}
+
+.login-card {
+  max-width: 420px;
+  padding: clamp(24px, 3vw, 36px);
+}
+
+.login-card-header {
+  margin-bottom: 22px;
+}
+
+.role-btn {
+  min-height: 44px;
+  padding-inline: 12px;
+}
+
+.domain-info {
+  line-height: 1.5;
+  padding-block: 9px;
+}
+
+.password-login {
+  gap: 9px;
+}
+
+.login-label {
+  font-size: .78rem;
+  letter-spacing: .025em;
+}
+
+.google-btn {
+  min-height: 46px;
+  padding-inline: 14px;
+}
+
+.login-footer {
+  gap: 8px;
+  line-height: 1.55;
+}
+
+.login-card-logo {
+  max-height:72px;
+  object-fit:contain;
+}
+
+.password-login.is-hidden,
+.role-selector.is-hidden {
+  display:none;
 }

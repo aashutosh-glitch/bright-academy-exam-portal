@@ -257,13 +257,13 @@ async function openProfileModal() {
     </div>
     <div class="profile-section-title">Personal information</div>
     <div class="profile-edit-grid">
-      <div class="input-group"><label class="input-label">Full name</label><input class="input-field" id="profileName" value="${escapeAttr(session.name)}"></div>
-      <div class="input-group"><label class="input-label">Email</label><input class="input-field" id="profileEmail" value="${escapeAttr(session.email)}"></div>
-      <div class="input-group"><label class="input-label">Class / Grade</label><input class="input-field" id="profileClass" value="${escapeAttr(profile.className)}" placeholder="e.g. Grade 12"></div>
-      <div class="input-group"><label class="input-label">Student section *</label><select class="input-field" id="profileStudentSection">${studentProfileSectionOptions(profile.studentSectionId || '')}</select></div>
-      <div class="input-group"><label class="input-label">Phone</label><input class="input-field" id="profilePhone" value="${escapeAttr(profile.phone)}" placeholder="Student phone"></div>
-      <div class="input-group"><label class="input-label">Guardian</label><input class="input-field" id="profileGuardian" value="${escapeAttr(profile.guardian)}" placeholder="Guardian name"></div>
-      <div class="input-group profile-wide"><label class="input-label">Address</label><input class="input-field" id="profileAddress" value="${escapeAttr(profile.address)}" placeholder="Current address"></div>
+      <div class="input-group"><label class="input-label" for="profileName">Full name</label><input class="input-field" id="profileName" value="${escapeAttr(session.name)}"></div>
+      <div class="input-group"><label class="input-label" for="profileEmail">Email</label><input class="input-field" id="profileEmail" value="${escapeAttr(session.email)}"></div>
+      <div class="input-group"><label class="input-label" for="profileClass">Class / Grade</label><input class="input-field" id="profileClass" value="${escapeAttr(profile.className)}" placeholder="e.g. Grade 12"></div>
+      <div class="input-group"><label class="input-label" for="profileStudentSection">Student section *</label><select class="input-field" id="profileStudentSection">${studentProfileSectionOptions(profile.studentSectionId || '')}</select></div>
+      <div class="input-group"><label class="input-label" for="profilePhone">Phone</label><input class="input-field" id="profilePhone" value="${escapeAttr(profile.phone)}" placeholder="Student phone"></div>
+      <div class="input-group"><label class="input-label" for="profileGuardian">Guardian</label><input class="input-field" id="profileGuardian" value="${escapeAttr(profile.guardian)}" placeholder="Guardian name"></div>
+      <div class="input-group profile-wide"><label class="input-label" for="profileAddress">Address</label><input class="input-field" id="profileAddress" value="${escapeAttr(profile.address)}" placeholder="Current address"></div>
     </div>
     <div class="profile-section-title">Exam summary</div>
     <div class="profile-grid">

@@ -6,13 +6,19 @@ function showStudentEmailVerification(email, message='Enter the code sent to you
   document.getElementById('loginCard').style.display = 'none';
   document.getElementById('createCard').style.display = 'block';
   document.getElementById('createAccountFields').classList.add('is-hidden');
-  document.getElementById('createRoleSelector').classList.add('is-hidden');
+  document.getElementById('createAccountRoleSelector').classList.add('is-hidden');
+  document.querySelector('#createCard .login-card-header').classList.add('is-hidden');
   document.getElementById('emailVerificationSection').classList.remove('is-hidden');
   document.getElementById('emailVerificationMessage').textContent = `${message} ${email}`;
   document.getElementById('emailVerificationCode').focus();
 }
 
 function showCreateAccount() {
+  document.getElementById('createAccountFields').classList.remove('is-hidden');
+  document.getElementById('createAccountRoleSelector').classList.remove('is-hidden');
+  document.getElementById('emailVerificationSection').classList.add('is-hidden');
+  document.querySelector('#createCard .login-card-header').classList.remove('is-hidden');
+  pendingVerificationEmail = '';
   document.getElementById('loginCard').style.display = 'none';
   document.getElementById('createCard').style.display = 'block';
   setTimeout(()=>document.getElementById('createName')?.focus(), 50);

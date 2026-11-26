@@ -782,6 +782,83 @@
   margin-bottom: 10px;
 }
 
+.question-builder-modal .modal-body {
+  background:var(--surface);
+}
+
+.question-builder-modal .modal-header,
+.question-builder-modal .modal-footer {
+  border-color:var(--portal-border, var(--border));
+}
+
+.question-builder-modal .question-marks-summary {
+  background:var(--white);
+  border-color:var(--portal-border, var(--border));
+  border-radius:var(--radius-lg);
+}
+
+.question-builder-modal .question-marks-stat span {
+  color:var(--text-secondary);
+}
+
+.question-builder-modal .question-draft-card {
+  border-color:var(--portal-border, var(--border));
+  border-radius:var(--radius-lg);
+  box-shadow:none;
+}
+
+.question-builder-modal .question-draft-head {
+  align-items:flex-start;
+}
+
+.question-builder-modal .question-editor-block {
+  padding-block:18px;
+}
+
+.question-builder-modal .question-editor-block-head h3 {
+  font-size:.95rem;
+}
+
+.question-builder-modal .question-composer-text {
+  line-height:1.6;
+}
+
+.question-builder-modal .answer-options-panel,
+.question-builder-modal .advanced-answer-panel,
+.question-builder-modal .question-content-table-panel,
+.question-builder-modal .scenario-part-item,
+.question-builder-modal .matrix-row-item {
+  border-color:var(--portal-border, var(--border));
+  border-radius:var(--radius-md);
+  box-shadow:none;
+}
+
+.question-builder-modal .written-answer-panel {
+  background:color-mix(in srgb, var(--amber-100) 28%, var(--white));
+  border-color:var(--portal-border, var(--border));
+}
+
+.question-builder-modal .written-answer-panel strong,
+.question-builder-modal .written-answer-panel span {
+  color:var(--text-primary);
+}
+
+.question-builder-modal .security-notice {
+  background:var(--grey-50);
+  border-color:var(--portal-border, var(--border));
+  border-radius:var(--radius-md);
+  color:var(--text-secondary);
+}
+
+.question-builder-modal .security-notice strong {
+  color:var(--text-primary);
+}
+
+.question-builder-modal :is(input, textarea, select, button):focus-visible {
+  outline:2px solid var(--focus-ring);
+  outline-offset:2px;
+}
+
 @media (max-width: 760px) {
   .question-builder-modal {
     max-width: calc(100vw - 16px);
@@ -803,6 +880,14 @@
 
   .question-draft-card {
     padding: 14px;
+  }
+
+  .question-builder-modal .question-editor-block {
+    padding-block:14px;
+  }
+
+  .question-builder-modal .question-draft-head {
+    align-items:flex-start;
   }
 
   .answer-options-panel .options-editor-grid {
