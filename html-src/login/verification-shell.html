@@ -1,0 +1,15 @@
+      <div class="password-login is-hidden" id="emailVerificationSection">
+        <h2>Email verification</h2>
+        <p id="emailVerificationMessage">Enter the code sent to your Gmail address.</p>
+        <label class="login-label" for="emailVerificationCode">Email verification code</label>
+        <input class="login-input" id="emailVerificationCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit code">
+        <button class="google-btn real-login-btn" type="button" onclick="verifyStudentEmail()">Verify email</button>
+        <button class="link-button" type="button" onclick="resendStudentVerification()">Resend code</button>
+      </div>
+
+      <div class="login-footer"><a href="#" onclick="showLogin()">Back to sign in</a></div>
+    </div>
+
+  </div>
+</div>
+<div class="toast-area"></div>

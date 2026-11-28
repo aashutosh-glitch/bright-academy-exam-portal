@@ -1,6 +1,21 @@
 import { request, test, expect } from '@playwright/test';
 import { resetStudentLogin, signIn, testState } from './support.js';
 
+test('admin refreshes the proctor feed only while its panel is visible', async ({ page }) => {
+  const { accounts } = await testState();
+  const feedRequests = [];
+  await signIn(page, accounts.admin, 'admin');
+  page.on('request', request => {
+    if (request.url().includes('/api/proctor-feed')) feedRequests.push(request);
+  });
+
+  await page.waitForTimeout(3200);
+  expect(feedRequests).toHaveLength(0);
+
+  await page.getByRole('button', { name: 'Live Proctor' }).click();
+  await expect.poll(() => feedRequests.length).toBeGreaterThan(0);
+});
+
 test('admin creates and edits a paper with timing controls and can reset login blocks', async ({ page }) => {
   const { runId, accounts } = await testState();
   await signIn(page, accounts.admin, 'admin');

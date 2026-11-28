@@ -234,145 +234,23 @@ function isQuestionCorrect(sub, q) {
     });
   }
 
+  if (type === 'table') {
+    const tables = q.options?.__contentTables || [];
+    const responses = new Map(answers.map(item => {
+      const [prefix, tableId, row, column, ...rest] = String(item).split(':');
+      return [`${prefix}:${tableId}:${row}:${column}`, rest.join(':')];
+    }));
+    const cells = tables.flatMap(table => (table.answerCells || []).map(cell => ({ ...cell, tableId: table.id })));
+    return cells.length > 0 && cells.every(cell => {
+      const value = responses.get(`tc:${cell.tableId}:${cell.row}:${cell.column}`);
+      if (value === undefined) return false;
+      return cell.type === 'number'
+        ? Number.isFinite(Number(value)) && Math.abs(Number(value) - Number(cell.answer)) <= Number(cell.tolerance || 0)
+        : value === cell.answer;
+    });
+  }
+
   const studentKeys = answers.slice().sort().join(',');
   const correctKeys = (q.correctKeys || []).slice().sort().join(',');
   return studentKeys && studentKeys === correctKeys;
-}
-
-function openAttemptReview(examId, attemptId) {
-  const exam = getExams().find(e => e.id === examId);
-  const attempt = (gradeAttemptCache[examId] || []).find(item => item.id === attemptId);
-  if (!exam || !attempt) {
-    showToast('Submission details are not loaded yet.', 'warning');
-    return;
-  }
-  const reviewExam = attempt.exam || exam;
-  const questions = reviewExam.questions || exam.questions || [];
-  const submittedAt = attempt.submittedAt
-    ? new Date(attempt.submittedAt).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})
-    : 'Not submitted';
-  const score = Number(attempt.score || 0);
-  const events = attempt.proctorEvents || [];
-
-  document.getElementById('attemptReviewTitle').textContent = attempt.studentName || attempt.userId || 'Student submission';
-  document.getElementById('attemptReviewMeta').textContent = `${reviewExam.title || exam.title} · ${submittedAt} · ${gradeEarnedMarks(score, reviewExam)}/${gradeTotalMarks(reviewExam)} (${score.toFixed(1)}%)`;
-
-  const questionHTML = questions.map((q, index) => {
-    const type = String(q.type || 'single').toLowerCase();
-    const studentKeys = answerKeysFor(attempt, q);
-    const correctKeys = q.correctKeys || [];
-    const answered = studentKeys.length > 0;
-    const correct = isQuestionCorrect(attempt, q);
-    const badge = !answered
-      ? '<span class="badge badge-grey">Skipped</span>'
-      : type === 'written'
-      ? '<span class="badge badge-amber">For review</span>'
-      : correct
-      ? '<span class="badge badge-green badge-dot">Correct</span>'
-      : '<span class="badge badge-red badge-dot">Incorrect</span>';
-    const options = type === 'true_false' ? { TRUE:'True', FALSE:'False' } : answerOptionEntries(q.options || {});
-    const optionsHTML = type === 'written'
-      ? `<div class="answer-review-written">
-          <strong>Student response</strong>
-          <span>${answered ? escapeHTML(studentKeys[0]) : 'No answer written.'}</span>
-        </div>`
-      : Object.entries(options).map(([key, text]) => {
-      const picked = studentKeys.includes(key);
-      const right = correctKeys.includes(key);
-      const optionClass = right ? 'correct' : picked ? 'picked' : '';
-      return `<div class="answer-review-option ${optionClass}">
-        <strong class="answer-option-key">${escapeHTML(key)}</strong>
-        <span class="answer-option-text">${escapeHTML(text)}</span>
-        ${right ? '<span class="badge badge-green">Correct</span>' : ''}
-        ${picked && !right ? '<span class="badge badge-red">Student</span>' : picked ? '<span class="badge badge-grey">Picked</span>' : ''}
-      </div>`;
-      }).join('');
-    const questionImageHTML = q.imageData
-      ? `<div class="answer-review-image"><img src="${escapeHTML(q.imageData)}" alt="Question attachment"></div>`
-      : '';
-    const remarkImageHTML = q.remarkImageData
-      ? `<img class="answer-remark-image" src="${escapeHTML(q.remarkImageData)}" alt="Teacher remark attachment">`
-      : '';
-    const remarkVideoHTML = q.remarkVideoUrl ? adminReviewVideoHTML(q.remarkVideoUrl) : '';
-    const remarkHTML = q.remark || q.remarkImageData || q.remarkVideoUrl
-      ? `<div class="answer-remark"><strong class="answer-remark-label">Teacher remark</strong>${q.remark ? escapeHTML(q.remark) : ''}${remarkImageHTML}${remarkVideoHTML}</div>`
-      : '';
-    return `<div class="answer-review-card">
-      <div class="answer-review-head">
-        <strong>Question ${index + 1} · ${Number(q.points || 1)} mark${Number(q.points || 1)!==1?'s':''}${type==='multi'?' · Multiple correct':type==='written'?' · Written response':type==='true_false'?' · True/False':''}</strong>
-        ${badge}
-      </div>
-      <div class="answer-review-text">${formatQuestionText(q.text)}</div>
-      ${questionImageHTML}
-      ${questionContentTablesHTML(q)}
-      <div class="answer-review-options">${optionsHTML}</div>
-      ${remarkHTML}
-    </div>`;
-  }).join('');
-
-  const eventsHTML = events.length ? events.map(event => {
-    const dt = event.at ? new Date(event.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
-    const badgeCls = event.severity === 'CRITICAL' || event.severity === 'HIGH' ? 'badge-red' : event.severity === 'WARNING' ? 'badge-amber' : 'badge-grey';
-    const metadata = event.metadata || {};
-    const context = [
-      metadata.mode ? `Mode: ${metadata.mode}` : '',
-      metadata.currentQuestion ? `Question ${metadata.currentQuestion}` : '',
-      metadata.status ? `Status: ${metadata.status}` : ''
-    ].filter(Boolean).join(' · ');
-    return `<div class="proctor-event-row">
-      <div>
-        <strong class="proctor-event-reason">${escapeHTML(proctorEventLabel(event.type))}</strong>
-        <div class="proctor-event-detail">${escapeHTML(event.reason || 'Activity recorded')}</div>
-        <div class="proctor-event-meta">${escapeHTML(dt)}${context ? ` · ${escapeHTML(context)}` : ''}</div>
-      </div>
-      <span class="badge ${badgeCls}">${escapeHTML(event.severity || 'INFO')}</span>
-    </div>`;
-  }).join('') : '<p class="empty-events-note">No proctor events were recorded for this submission.</p>';
-
-  document.getElementById('attemptReviewBody').innerHTML = `
-    <div class="attempt-review-summary">
-      <div class="profile-field"><span>Student</span><strong>${escapeHTML(attempt.studentName || attempt.userId || 'Student')}</strong></div>
-      <div class="profile-field"><span>Score</span><strong>${gradeEarnedMarks(score, reviewExam)}/${gradeTotalMarks(reviewExam)} (${score.toFixed(1)}%)</strong></div>
-      <div class="profile-field"><span>Pass mark</span><strong>${Number(reviewExam.passMarks || 40)}/${gradeTotalMarks(reviewExam)}</strong></div>
-      <div class="profile-field"><span>Violations</span><strong>${attempt.violations || 0}</strong></div>
-      <div class="profile-field"><span>Status</span><strong>${escapeHTML(attempt.status || 'submitted')}</strong></div>
-    </div>
-    <div class="attempt-hash-box">Hash: ${escapeHTML(attempt.hash || '—')}</div>
-    <div class="attempt-review-section"><div class="section-title">Answer sheet</div>${questionHTML || '<p class="empty-events-note">No questions found for this exam.</p>'}</div>
-    <div class="attempt-review-section-spaced"><div class="section-title">Proctor events</div><div class="proctor-events-box">${eventsHTML}</div></div>
-  `;
-  document.getElementById('attemptReviewModal').style.display = 'flex';
-}
-
-function adminReviewVideoHTML(value) {
-  if (/^data:video\/(mp4|webm|ogg);base64,/i.test(value)) {
-    return `<video class="answer-video-player" controls src="${escapeHTML(value)}"></video>`;
-  }
-  return `<a class="answer-video-link" href="${escapeHTML(value)}" target="_blank" rel="noopener">Open video explanation</a>`;
-}
-
-function answerOptionEntries(options={}) {
-  return Object.fromEntries(Object.entries(options || {}).filter(([key]) => !String(key).startsWith('__')));
-}
-
-function questionContentTablesHTML(question={}) {
-  const tables = Array.isArray(question.options?.__contentTables) ? question.options.__contentTables : [];
-  if (!tables.length) return '';
-  return `<div class="question-content-tables answer-content-tables">
-    ${tables.map(table => {
-      const columns = Array.isArray(table.columns) ? table.columns : [];
-      const rows = Array.isArray(table.rows) ? table.rows : [];
-      return `<div class="question-content-table">
-        ${table.caption ? `<div class="question-content-table-caption">${escapeHTML(table.caption)}</div>` : ''}
-        <div class="question-content-table-scroll">
-          <table>
-            <thead><tr>${columns.map(column => `<th>${escapeHTML(column)}</th>`).join('')}</tr></thead>
-            <tbody>
-              ${rows.map(row => `<tr>${columns.map((_, columnIndex) => `<td>${escapeHTML(Array.isArray(row) ? row[columnIndex] || '' : '')}</td>`).join('')}</tr>`).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>`;
-    }).join('')}
-  </div>`;
 }

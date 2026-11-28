@@ -1,0 +1,63 @@
+.branding-device {
+  --preview-primary: #c0181a;
+  --preview-primary-dark: #a01315;
+  --preview-primary-light: #fff5f5;
+  --preview-surface: #f9fafb;
+  --preview-text: #111827;
+  --preview-card: #ffffff;
+  --preview-border: #e5e7eb;
+  --preview-font: 'Inter', system-ui, sans-serif;
+  --preview-title-weight: 700;
+  --preview-body-weight: 400;
+  background: var(--preview-surface);
+  color: var(--preview-text);
+  display: grid;
+  font-family: var(--preview-font);
+  grid-template-columns: 1fr 1fr;
+  min-height: 540px;
+  overflow: auto;
+}
+
+.branding-device[data-preview-layout="reverse"] .branding-preview-left {
+  order: 2;
+}
+
+.branding-device[data-preview-layout="reverse"] .branding-preview-right {
+  order: 1;
+}
+
+.branding-device[data-preview-layout="centered"],
+.branding-device[data-preview-layout="hero-card"],
+.branding-device[data-preview-layout="minimal"] {
+  grid-template-columns: 1fr;
+}
+
+.branding-device[data-preview-layout="centered"] .branding-preview-left {
+  min-height: 250px;
+}
+
+.branding-device[data-preview-layout="hero-card"] {
+  position: relative;
+}
+
+.branding-device[data-preview-layout="hero-card"] .branding-preview-left {
+  min-height: 500px;
+  padding-right: 42%;
+}
+
+.branding-device[data-preview-layout="hero-card"] .branding-preview-right {
+  bottom: 0;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 44%;
+}
+
+.branding-device[data-preview-layout="minimal"] .branding-preview-left {
+  display: none;
+}
+
+.branding-device[data-preview-layout="minimal"] .branding-preview-right {
+  min-height: 500px;
+}
+

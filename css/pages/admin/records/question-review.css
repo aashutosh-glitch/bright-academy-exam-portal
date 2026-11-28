@@ -1,0 +1,140 @@
+/* Remark editor in admin */
+
+.remark-editor-area {
+  width:100%;
+  min-height:80px;
+  font-family:var(--font-ui);
+  font-size:.875rem;
+  padding:10px 12px;
+  border:1.5px solid var(--grey-300);
+  border-radius:var(--radius-md);
+  resize:vertical;
+  outline:none;
+}
+
+.remark-editor-area:focus {
+  border-color:var(--red-500);
+  box-shadow:0 0 0 3px rgba(192,24,26,.1);
+}
+
+.options-editor-grid {
+  margin-bottom: 14px;
+}
+
+.multi-key-panel {
+  margin-bottom: 14px;
+}
+
+.multi-key-options {
+  display:flex;
+  gap:16px;
+  flex-wrap:wrap;
+  padding:10px 14px;
+  background:var(--grey-50);
+  border-radius:var(--radius-md);
+  border:1px solid var(--grey-200);
+}
+
+.review-info-box {
+  margin-top:14px;
+  padding:12px 14px;
+  background:var(--grey-50);
+  border-radius:var(--radius-md);
+  font-size:.82rem;
+  color:var(--text-secondary);
+}
+
+.bulk-user-csv {
+  min-height: 220px;
+}
+
+.inline-result-text {
+  margin-top:12px;
+  font-size:.82rem;
+  color:var(--text-muted);
+}
+
+.audit-readonly-label {
+  font-size:.78rem;
+  color:var(--text-muted);
+}
+
+.exam-date-note {
+  font-size:.74rem;
+  color:var(--text-muted);
+}
+
+.question-order-cell {
+  font-family:var(--font-mono);
+  font-size:.74rem;
+  color:var(--text-muted);
+}
+
+.question-text-cell {
+  max-width:240px;
+}
+
+.question-text-line {
+  font-size:.85rem;
+  font-weight:500;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+.question-options-line {
+  font-size:.72rem;
+  color:var(--text-muted);
+  margin-top:2px;
+}
+
+.question-asset-note {
+  display:block;
+  margin-top:3px;
+  font-size:.68rem;
+  color:var(--red-500);
+  font-weight:600;
+}
+
+.correct-key-pill {
+  font-family:var(--font-mono);
+  font-size:.8rem;
+  background:var(--red-50);
+  color:var(--red-600);
+  padding:2px 8px;
+  border-radius:4px;
+  font-weight:700;
+}
+
+.admin-only-note {
+  font-size:.62rem;
+  color:var(--text-muted);
+  display:block;
+  margin-top:2px;
+}
+
+.question-remark-cell {
+  max-width:180px;
+}
+
+.question-remark-preview {
+  font-size:.75rem;
+  color:var(--text-secondary);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  display:block;
+  max-width:160px;
+}
+
+.question-no-remark {
+  font-size:.72rem;
+  color:var(--text-muted);
+}
+
+.user-email-cell {
+  font-family:var(--font-mono);
+  font-size:.76rem;
+  color:var(--text-muted);
+}
+

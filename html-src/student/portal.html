@@ -1,0 +1,91 @@
+<body class="student-portal-page">
+
+<div class="app-shell is-hidden" id="appShell">
+  <aside class="sidebar">
+    <div class="sidebar-brand" role="button" tabindex="0" onclick="goDashboard()" onkeydown="if(event.key==='Enter')goDashboard()"><img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" alt="Bright Academy"></div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section-label">Overview</div>
+      <button class="nav-item active" onclick="showPage('dashboard',this)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> Dashboard
+      </button>
+      <div class="sidebar-section-label">Examinations</div>
+      <button class="nav-item" onclick="showPage('upcoming',this)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg> Upcoming Exams
+      </button>
+      <button class="nav-item" onclick="showPage('results',this)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> My Results
+      </button>
+      <div class="sidebar-section-label">Account</div>
+      <button class="nav-item" id="studentThemeToggle" onclick="toggleStudentThemeMode()">
+        <svg id="studentThemeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 7.5A9 9 0 1 1 12 3z"/></svg>
+        <span id="studentThemeLabel">Dark Mode</span>
+      </button>
+      <button class="nav-item" onclick="logout()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> Sign Out
+      </button>
+    </nav>
+    <div class="sidebar-user" role="button" tabindex="0" onclick="openProfileModal()" onkeydown="if(event.key==='Enter')openProfileModal()">
+      <div class="user-avatar" id="sidebarAvatar">PT</div>
+      <div class="user-info">
+        <div class="user-name" id="sidebarName">Student</div>
+        <div class="user-role">Student</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <!-- DASHBOARD -->
+    <div id="page-dashboard">
+      <div class="page-header">
+        <div><div class="page-title">Dashboard</div><p class="muted-note" id="welcomeLine">Welcome back</p></div>
+      </div>
+      <div class="page-body">
+        <div class="stats-grid">
+          <div class="stat-card-block stat-accent-red"><div class="stat-card-label">Enrolled</div><div class="stat-card-value">3</div><div class="stat-card-sub">This semester</div></div>
+          <div class="stat-card-block stat-accent-green"><div class="stat-card-label">Completed</div><div class="stat-card-value" id="dashCompleted">0</div><div class="stat-card-sub">Submitted</div></div>
+          <div class="stat-card-block stat-accent-amber"><div class="stat-card-label">Avg Score</div><div class="stat-card-value" id="dashAvg">—</div><div class="stat-card-sub">Across graded</div></div>
+          <div class="stat-card-block stat-accent-grey"><div class="stat-card-label">Reviews</div><div class="stat-card-value" id="dashReviews">0</div><div class="stat-card-sub">Available to review</div></div>
+        </div>
+        <div class="join-group-card">
+          <div>
+            <div class="section-title">Join exam group</div>
+            <p class="muted-note">Enter the code shared by your teacher. Access works only when your Gmail is on the allowed list.</p>
+          </div>
+          <div class="join-group-form">
+            <label class="input-label" for="studentAccessCode">Access code</label>
+            <input class="input-field" id="studentAccessCode" placeholder="Access code">
+            <button class="btn btn-primary btn-sm" onclick="joinExamGroup()">Join</button>
+          </div>
+          <div class="joined-group-list" id="joinedGroupList"></div>
+        </div>
+        <div class="card card-spaced">
+          <div class="card-section-head-row">
+            <div class="section-title">Your exams</div>
+          </div>
+          <div id="dashExamList" class="dashboard-exam-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- UPCOMING -->
+    <div id="page-upcoming" class="is-hidden">
+      <div class="page-header"><div class="page-title">Upcoming Exams</div></div>
+      <div class="page-body"><div id="upcomingList"></div></div>
+    </div>
+
+    <!-- RESULTS -->
+    <div id="page-results" class="is-hidden">
+      <div class="page-header"><div class="page-title">My Results</div></div>
+      <div class="page-body">
+        <div class="card">
+          <table class="data-table">
+            <thead><tr><th>Exam</th><th>Subject</th><th>Date</th><th>Score</th><th>Grade</th><th>Actions</th></tr></thead>
+            <tbody id="resultsTableBody"></tbody>
+          </table>
+        </div>
+        <p class="small-muted-note">Scores are calculated server-side and sealed with a SHA-256 hash at submission.</p>
+      </div>
+    </div>
+  </main>
+</div>
+

@@ -1,0 +1,98 @@
+    <!-- ===== STUDENTS ===== -->
+    <div id="page-students" class="is-hidden">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Students &amp; Accounts</div>
+          <p class="muted-note">Manage student profiles, teacher approvals, access status, and exam activity.</p>
+        </div>
+        <div class="toolbar-row">
+          <button class="btn btn-outline btn-sm" onclick="openBulkUserModal()">Import Users</button>
+          <button class="btn btn-primary btn-sm" onclick="openUserModal()">New User</button>
+        </div>
+      </div>
+      <div class="page-body">
+        <div class="registry-summary-grid">
+          <div class="registry-summary-card">
+            <span class="registry-summary-label">Shown Accounts</span>
+            <strong id="registryTotalCount">0</strong>
+            <span class="registry-summary-note">Based on current filters</span>
+          </div>
+          <div class="registry-summary-card">
+            <span class="registry-summary-label">Active Students</span>
+            <strong id="registryActiveStudentCount">0</strong>
+            <span class="registry-summary-note">Ready for exams</span>
+          </div>
+          <div class="registry-summary-card">
+            <span class="registry-summary-label">Teacher Requests</span>
+            <strong id="registryPendingTeacherCount">0</strong>
+            <span class="registry-summary-note">Waiting for approval</span>
+          </div>
+          <div class="registry-summary-card">
+            <span class="registry-summary-label">Restricted</span>
+            <strong id="registryRestrictedCount">0</strong>
+            <span class="registry-summary-note">Disabled or locked</span>
+          </div>
+        </div>
+
+        <div class="student-sections-panel">
+          <div class="student-sections-head">
+            <div>
+              <div class="section-title">Student Sections</div>
+              <p class="muted-note">Create editable batches such as FA 2026 or FA 2027, then use them when assigning exam access.</p>
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="openStudentSectionModal()">New Section</button>
+          </div>
+          <div class="student-sections-list" id="studentSectionList"></div>
+        </div>
+
+        <div class="student-registry-panel">
+          <div class="registry-filter-panel">
+            <label class="registry-search-group">
+              <span class="registry-filter-label">Search accounts</span>
+              <input class="input-field" placeholder="Name or email" oninput="filterStudents(this.value)">
+            </label>
+            <label class="registry-filter-group">
+              <span class="registry-filter-label">Section</span>
+              <select class="input-field btn-sm input-width-sm" id="userSectionFilter" onchange="renderStudents()">
+                <option value="">All sections</option>
+              </select>
+            </label>
+            <label class="registry-filter-group">
+              <span class="registry-filter-label">Role</span>
+              <select class="input-field btn-sm input-width-sm" id="userRoleFilter" onchange="renderStudents()">
+                <option value="">All roles</option>
+                <option value="STUDENT">Students</option>
+                <option value="TEACHER">Teachers</option>
+              </select>
+            </label>
+            <label class="registry-filter-group">
+              <span class="registry-filter-label">Status</span>
+              <select class="input-field btn-sm input-width-sm" id="userStatusFilter" onchange="renderStudents()">
+                <option value="">All status</option>
+                <option value="PENDING">Pending</option>
+                <option value="ACTIVE">Active</option>
+                <option value="DISABLED">Disabled</option>
+                <option value="LOCKED">Locked</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="student-registry-table-card">
+          <div class="student-registry-table-head">
+            <div>
+              <div class="section-title">Account List</div>
+              <p class="muted-note">Open details to view the full student profile and activity summary.</p>
+            </div>
+            <span class="badge badge-grey" id="registryVisibleCount">0 shown</span>
+          </div>
+          <div class="student-registry-table-scroll">
+            <table class="data-table student-registry-table">
+              <thead><tr><th>Name</th><th>Email</th><th>Profile</th><th>Role</th><th>Status</th><th>Attempts</th><th>Violations</th><th>Last Login</th><th>Actions</th></tr></thead>
+              <tbody id="studentRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+

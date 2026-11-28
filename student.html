@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/common/shared.css?v=20261125-ui-audit-1">
-  <link rel="stylesheet" href="css/pages/student.css?v=20261126-exam-header-fix-1">
+  <link rel="stylesheet" href="css/pages/student.css?v=20261128-table-builder-13">
 </head>
 <body class="student-portal-page">
 
@@ -107,8 +107,7 @@
     <div class="exam-topbar">
       <div class="exam-topbar-left">
         <img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" class="exam-brand-mark" alt="">
-        <div class="exam-topbar-title" id="examRunnerTitle">Loading…</div>
-        <span class="badge exam-subject-chip" id="examRunnerSubject">—</span>
+        <div class="question-number" id="questionNumber">Question 1</div>
       </div>
       <div class="exam-topbar-center">
         <div class="exam-timer" id="examTimer">
@@ -117,6 +116,10 @@
         </div>
       </div>
       <div class="exam-topbar-right">
+        <div class="exam-topbar-context">
+          <div class="exam-topbar-title" id="examRunnerTitle">Loading…</div>
+          <span class="badge exam-subject-chip" id="examRunnerSubject">—</span>
+        </div>
         <div class="violation-indicator" id="violationIndicator">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
           <span id="violationCount">0</span>/<span id="violationLimit">3</span>
@@ -130,32 +133,54 @@
     <div class="exam-progress-bar"><div class="exam-progress-fill exam-progress-empty" id="examProgress"></div></div>
 
     <div class="exam-body">
-      <div class="exam-sidebar">
-        <div class="question-nav-title">Questions</div>
-        <div class="question-nav-grid" id="questionNav"></div>
-        <div class="autosave-note">Auto-saved <span id="lastSaved">—</span></div>
-      </div>
       <div class="exam-question-area">
-        <div class="question-number" id="questionNumber">Question 1</div>
         <div class="question-text" id="questionText">Loading…</div>
         <div class="question-image-wrap is-hidden" id="questionImageWrap"></div>
         <div class="question-type-hint is-hidden" id="questionTypeHint"></div>
         <div class="options-list" id="optionsList"></div>
         <div class="exam-nav-btns">
           <button class="btn btn-outline" id="prevBtn" onclick="prevQuestion()">← Previous</button>
+          <button class="btn btn-primary" id="nextBtn" onclick="nextQuestion()">Next →</button>
           <button class="btn btn-outline exam-navigator-btn" type="button" onclick="openQuestionNavigator()">
             <span>⌖</span> Navigator
           </button>
-          <button class="btn btn-primary" id="nextBtn" onclick="nextQuestion()">Next →</button>
+          <button class="btn btn-outline question-flag-btn" id="questionFlagBtn" type="button" onclick="toggleCurrentQuestionFlag()" aria-pressed="false">
+            <span class="question-flag-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M6 21V4m1 1h11l-2.5 4L18 13H7"/></svg></span>
+            <span class="question-flag-label">Flag</span>
+          </button>
         </div>
       </div>
     </div>
 
     <div class="exam-footer">
-      <div class="exam-footer-status"><span id="answeredCount">0</span> of <span id="totalCount">0</span> answered</div>
+      <div class="exam-footer-status"><span><span id="answeredCount">0</span> of <span id="totalCount">0</span> answered</span><span class="autosave-note">Auto-saved <span id="lastSaved">—</span></span></div>
       <button class="btn btn-primary btn-lg" onclick="confirmSubmit()">Submit Exam</button>
     </div>
   </div>
+</div>
+
+<!-- Pre-exam instructions -->
+<div id="preExamModal" class="pre-exam-shell is-hidden" role="dialog" aria-modal="true" aria-labelledby="preExamTitle">
+  <header class="pre-exam-topbar">
+    <img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" class="exam-brand-mark" alt="Bright Academy">
+    <span id="preExamStep">Instructions 1 of 3</span>
+    <strong class="pre-exam-exam-title" id="preExamExamTitle"></strong>
+  </header>
+  <main class="pre-exam-main">
+    <div class="pre-exam-intro"><h1 id="preExamTitle"></h1><p>Please read each page, then use the navigation buttons to continue.</p></div>
+    <div id="preExamContent" class="pre-exam-content" aria-live="polite"></div>
+    <section id="preExamReady" class="pre-exam-ready is-hidden" aria-live="polite">
+      <p>You have reviewed the instructions for <strong id="preExamReadyExamTitle"></strong>.</p>
+      <p>When you are ready, start your exam. The timer and proctoring will begin then.</p>
+      <button id="preExamStart" class="btn btn-primary btn-lg pre-exam-start-btn" type="button">Start Exam</button>
+    </section>
+  </main>
+  <footer class="pre-exam-footer">
+    <div class="pre-exam-footer-actions">
+      <button id="preExamBack" class="pre-exam-round-action pre-exam-back is-hidden" type="button"><span class="pre-exam-round-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></span><span>Previous</span></button>
+      <button id="preExamNext" class="pre-exam-round-action pre-exam-next" type="button"><span class="pre-exam-round-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span><span>Next</span></button>
+    </div>
+  </footer>
 </div>
 
 <!-- Question navigator -->
@@ -171,10 +196,13 @@
       </button>
     </div>
     <div class="modal-body">
-      <table class="data-table question-navigator-table">
-        <thead><tr><th>Question</th><th>Status</th><th>Marks</th><th>Action</th></tr></thead>
-        <tbody id="questionNavigatorRows"></tbody>
-      </table>
+      <div class="question-nav-legend" aria-label="Question status legend">
+        <span><i class="question-nav-swatch current"></i>Current</span>
+        <span><i class="question-nav-swatch complete"></i>Answered</span>
+        <span><i class="question-nav-swatch unanswered"></i>Unanswered</span>
+        <span><i class="question-nav-swatch flagged">⚑</i>Flagged</span>
+      </div>
+      <div class="question-navigator-grid" id="questionNavigatorRows" aria-label="Questions"></div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeQuestionNavigator()">Close</button>
@@ -264,13 +292,16 @@
 <script defer src="js/api/attempt-normalizers.js?v=20260629-2"></script>
 <script defer src="js/api/client.js?v=20260725-student-sections-3"></script>
 <script defer src="js/student/core.js?v=20261125-question-format-1"></script>
+<script defer src="js/student/profile.js?v=20261125-question-format-1"></script>
 <script defer src="js/student/dashboard.js?v=20260725-access-enrollments-1"></script>
-<script defer src="js/student/exam-runner.js?v=20261125-question-format-1"></script>
+<script defer src="js/student/exam/state.js?v=20261126-exam-ui-12"></script>
+<script defer src="js/student/exam/entry.js?v=20261126-exam-ui-12"></script>
+<script defer src="js/student/exam/runner.js?v=20261128-table-builder-13"></script>
 <script defer src="js/student/timer-autosave.js?v=20260718-1"></script>
 <script defer src="js/student/proctor.js?v=20260724-proctor-limit-1"></script>
 <script defer src="js/student/grading.js?v=20260724-exam-marks-1"></script>
 <script defer src="js/student/submission.js?v=20260724-exam-marks-1"></script>
-<script defer src="js/student/review.js?v=20261125-question-format-1"></script>
+<script defer src="js/student/review.js?v=20261128-table-builder-2"></script>
 <script defer src="js/student/ui.js?v=20260629-2"></script>
 </body>
 </html>

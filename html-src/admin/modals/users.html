@@ -1,0 +1,118 @@
+<!-- ===== USER MANAGEMENT MODAL ===== -->
+<div class="modal-backdrop is-hidden" id="userModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="userModalTitle">Create User</h2>
+      <button class="modal-close" onclick="closeModal('userModal')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editUserId">
+      <div class="input-group"><label class="input-label">Full name *</label><input class="input-field" id="userName"></div>
+      <div class="input-group"><label class="input-label">Email *</label><input class="input-field" id="userEmail"></div>
+      <div class="two-column-grid">
+        <div class="input-group"><label class="input-label">Role</label><select class="input-field" id="userRole" onchange="updateUserRoleFields()"><option value="STUDENT">Student</option><option value="TEACHER">Teacher</option></select></div>
+        <div class="input-group"><label class="input-label">Status</label><select class="input-field" id="userStatus"><option value="PENDING">Pending</option><option value="ACTIVE">Active</option><option value="DISABLED">Disabled</option><option value="LOCKED">Locked</option></select></div>
+      </div>
+      <div class="input-group" id="userPasswordGroup"><label class="input-label" for="userPassword">Temporary password *</label><div class="password-field"><input class="input-field" id="userPassword" type="password" placeholder="10+ chars with uppercase, lowercase, number"><button class="password-visibility-toggle" type="button" data-password-toggle="userPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+      <div class="input-group" id="userStudentSectionGroup">
+        <label class="input-label">Student section / batch</label>
+        <select class="input-field" id="userStudentSection">
+          <option value="">No section assigned</option>
+        </select>
+      </div>
+      <div class="input-group"><label class="input-label">Programme / Department</label><input class="input-field" id="userClass" placeholder="e.g. ACCA Applied Knowledge"></div>
+      <div class="input-group"><label class="input-label">Phone</label><input class="input-field" id="userPhone"></div>
+      <div class="input-group"><label class="input-label">Guardian</label><input class="input-field" id="userGuardian"></div>
+      <div class="input-group"><label class="input-label">Address</label><input class="input-field" id="userAddress"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('userModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveManagedUser()">Save User</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop is-hidden" id="studentSectionModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="studentSectionModalTitle">Create Student Section</h2>
+      <button class="modal-close" onclick="closeModal('studentSectionModal')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editStudentSectionId">
+      <div class="input-group">
+        <label class="input-label">Section name *</label>
+        <input class="input-field" id="studentSectionName" placeholder="e.g. ACCA FA 2026">
+      </div>
+      <div class="input-group">
+        <label class="input-label">Description</label>
+        <input class="input-field" id="studentSectionDescription" placeholder="Short note for this batch">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('studentSectionModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveStudentSection()">Save Section</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop is-hidden" id="studentSectionMembersModal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <div>
+        <h2 id="studentSectionMembersTitle">Section Students</h2>
+        <p class="modal-subtitle" id="studentSectionMembersMeta">Students currently assigned to this section.</p>
+      </div>
+      <button class="modal-close" onclick="closeModal('studentSectionMembersModal')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body" id="studentSectionMembersBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" onclick="closeModal('studentSectionMembersModal')">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop is-hidden" id="studentProfileDetailModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <h2 id="studentProfileDetailTitle">Student Profile</h2>
+        <p class="modal-subtitle" id="studentProfileDetailMeta">Profile details entered by the student.</p>
+      </div>
+      <button class="modal-close" onclick="closeModal('studentProfileDetailModal')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body" id="studentProfileDetailBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" onclick="closeModal('studentProfileDetailModal')">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== BULK USER IMPORT MODAL ===== -->
+<div class="modal-backdrop is-hidden" id="bulkUserModal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <div><h2>Bulk Import Users</h2><p class="modal-subtitle">CSV columns: name,email,role,password,className,section,phone,guardian,address</p></div>
+      <button class="modal-close" onclick="closeModal('bulkUserModal')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <textarea class="remark-editor-area bulk-user-csv" id="bulkUserCsv" placeholder="name,email,role,password,className,section,phone,guardian,address"></textarea>
+      <div id="bulkUserResult" class="inline-result-text"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('bulkUserModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="importUsersFromCsv()">Import Users</button>
+    </div>
+  </div>
+</div>
+

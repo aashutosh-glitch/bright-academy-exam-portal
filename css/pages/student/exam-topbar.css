@@ -22,50 +22,79 @@
   color: var(--text-primary);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 clamp(16px, 3vw, 40px);
-  min-height: 64px;
+  justify-content: center;
+  padding: 8px clamp(12px, 1.8vw, 26px);
+  min-height: 72px;
   height: auto;
   flex-shrink: 0;
-  gap: 16px;
+  gap: 0;
 }
 
 .exam-topbar-left {
   display: flex;
   align-items: center;
   gap: 12px;
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
+  padding-right: 14px;
+}
+
+.exam-topbar .question-number {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: .76rem;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .exam-topbar-title {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: min(28vw, 420px);
   font-size: .95rem;
   font-weight: 600;
   color: var(--text-primary);
   line-height: 1.25;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .exam-topbar-center {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  padding: 0 14px;
+  border-inline: 1px solid var(--border-md);
+}
+
+.exam-topbar-context {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .exam-topbar-right {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  flex: 1;
+  justify-content: flex-start;
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 12px;
+  padding-left: 14px;
 }
 
 .exam-topbar .exam-subject-chip {
   background: var(--grey-100);
   border: 1px solid var(--border);
   color: var(--text-secondary);
+  flex-shrink: 0;
 }
 
 .exam-topbar .exam-brand-mark {
@@ -79,12 +108,16 @@
   font-family: var(--font-mono);
   font-size: 1.05rem;
   font-weight: 600;
-  color: var(--text-primary);
-  background: var(--grey-100);
-  border: 1px solid var(--border);
+  background: var(--red-50);
+  border: 1px solid var(--red-400);
   font-variant-numeric: tabular-nums;
   padding: 6px 12px;
   border-radius: var(--radius-md);
+  color: var(--red-700);
+}
+
+:root[data-theme="dark"] .exam-timer {
+  color: #fecaca;
 }
 
 .exam-timer.warning {
@@ -124,6 +157,11 @@
   padding: 4px 9px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-md);
+}
+
+.exam-progress-bar {
+  height: 4px;
+  background: var(--red-100);
 }
 
 .violation-indicator.has-violations {

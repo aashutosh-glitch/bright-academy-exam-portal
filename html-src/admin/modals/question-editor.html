@@ -1,0 +1,43 @@
+<!-- ===== ADD / EDIT QUESTION MODAL ===== -->
+<div class="modal-backdrop is-hidden" id="questionModal">
+  <div class="modal modal-wide question-builder-modal">
+    <div class="modal-header">
+      <h2 id="qModalTitle">Add Question</h2>
+      <button class="modal-close" aria-label="Close question editor" onclick="closeModal('questionModal')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editQuestionId">
+      <input type="hidden" id="qExamAssign">
+      <div class="question-context-box" id="qExamContext">
+        Select an exam folder before adding a question.
+      </div>
+      <div class="question-marks-summary" id="questionMarksSummary" aria-live="polite">
+        <div class="question-marks-stat">
+          <span>Marks assigned</span>
+          <strong id="questionMarksAssigned">0 / 100</strong>
+        </div>
+        <div class="question-marks-stat question-marks-remaining">
+          <span>Remaining marks</span>
+          <strong id="questionMarksRemaining">100</strong>
+        </div>
+        <div class="question-marks-progress" role="progressbar" aria-label="Question marks assigned" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span id="questionMarksProgress"></span>
+        </div>
+      </div>
+      <div class="question-draft-list" id="questionDraftList"></div>
+      <button class="btn btn-outline btn-sm question-add-more-btn" id="addQuestionDraftBtn" onclick="addQuestionDraft()">+ Add More Question</button>
+
+      <div class="security-notice">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Correct answer key is stored securely and <strong>never</strong> sent to students during the exam. Remarks are visible only after a student submits.
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('questionModal')">Cancel</button>
+      <button class="btn btn-primary" id="saveQuestionBtn" onclick="saveQuestion()">Save Question</button>
+    </div>
+  </div>
+</div>
+

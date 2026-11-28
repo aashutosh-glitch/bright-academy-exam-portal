@@ -1,0 +1,23 @@
+    <div id="page-grades" class="is-hidden">
+      <div class="page-header">
+        <div class="page-title">Grades &amp; Analytics</div>
+        <div class="toolbar-row">
+          <select class="input-field btn-sm input-width-sm" id="gradeExamSelect" onchange="renderGrades()">
+          </select>
+        </div>
+      </div>
+      <div class="page-body">
+        <div class="card card-spaced">
+          <table class="data-table">
+            <thead><tr><th>Student</th><th>Score</th><th>Grade</th><th>Submitted</th><th>Violations</th><th>Hash</th><th>Actions</th></tr></thead>
+            <tbody id="gradeRows"></tbody>
+          </table>
+        </div>
+        <div class="analytics-row">
+          <div class="card"><div class="card-section-head"><div class="section-title">Score distribution</div></div><div class="card-section-body" id="scoreDist"></div></div>
+          <div class="card"><div class="card-section-head"><div class="section-title">Hardest questions</div></div><div class="card-section-body" id="hardQList"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== AUDIT ===== -->

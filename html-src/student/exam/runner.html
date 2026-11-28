@@ -1,0 +1,58 @@
+<!-- ===== EXAM RUNNER ===== -->
+<div id="examModal" class="exam-modal-shell is-hidden">
+  <div class="exam-modal-inner">
+    <div class="exam-topbar">
+      <div class="exam-topbar-left">
+        <img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" class="exam-brand-mark" alt="">
+        <div class="question-number" id="questionNumber">Question 1</div>
+      </div>
+      <div class="exam-topbar-center">
+        <div class="exam-timer" id="examTimer">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span id="timerDisplay">--:--</span>
+        </div>
+      </div>
+      <div class="exam-topbar-right">
+        <div class="exam-topbar-context">
+          <div class="exam-topbar-title" id="examRunnerTitle">Loading…</div>
+          <span class="badge exam-subject-chip" id="examRunnerSubject">—</span>
+        </div>
+        <div class="violation-indicator" id="violationIndicator">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+          <span id="violationCount">0</span>/<span id="violationLimit">3</span>
+        </div>
+      </div>
+    </div>
+    <div class="violation-banner is-hidden" id="violationBanner">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+      <span id="violationBannerText">Security violation detected.</span>
+    </div>
+    <div class="exam-progress-bar"><div class="exam-progress-fill exam-progress-empty" id="examProgress"></div></div>
+
+    <div class="exam-body">
+      <div class="exam-question-area">
+        <div class="question-text" id="questionText">Loading…</div>
+        <div class="question-image-wrap is-hidden" id="questionImageWrap"></div>
+        <div class="question-type-hint is-hidden" id="questionTypeHint"></div>
+        <div class="options-list" id="optionsList"></div>
+        <div class="exam-nav-btns">
+          <button class="btn btn-outline" id="prevBtn" onclick="prevQuestion()">← Previous</button>
+          <button class="btn btn-primary" id="nextBtn" onclick="nextQuestion()">Next →</button>
+          <button class="btn btn-outline exam-navigator-btn" type="button" onclick="openQuestionNavigator()">
+            <span>⌖</span> Navigator
+          </button>
+          <button class="btn btn-outline question-flag-btn" id="questionFlagBtn" type="button" onclick="toggleCurrentQuestionFlag()" aria-pressed="false">
+            <span class="question-flag-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M6 21V4m1 1h11l-2.5 4L18 13H7"/></svg></span>
+            <span class="question-flag-label">Flag</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="exam-footer">
+      <div class="exam-footer-status"><span><span id="answeredCount">0</span> of <span id="totalCount">0</span> answered</span><span class="autosave-note">Auto-saved <span id="lastSaved">—</span></span></div>
+      <button class="btn btn-primary btn-lg" onclick="confirmSubmit()">Submit Exam</button>
+    </div>
+  </div>
+</div>
+

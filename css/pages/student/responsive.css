@@ -1,0 +1,220 @@
+@media (max-width: 760px) {
+  .student-portal-page .join-group-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .student-portal-page .join-group-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .student-portal-page .join-group-form .input-label {
+    grid-column: auto;
+  }
+
+  .student-portal-page .join-group-form .btn {
+    min-height: 44px;
+  }
+
+  .student-portal-page .exam-card {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .student-portal-page .exam-card-actions {
+    flex-wrap: wrap;
+  }
+
+  .student-portal-page .review-topbar {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .student-portal-page .review-score-banner {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px 10px;
+  }
+
+  .student-portal-page .review-divider {
+    display: none;
+  }
+
+  .student-portal-page .review-help {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .student-portal-page .review-player-rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .student-portal-page .review-player-progress {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .student-portal-page .review-nav-btn {
+    width: 100%;
+  }
+
+  .student-portal-page .review-body {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .student-portal-page #profileModal .profile-photo-editor {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .student-portal-page #profileModal .profile-photo-actions {
+    width: 100%;
+  }
+
+  .student-portal-page .review-score-big {
+    font-size: 2rem;
+  }
+
+  .student-portal-page .review-back-btn {
+    min-height: 40px;
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 720px) {
+  .exam-modal-inner {
+    height: 100dvh;
+  }
+
+  .exam-topbar {
+    display: grid;
+    grid-template-areas: "identity timer" "context context";
+    grid-template-columns: auto auto;
+    justify-content: center;
+    gap: 4px 12px;
+    height: auto;
+    min-height: 92px;
+    padding: 8px 12px;
+  }
+
+  .exam-topbar-left {
+    grid-area: identity;
+    gap: 8px;
+    padding: 0;
+    flex-basis: auto;
+  }
+
+  .exam-topbar .exam-brand-mark {
+    max-width: 72px;
+    height: 22px;
+  }
+
+  .exam-topbar .question-number {
+    font-size: .68rem;
+  }
+
+  .exam-topbar-center {
+    grid-area: timer;
+    justify-self: end;
+    padding: 0;
+    border: 0;
+  }
+
+  .exam-topbar-right {
+    grid-area: context;
+    justify-self: center;
+    gap: 8px;
+    padding: 0;
+  }
+
+  .exam-topbar-context {
+    gap: 6px;
+    flex: 0 1 auto;
+  }
+
+  .exam-topbar-title {
+    font-size: .78rem;
+    max-width: 40vw;
+  }
+
+  .exam-topbar .exam-subject-chip {
+    max-width: 38vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .65rem;
+  }
+
+  .violation-indicator {
+    flex-shrink: 0;
+  }
+
+  .exam-timer {
+    font-size: .9rem;
+    padding: 5px 9px;
+  }
+
+  .q-nav-btn {
+    aspect-ratio: auto;
+    flex: 0 0 40px;
+    height: 40px;
+    width: 40px;
+  }
+
+  .question-navigator-grid .q-nav-btn {
+    flex: initial;
+    height: 44px;
+  }
+
+  .autosave-note {
+    grid-column: 1 / -1;
+    justify-self: end;
+    margin-top: 0;
+    padding-top: 0;
+    font-size: .68rem;
+    white-space: nowrap;
+  }
+
+  .exam-question-area {
+    padding: 22px 16px;
+  }
+
+  .exam-nav-btns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .exam-nav-btns .btn {
+    min-width: 0;
+    padding-right: 8px;
+    padding-left: 8px;
+    min-height: 44px;
+    white-space: normal;
+  }
+
+  .exam-navigator-btn {
+    margin-left: 0;
+  }
+
+  .exam-footer-status {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .exam-footer {
+    gap: 8px;
+    padding: 10px 14px max(10px, env(safe-area-inset-bottom));
+  }
+
+  .exam-footer .btn-lg {
+    font-size: .9rem;
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+}

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.js",
+    "dev": "node src/server.js",
     "start": "node src/server.js",
     "lint": "node scripts/check-js-syntax.js",
     "pretest:e2e": "npm run prisma:generate",
@@ -41,8 +41,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "tsx": "^4.16.2"
+    "@playwright/test": "^1.65.1"
   },
   "engines": {
     "node": ">=20"

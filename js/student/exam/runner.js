@@ -1,65 +1,9 @@
-// ===================== EXAM RUNNER =====================
-let activeExam = null, activeAttempt = null, currentQ = 0, answers = {}, violations = 0;
-let questionVisitState = {};
-let timerInterval = null, autoSaveInterval = null, proctorHeartbeatInterval = null, proctorActive = false;
-let saveDebounceTimer = null, saveInFlight = false, pendingBackendSave = false;
-let lastBackendHeartbeatAt = 0, heartbeatInFlight = false;
-let blurTimer = null, lastVisibilityAt = 0;
-
-async function startExam(examId) {
-  const data = getSharedData();
-  activeExam = data.exams.find(e => e.id === examId);
-  if (!activeExam) return;
-  // Check if already submitted
-  if (data.submissions[examId] && data.submissions[examId][session.userId]) {
-    showToast('You have already submitted this exam.', 'warning'); return;
-  }
-  currentQ = 0; answers = {}; violations = 0; activeAttempt = null; questionVisitState = {};
-
-  if (await window.BrightAPI.isReady()) {
-    try {
-      const result = await window.BrightAPI.startAttempt(examId);
-      activeExam = {
-        ...activeExam,
-        ...result.exam,
-        reviewEnabled: result.exam.reviewEnabled !== undefined ? result.exam.reviewEnabled : activeExam.reviewEnabled,
-        timerEnabled: result.exam.timerEnabled !== false
-      };
-      activeAttempt = result.attempt;
-      answers = activeAttempt.answers || {};
-    } catch(e) {
-      if (e.status === 403 && /submitted/i.test(e.message)) {
-        await syncAttemptsFromApiIfReady();
-        renderDashExams(); renderUpcoming(); renderResultsPage();
-      }
-      showToast(e.message || 'Could not start exam.', 'error');
-      return;
-    }
-  }
-
-  document.getElementById('examModal').style.display = 'flex';
-  document.getElementById('examRunnerTitle').textContent = activeExam.title;
-  document.getElementById('examRunnerSubject').textContent = activeExam.subject;
-  updateViolationUI();
-  renderQuestionNav();
-  renderQuestion();
-  startTimer();
-  startAutoSave();
-  initProctor();
-}
-
 function renderQuestionNav() {
-  const nav = document.getElementById('questionNav');
-  nav.innerHTML = activeExam.questions.map((q,i) => {
-    const status = questionStatus(q);
-    return `<button class="q-nav-btn ${status} ${i===currentQ?'current':''}" title="Question ${i+1}: ${status}" onclick="jumpToQuestion(${i})">${i+1}</button>`;
-  }).join('');
   renderQuestionNavigatorRows();
 }
 
 function renderQuestion() {
   const q = activeExam.questions[currentQ];
-  questionVisitState[q.id] = true;
   document.getElementById('questionNumber').textContent = `Question ${currentQ+1} of ${activeExam.questions.length}`;
   const markText = Number(q.points || 1) === 1 ? '1 mark' : `${Number(q.points || 1)} marks`;
   document.getElementById('questionNumber').textContent = `Question ${currentQ+1} of ${activeExam.questions.length} · ${markText}`;
@@ -100,12 +44,15 @@ function renderQuestion() {
   } else if (qType === 'scenario') {
     typeHint.textContent = 'Complete each answer part in the scenario';
     typeHint.style.display = 'block';
+  } else if (qType === 'table') {
+    typeHint.textContent = 'Complete each answer cell in the table';
+    typeHint.style.display = 'block';
   } else {
     typeHint.style.display = 'none';
   }
 
   const opts = document.getElementById('optionsList');
-  const currentAns = answers[q.id] || (['multi', 'matrix', 'scenario'].includes(qType) ? [] : '');
+  const currentAns = answers[q.id] || (['multi', 'matrix', 'scenario', 'table'].includes(qType) ? [] : '');
 
   if (qType === 'written') {
     opts.innerHTML = `<div class="written-answer-box">
@@ -123,6 +70,8 @@ function renderQuestion() {
     opts.innerHTML = matrixQuestionHTML(q, Array.isArray(currentAns) ? currentAns : []);
   } else if (qType === 'scenario') {
     opts.innerHTML = scenarioQuestionHTML(q, Array.isArray(currentAns) ? currentAns : []);
+  } else if (qType === 'table') {
+    opts.innerHTML = '';
   } else {
     const options = qType === 'true_false'
       ? { TRUE: 'True', FALSE: 'False' }
@@ -141,7 +90,21 @@ function renderQuestion() {
 
   document.getElementById('prevBtn').disabled = currentQ === 0;
   document.getElementById('nextBtn').textContent = currentQ === activeExam.questions.length-1 ? 'Review & Submit' : 'Next →';
+  const flagButton = document.getElementById('questionFlagBtn');
+  const flagged = flaggedQuestions.has(q.id);
+  flagButton.classList.toggle('is-flagged', flagged);
+  flagButton.setAttribute('aria-pressed', String(flagged));
+  flagButton.setAttribute('aria-label', flagged ? 'Remove Flag' : 'Flag');
+  flagButton.querySelector('.question-flag-label').textContent = flagged ? 'Remove Flag' : 'Flag';
   renderQuestionNav();
+}
+
+function toggleCurrentQuestionFlag() {
+  const questionId = activeExam?.questions?.[currentQ]?.id;
+  if (!questionId) return;
+  if (flaggedQuestions.has(questionId)) flaggedQuestions.delete(questionId);
+  else flaggedQuestions.add(questionId);
+  renderQuestion();
 }
 
 function answerComplete(qId) {
@@ -156,12 +119,11 @@ function answerComplete(qId) {
     const answeredParts = new Set(Array.isArray(ans) ? ans.map(item => String(item).split(':')[0]) : []);
     return parts.length > 0 && parts.every(part => answeredParts.has(part.id));
   }
+  if (normalizeStudentQuestionType(question?.type) === 'table') {
+    const cells = (question?.options?.__contentTables || []).flatMap(table => table.answerCells || []);
+    return cells.length > 0 && Array.isArray(ans) && ans.length >= cells.length;
+  }
   return Array.isArray(ans) ? ans.length > 0 : Boolean(ans);
-}
-
-function questionStatus(question) {
-  if (answerComplete(question.id)) return 'complete';
-  return questionVisitState[question.id] ? 'incomplete' : 'unseen';
 }
 
 function selectAnswer(qId, key, el, type) {
@@ -202,23 +164,57 @@ function questionContentTables(question={}) {
 function questionContentTablesHTML(question={}) {
   const tables = questionContentTables(question);
   if (!tables.length) return '';
+  const tableQuestion = normalizeStudentQuestionType(question.type) === 'table';
+  const selectedCells = new Map((Array.isArray(answers[question.id]) ? answers[question.id] : []).map(item => {
+    const [prefix, tableId, row, column, ...rest] = String(item).split(':');
+    return prefix === 'tc' ? [`${tableId}:${row}:${column}`, rest.join(':')] : ['', ''];
+  }));
   return `<div class="question-content-tables">
     ${tables.map((table, index) => {
       const columns = Array.isArray(table.columns) && table.columns.length ? table.columns : [];
       const rows = Array.isArray(table.rows) ? table.rows : [];
+      const answersByCell = new Map((table.answerCells || []).map(cell => [`${cell.row}:${cell.column}`, cell]));
+      const stylesByCell = new Map((table.cellStyles || []).map(cell => [`${cell.row}:${cell.column}`, cell]));
       return `<div class="question-content-table">
         ${table.caption ? `<div class="question-content-table-caption">${escapeHTML(table.caption)}</div>` : ''}
         <div class="question-content-table-scroll">
           <table>
             <thead><tr>${columns.map(column => `<th>${escapeHTML(column)}</th>`).join('')}</tr></thead>
             <tbody>
-              ${rows.map(row => `<tr>${columns.map((_, columnIndex) => `<td>${escapeHTML(Array.isArray(row) ? row[columnIndex] || '' : '')}</td>`).join('')}</tr>`).join('')}
+              ${rows.map((row, rowIndex) => `<tr class="table-row-${escapeAttr(table.rowStyles?.[rowIndex] || 'normal')}">${columns.map((_, columnIndex) => contentTableCellHTML(question, table, index, rowIndex, columnIndex, row, columns, answersByCell, stylesByCell, selectedCells, tableQuestion)).join('')}</tr>`).join('')}
             </tbody>
           </table>
         </div>
       </div>`;
     }).join('')}
   </div>`;
+}
+
+function contentTableCellHTML(question, table, tableIndex, rowIndex, columnIndex, row, columns, answersByCell, stylesByCell, selectedCells, tableQuestion) {
+  const cell = answersByCell.get(`${rowIndex}:${columnIndex}`);
+  const style = stylesByCell.get(`${rowIndex}:${columnIndex}`) || {};
+  const styleClass = [style.bold ? 'table-cell-bold' : '', style.indent ? 'table-cell-indent' : ''].filter(Boolean).join(' ');
+  if (!tableQuestion || !cell) return `<td class="${styleClass}">${escapeHTML(Array.isArray(row) ? row[columnIndex] || '' : '')}</td>`;
+  const tableId = table.id || `table${tableIndex + 1}`;
+  const id = `table_${question.id}_${tableIndex}_${rowIndex}_${columnIndex}`;
+  const key = `${tableId}:${rowIndex}:${columnIndex}`;
+  const value = selectedCells.get(key) || '';
+  const prompt = Array.isArray(row) ? row[columnIndex] || '' : '';
+  const label = escapeHTML(prompt || columns[columnIndex]);
+  if (cell.type === 'select') {
+    return `<td class="${styleClass}"><div class="table-answer-cell-content">${prompt ? `<span class="table-answer-prompt">${escapeHTML(prompt)}</span>` : ''}<label class="sr-only" for="${id}">Answer for ${label}</label><select id="${id}" class="table-answer-select" onchange="writeTableCellAnswer('${question.id}','${tableId}',${rowIndex},${columnIndex},this.value)"><option value="">Choose…</option>${(cell.choices || []).map(choice => `<option value="${escapeAttr(choice)}" ${value === choice ? 'selected' : ''}>${escapeHTML(choice)}</option>`).join('')}</select></div></td>`;
+  }
+  return `<td class="${styleClass}"><div class="table-answer-cell-content">${prompt ? `<span class="table-answer-prompt">${escapeHTML(prompt)}</span>` : ''}<label class="sr-only" for="${id}">Number answer for ${label}</label><input id="${id}" class="table-answer-number" type="number" step="any" value="${escapeAttr(value)}" oninput="writeTableCellAnswer('${question.id}','${tableId}',${rowIndex},${columnIndex},this.value)"></div></td>`;
+}
+
+function writeTableCellAnswer(questionId, tableId, row, column, value) {
+  const key = `tc:${tableId}:${row}:${column}:`;
+  const current = Array.isArray(answers[questionId]) ? answers[questionId] : [];
+  answers[questionId] = current.filter(item => !String(item).startsWith(key));
+  if (String(value).trim()) answers[questionId].push(`${key}${String(value).trim()}`);
+  renderQuestionNav();
+  queueBackendSave();
+  updateProctorSession();
 }
 
 function renderQuestionContentTables(question={}) {
@@ -332,14 +328,13 @@ function renderQuestionNavigatorRows() {
   const body = document.getElementById('questionNavigatorRows');
   if (!body || !activeExam) return;
   body.innerHTML = activeExam.questions.map((q, index) => {
-    const status = questionStatus(q);
-    const statusLabel = status === 'complete' ? 'Complete' : status === 'incomplete' ? 'Incomplete' : 'Unseen';
-    const markText = Number(q.points || 1) === 1 ? '1 mark' : `${Number(q.points || 1)} marks`;
-    return `<tr class="${index === currentQ ? 'current' : ''}" onclick="jumpFromNavigator(${index})">
-      <td>Question ${index + 1}</td>
-      <td><span class="navigator-status ${status}">${statusLabel}</span></td>
-      <td>${markText}</td>
-      <td><button class="btn btn-ghost btn-sm" type="button">Go</button></td>
-    </tr>`;
+    const current = index === currentQ;
+    const answered = answerComplete(q.id);
+    const flagged = flaggedQuestions.has(q.id);
+    const status = current ? 'current' : answered ? 'answered' : 'unanswered';
+    const label = `Question ${index + 1}, ${current ? 'current' : answered ? 'answered' : 'unanswered'}${flagged ? ', flagged for review' : ''}`;
+    return `<button class="q-nav-btn ${status}${flagged ? ' flagged' : ''}" type="button" aria-label="${label}" ${current ? 'aria-current="step"' : ''} title="${label}" onclick="jumpFromNavigator(${index})">
+      ${index + 1}${flagged ? '<span class="q-nav-flag" aria-hidden="true">⚑</span>' : ''}
+    </button>`;
   }).join('');
 }

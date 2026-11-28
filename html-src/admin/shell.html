@@ -1,0 +1,54 @@
+<body>
+
+<div class="app-shell is-hidden" id="appShell">
+  <aside class="sidebar">
+    <div class="sidebar-brand" role="button" tabindex="0" onclick="goDashboard()" onkeydown="if(event.key==='Enter')goDashboard()"><img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" alt="Bright Academy"></div>
+    <nav class="sidebar-nav">
+      <div class="sidebar-section-label">Overview</div>
+      <button class="nav-item active" onclick="showPage('dashboard',this)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> Dashboard
+      </button>
+      <div class="sidebar-section-label">Management</div>
+      <button class="nav-item" onclick="showPage('exams',this)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> Exams
+      </button>
+      <button class="nav-item" onclick="showPage('questionbank',this)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Question Bank
+      </button>
+      <button class="nav-item" onclick="showPage('students',this)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Students
+      </button>
+      <button class="nav-item" onclick="showPage('proctor',this)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg> Live Proctor
+      </button>
+      <div class="sidebar-section-label">Reports</div>
+      <button class="nav-item" onclick="showPage('grades',this)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg> Grades
+      </button>
+      <button class="nav-item" onclick="showPage('audit',this)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Audit Log
+      </button>
+      <button class="nav-item" onclick="showPage('branding',this)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3H5a2 2 0 0 0-2 2v7"/><path d="M18.4 6.6a2 2 0 1 1 2.8 2.8L13 17.6 9 19l1.4-4z"/></svg> Branding
+      </button>
+      <button class="nav-item" id="adminThemeToggle" onclick="toggleAdminThemeMode()">
+        <svg id="adminThemeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 3a6 6 0 0 0 9 7.5A9 9 0 1 1 12 3z"/>
+        </svg>
+        <span id="adminThemeLabel">Dark Mode</span>
+      </button>
+      <button class="nav-item" onclick="logout()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> Sign Out
+      </button>
+    </nav>
+    <div class="sidebar-user" role="button" tabindex="0" onclick="openProfileModal()" onkeydown="if(event.key==='Enter')openProfileModal()">
+      <div class="user-avatar" id="sidebarAvatar">AS</div>
+      <div class="user-info">
+        <div class="user-name" id="sidebarName">Admin</div>
+        <div class="user-role">Teacher / Admin</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+

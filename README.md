@@ -4,11 +4,18 @@ Secure examination portal with a static frontend and a Node/Fastify backend.
 
 ## Project Structure
 
-- `index.html`, `admin.html`, `student.html`: frontend pages
+- `index.html`, `admin.html`, `student.html`: generated static frontend pages
+- `html-src/`: feature-organized source fragments for those pages
+- `scripts/build-html.py`: assembles the source fragments into the root pages
 - `js/frontend-config.js`: frontend API URL configuration
 - `js/api/`: frontend API bridge, CSRF handling, payload builders, and response normalizers
 - `js/login/`: sign-in, account creation, login UI, and auto-redirect logic
-- `js/admin/`: admin dashboard, exams, question bank, users, proctoring, grades, and audit logic
+- `js/admin/`: dashboard, exams, proctoring, grade reports, audit, branding, profile, and UI logic
+- `js/admin/attempt-review.js`: detailed review of a student's submitted attempt
+- `js/admin/question-bank/`: question list, editor templates, media, drafts, and save actions
+- `js/admin/users/`: registry, student sections, user management, and bulk import
+- `js/student/`: dashboard, profile, proctoring, grading, submission, and review logic
+- `js/student/exam/`: shared exam state, pre-exam entry flow, and active question runner
 - `js/student/`: student dashboard, exam runner, autosave, proctoring, submission, and review logic
 - `css/common/shared.css`: shared CSS index file
 - `css/common/foundation/`: design tokens, reset, and base typography
@@ -22,6 +29,15 @@ Secure examination portal with a static frontend and a Node/Fastify backend.
 
 ## Local Frontend
 
+After editing HTML source fragments, rebuild the pages and check that they are current:
+
+```bash
+python3 scripts/build-html.py
+python3 scripts/build-html.py --check
+```
+
+The root HTML pages remain the files served locally and in production.
+
 ```bash
 python3 -m http.server 8790
 ```
@@ -33,6 +49,8 @@ http://127.0.0.1:8790/index.html
 ```
 
 The frontend reads the backend API URL from `js/frontend-config.js`.
+
+Admin and student scripts are classic browser scripts loaded in order by their HTML pages. Keep their shared global names and script order intact when editing or moving code.
 
 ## Local Backend
 

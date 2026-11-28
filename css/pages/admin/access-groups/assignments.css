@@ -1,0 +1,312 @@
+.access-exam-panel {
+  border:1px solid var(--border);
+  border-radius:var(--radius-md);
+  background:var(--white);
+  overflow:hidden;
+}
+
+.access-exam-head {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  padding:14px;
+  border-bottom:1px solid var(--border);
+  background:var(--grey-50);
+}
+
+.access-exam-head h3 {
+  margin:0;
+  color:var(--text-primary);
+  font-size:.95rem;
+}
+
+.access-exam-head p {
+  margin:4px 0 0;
+  color:var(--text-muted);
+  font-size:.78rem;
+}
+
+.access-exam-list {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+  gap:10px;
+  max-height:260px;
+  overflow:auto;
+  padding:14px;
+}
+
+.access-exam-item,
+.access-exam-empty {
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  background:var(--white);
+  padding:10px;
+}
+
+.access-exam-item {
+  cursor:pointer;
+}
+
+.access-exam-item:hover {
+  border-color:var(--primary);
+  background:#fffafa;
+}
+
+.access-exam-item input {
+  margin-top:3px;
+}
+
+.access-exam-item strong,
+.access-exam-item small {
+  display:block;
+}
+
+.access-exam-item strong {
+  color:var(--text-primary);
+  font-size:.86rem;
+}
+
+.access-exam-item small,
+.access-exam-empty {
+  color:var(--text-muted);
+  font-size:.76rem;
+}
+
+.access-student-picker {
+  border:1px solid var(--border);
+  border-radius:var(--radius-md);
+  background:var(--white);
+  overflow:hidden;
+}
+
+.access-student-picker-head {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  padding:14px;
+  border-bottom:1px solid var(--border);
+  background:var(--grey-50);
+}
+
+.access-student-picker-head h3 {
+  margin:0;
+  color:var(--text-primary);
+  font-size:.95rem;
+}
+
+.access-student-picker-head p {
+  margin:4px 0 0;
+  color:var(--text-muted);
+  font-size:.78rem;
+}
+
+.access-student-tools {
+  display:grid;
+  grid-template-columns:minmax(230px,1fr) minmax(180px,220px) repeat(3,max-content);
+  align-items:center;
+  gap:8px;
+  padding:12px 14px;
+  border-bottom:1px solid var(--border);
+  background:var(--white);
+}
+
+.access-student-list {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+  gap:10px;
+  max-height:300px;
+  overflow:auto;
+  padding:14px;
+}
+
+.access-student-item,
+.access-student-empty {
+  display:grid;
+  grid-template-columns:auto auto minmax(0,1fr);
+  align-items:center;
+  gap:10px;
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  background:var(--white);
+  padding:10px;
+}
+
+.access-student-item {
+  cursor:pointer;
+}
+
+.access-student-item:hover {
+  border-color:var(--primary);
+  background:#fffafa;
+}
+
+.access-student-avatar {
+  width:34px;
+  height:34px;
+  display:inline-grid;
+  place-items:center;
+  border-radius:50%;
+  background:#fee2e2;
+  color:var(--primary-dark);
+  font-size:.76rem;
+  font-weight:800;
+  overflow:hidden;
+}
+
+.access-student-avatar img {
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+
+.access-student-item strong,
+.access-student-item small {
+  display:block;
+}
+
+.access-student-item strong {
+  color:var(--text-primary);
+  font-size:.86rem;
+}
+
+.access-student-item small,
+.access-student-empty {
+  color:var(--text-muted);
+  font-size:.76rem;
+}
+
+.access-student-empty {
+  display:block;
+  grid-column:1/-1;
+}
+
+.access-extra-students {
+  border-top:1px solid var(--border);
+  padding:12px 14px 14px;
+}
+
+.access-extra-students summary {
+  cursor:pointer;
+  color:var(--text-secondary);
+  font-size:.82rem;
+  font-weight:700;
+  margin-bottom:10px;
+}
+
+.access-enrollment-panel {
+  border:1px solid var(--border);
+  border-radius:var(--radius-md);
+  background:var(--grey-50);
+  overflow:hidden;
+}
+
+.access-exam-panel.access-setup-panel,
+.access-student-picker.access-setup-panel,
+.access-enrollment-panel.access-setup-panel {
+  border-radius:var(--radius-lg);
+}
+
+.access-enrollment-panel.is-muted {
+  opacity:.72;
+}
+
+.access-enrollment-head {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  padding:14px;
+  border-bottom:1px solid var(--border);
+}
+
+.access-enrollment-head h3 {
+  margin:0;
+  color:var(--text-primary);
+  font-size:.95rem;
+}
+
+.access-enrollment-head p {
+  margin:4px 0 0;
+  color:var(--text-muted);
+  font-size:.78rem;
+}
+
+.access-invite-row {
+  display:grid;
+  grid-template-columns:minmax(180px,1fr) minmax(150px,1fr) 150px auto;
+  gap:8px;
+  padding:14px;
+  border-bottom:1px solid var(--border);
+}
+
+.access-enrollment-list {
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  padding:14px;
+}
+
+.access-enrollment-item,
+.access-enrollment-empty {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto auto;
+  align-items:center;
+  gap:10px;
+  padding:10px;
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  background:var(--white);
+}
+
+.access-enrollment-empty {
+  display:block;
+  color:var(--text-muted);
+  font-size:.82rem;
+}
+
+.access-enrollment-item strong,
+.access-enrollment-item span {
+  display:block;
+}
+
+.access-enrollment-item span:not(.badge) {
+  color:var(--text-muted);
+  font-size:.76rem;
+  margin-top:2px;
+}
+
+.access-enrollment-actions {
+  display:flex;
+  gap:6px;
+}
+
+.field-help {
+  margin-top:6px;
+  color:var(--text-muted);
+  font-size:.78rem;
+}
+
+@media(max-width:820px) {
+  .access-setup-fields {
+    grid-template-columns:1fr;
+  }
+
+  .access-student-tools,
+  .access-invite-row,
+  .access-enrollment-item {
+    grid-template-columns:1fr;
+  }
+
+  .access-student-tools .btn {
+    justify-content:center;
+  }
+
+  .access-enrollment-actions {
+    justify-content:flex-start;
+  }
+}

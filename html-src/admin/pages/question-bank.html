@@ -1,0 +1,44 @@
+    <!-- ===== QUESTION BANK ===== -->
+    <div id="page-questionbank" class="is-hidden">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Question Bank</div>
+          <p class="muted-note">Open an exam folder, then add questions directly to it.</p>
+        </div>
+        <div class="toolbar-row">
+          <button class="btn btn-primary btn-sm" id="qBankAddBtn" onclick="openQuestionModal(qFilter)">+ Add Question</button>
+        </div>
+      </div>
+      <div class="page-body">
+        <div class="question-bank-layout" id="questionBankLayout">
+          <aside class="question-folder-panel">
+            <div class="question-folder-panel-head">
+              <div class="section-title">Exam folders</div>
+              <span id="qFolderCount">0</span>
+            </div>
+            <div class="question-folder-list" id="questionFolderList"></div>
+          </aside>
+
+          <section class="question-bank-workspace">
+            <div class="question-bank-toolbar">
+              <div>
+                <div class="question-bank-selected" id="qSelectedExamTitle">Select an exam folder</div>
+                <div class="question-bank-meta" id="qSelectedExamMeta">Questions are grouped inside each examination paper.</div>
+              </div>
+              <div class="question-bank-actions">
+                <button class="btn btn-outline btn-sm question-folder-back-btn" id="qBackToFoldersBtn" onclick="closeQuestionFolderView()">← Back to exam folders</button>
+                <span class="badge badge-grey" id="qBankCount">0 questions</span>
+                <button class="btn btn-ghost btn-sm" id="qEditExamBtn" onclick="openEditExam(qFilter)">Edit Exam</button>
+                <button class="btn btn-ghost btn-sm force-logout-btn" id="qDeleteExamBtn" onclick="deleteExam(qFilter)">Delete Exam</button>
+              </div>
+            </div>
+            <div class="question-folder-gallery" id="questionFolderGallery"></div>
+            <table class="data-table question-table-card" id="questionTableCard">
+              <thead><tr><th>#</th><th>Question</th><th>Type</th><th>Marks</th><th>Correct answer(s)</th><th>Remark</th><th>Actions</th></tr></thead>
+              <tbody id="questionBankRows"></tbody>
+            </table>
+          </section>
+        </div>
+      </div>
+    </div>
+

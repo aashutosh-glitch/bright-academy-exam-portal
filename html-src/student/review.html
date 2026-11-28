@@ -1,0 +1,25 @@
+<!-- ===== REVIEW SHELL ===== -->
+<div id="reviewShell" class="review-shell is-hidden">
+  <div class="review-topbar">
+    <h2 id="reviewExamTitle">Exam Review</h2>
+    <button class="btn btn-outline review-back-btn" onclick="closeReview()">← Back to portal</button>
+  </div>
+  <div class="review-score-banner">
+    <div>
+      <div class="review-score-big" id="reviewScore">—</div>
+      <div class="review-score-label">Your Score</div>
+    </div>
+    <div class="review-divider"></div>
+    <div><div class="review-stat-value" id="reviewAnswered">—</div><div class="review-stat-label">Answered</div></div>
+    <div><div class="review-stat-value" id="reviewViolations">—</div><div class="review-stat-label">Violations</div></div>
+    <div class="review-help">
+      <strong class="review-help-title">How to read this review:</strong>
+      <span class="text-green">Green</span> = correct answer &nbsp;·&nbsp;
+      <span class="text-red">Red</span> = your incorrect pick &nbsp;·&nbsp;
+      💡 = teacher explanation
+    </div>
+  </div>
+  <div class="review-body" id="reviewBody"></div>
+</div>
+
+<div class="toast-area"></div>

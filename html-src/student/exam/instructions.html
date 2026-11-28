@@ -1,0 +1,24 @@
+<!-- Pre-exam instructions -->
+<div id="preExamModal" class="pre-exam-shell is-hidden" role="dialog" aria-modal="true" aria-labelledby="preExamTitle">
+  <header class="pre-exam-topbar">
+    <img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" class="exam-brand-mark" alt="Bright Academy">
+    <span id="preExamStep">Instructions 1 of 3</span>
+    <strong class="pre-exam-exam-title" id="preExamExamTitle"></strong>
+  </header>
+  <main class="pre-exam-main">
+    <div class="pre-exam-intro"><h1 id="preExamTitle"></h1><p>Please read each page, then use the navigation buttons to continue.</p></div>
+    <div id="preExamContent" class="pre-exam-content" aria-live="polite"></div>
+    <section id="preExamReady" class="pre-exam-ready is-hidden" aria-live="polite">
+      <p>You have reviewed the instructions for <strong id="preExamReadyExamTitle"></strong>.</p>
+      <p>When you are ready, start your exam. The timer and proctoring will begin then.</p>
+      <button id="preExamStart" class="btn btn-primary btn-lg pre-exam-start-btn" type="button">Start Exam</button>
+    </section>
+  </main>
+  <footer class="pre-exam-footer">
+    <div class="pre-exam-footer-actions">
+      <button id="preExamBack" class="pre-exam-round-action pre-exam-back is-hidden" type="button"><span class="pre-exam-round-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></span><span>Previous</span></button>
+      <button id="preExamNext" class="pre-exam-round-action pre-exam-next" type="button"><span class="pre-exam-round-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span><span>Next</span></button>
+    </div>
+  </footer>
+</div>
+

@@ -8,7 +8,7 @@ import { audit } from '../utils/audit.js';
 import { assertTeacherOwnsExam } from '../utils/examAccess.js';
 
 const questionSchema = z.object({
-  type: z.enum(['SINGLE', 'MULTI', 'WRITTEN', 'TRUE_FALSE', 'NUMERIC', 'MATRIX', 'SCENARIO']).default('SINGLE'),
+  type: z.enum(['SINGLE', 'MULTI', 'WRITTEN', 'TRUE_FALSE', 'NUMERIC', 'MATRIX', 'SCENARIO', 'TABLE']).default('SINGLE'),
   text: z.string().max(4000).default(''),
   imageData: imageDataSchema().optional().nullable(),
   options: z.record(z.string(), z.any()).default({}),
@@ -90,6 +90,30 @@ function validateCorrectKeys(body) {
     return;
   }
 
+  if (body.type === 'TABLE') {
+    if (contentTables.some(table => !table || typeof table !== 'object')) throw badRequest('Table question data is invalid');
+    const entries = contentTables.flatMap(table => (Array.isArray(table.answerCells) ? table.answerCells : []).map(cell => ({ cell, table })));
+    const cells = entries.map(entry => entry.cell);
+    contentTables.forEach((table, index) => {
+      if (!/^[A-Za-z0-9_-]+$/.test(String(table.id || ''))) throw badRequest(`Table ${index + 1} needs a valid table ID`);
+      if (!Array.isArray(table.columns) || !table.columns.length || !Array.isArray(table.rows) || !table.rows.length) throw badRequest(`Table ${index + 1} needs at least one row and column`);
+      if (table.rowStyles !== undefined && (!Array.isArray(table.rowStyles) || table.rowStyles.some(style => !['normal', 'total', 'section', 'indent', 'rule'].includes(style)))) throw badRequest(`Table ${index + 1} has an unsupported row style`);
+      if (table.cellStyles !== undefined && (!Array.isArray(table.cellStyles) || table.cellStyles.some(style => !style || typeof style !== 'object' || !Number.isInteger(style.row) || !Number.isInteger(style.column) || !Array.isArray(table.rows[style.row]) || style.column < 0 || style.column >= table.columns.length || (style.bold !== undefined && typeof style.bold !== 'boolean') || (style.indent !== undefined && typeof style.indent !== 'boolean')))) throw badRequest(`Table ${index + 1} has invalid cell formatting`);
+    });
+    cells.forEach((cell, index) => {
+      if (!cell || typeof cell !== 'object' || !Number.isInteger(cell.row) || cell.row < 0 || !Number.isInteger(cell.column) || cell.column < 0 || !['select', 'number'].includes(cell.type)) throw badRequest(`Table answer ${index + 1} is invalid`);
+      if (!String(cell.answer ?? '').trim()) throw badRequest(`Table answer ${index + 1} needs a correct answer`);
+      if (!Number.isFinite(Number(cell.weight)) || Number(cell.weight) <= 0) throw badRequest(`Table answer ${index + 1} needs a mark weight above zero`);
+      if (cell.type === 'select' && (!Array.isArray(cell.choices) || !cell.choices.length || !cell.choices.includes(cell.answer))) throw badRequest(`Table answer ${index + 1} needs valid dropdown choices`);
+      if (cell.type === 'number' && (!Number.isFinite(Number(cell.answer)) || !Number.isFinite(Number(cell.tolerance || 0)) || Number(cell.tolerance || 0) < 0)) throw badRequest(`Table answer ${index + 1} needs a valid number and tolerance`);
+      const table = entries[index]?.table;
+      if (!table || !Array.isArray(table.rows?.[cell.row]) || cell.column >= table.columns?.length) throw badRequest(`Table answer ${index + 1} does not match a table cell`);
+    });
+    body.options = withContentTables({});
+    body.correctKeys = [];
+    return;
+  }
+
   if (body.type === 'TRUE_FALSE') {
     body.options = withContentTables({ TRUE: 'True', FALSE: 'False' });
     const validKeys = new Set(['TRUE', 'FALSE']);
@@ -109,8 +133,14 @@ function validateCorrectKeys(body) {
 }
 
 function validateQuestionPrompt(body) {
-  if (String(body.text || '').trim().length < 3 && !body.imageData) {
-    throw badRequest('Enter question text or add a question image');
+  const contentTables = Array.isArray(body.options?.__contentTables) ? body.options.__contentTables : [];
+  const hasTableContent = body.type === 'TABLE' && contentTables.some(table =>
+    String(table?.caption || '').trim() ||
+    (Array.isArray(table?.rows) && table.rows.some(row => Array.isArray(row) && row.some(value => String(value ?? '').trim()))) ||
+    (Array.isArray(table?.answerCells) && table.answerCells.length)
+  );
+  if (String(body.text || '').trim().length < 3 && !body.imageData && !hasTableContent) {
+    throw badRequest('Enter question text, add a question image, or add table content');
   }
 }
 

@@ -1,0 +1,39 @@
+<!-- ===== REVIEW CONTROL MODAL ===== -->
+<div class="modal-backdrop is-hidden" id="reviewControlModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <h2>Review Settings</h2>
+        <p class="modal-subtitle" id="reviewControlExamName">—</p>
+      </div>
+      <button class="modal-close" onclick="closeModal('reviewControlModal')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="reviewControlExamId">
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-label">Enable paper review for students</div>
+          <div class="toggle-sub">Students can see their answers, correct answers, and teacher remarks immediately after submitting.</div>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="reviewToggle" onchange="saveReviewSettings()">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="review-info-box">
+        <strong class="block mb-sm text-primary">What students will see when review is ON:</strong>
+        ✓ All their answers highlighted (correct/incorrect)<br>
+        ✓ The correct answer(s) for each question<br>
+        ✓ Teacher's explanation / remark per question<br>
+        ✓ Their final score and grade<br><br>
+        <strong class="text-red">When review is OFF:</strong> Students only see their score — no answers revealed.
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" onclick="saveReviewSettings()">Done</button>
+    </div>
+  </div>
+</div>
+

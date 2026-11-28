@@ -1,14 +1,14 @@
 /* Admin CSS index. */
 @import url("admin/exams.css?v=20261125-create-paper-focus-2");
-@import url("admin/question-editor.css?v=20261125-question-bank-ui-1");
+@import url("admin/question-editor.css?v=20261128-table-builder-15");
 @import url("admin/proctor.css?v=20260724-proctor-limit-1");
 @import url("admin/analytics.css?v=20260724-hardest-analytics-1");
-@import url("admin/access-groups.css?v=20260725-student-picker-1");
-@import url("admin/question-bank.css?v=20261125-question-bank-ui-1");
-@import url("admin/records.css?v=20260724-student-section-pro-1");
+@import url("admin/access-groups.css?v=20261128-css-organization-1");
+@import url("admin/question-bank.css?v=20261128-css-organization-1");
+@import url("admin/records.css?v=20261128-css-organization-1");
 @import url("admin/answer-review.css?v=20260724-proctor-events-detail-1");
 @import url("admin/toggles.css");
-@import url("admin/branding.css?v=20261125-login-brand-1");
+@import url("admin/branding.css?v=20261128-css-organization-1");
 
 .exam-setup-section,
 .question-draft-card,

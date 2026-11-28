@@ -75,6 +75,7 @@ async function syncAttemptsFromApiIfReady() {
     const data = getSharedData() || {};
     if (!data.submissions) data.submissions = {};
     if (!data.exams) data.exams = [];
+    data.activeAttempts = Object.fromEntries(attempts.filter(attempt => ['started', 'in_progress'].includes(attempt.status)).map(attempt => [attempt.examId, attempt]));
 
     attempts.forEach(attempt => {
       if (!attempt.examId || !['submitted', 'auto_submitted'].includes(attempt.status)) return;

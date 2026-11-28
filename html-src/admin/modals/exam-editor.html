@@ -1,0 +1,113 @@
+<!-- ===== CREATE / EDIT EXAM MODAL ===== -->
+<div class="modal-backdrop is-hidden" id="examModal">
+  <div class="modal modal-wide exam-setup-modal">
+    <div class="modal-header">
+      <div>
+        <h2 id="examModalTitle">Create Examination Paper</h2>
+        <p class="modal-subtitle">Set up the paper details first. Questions can be added immediately after saving.</p>
+      </div>
+      <button class="modal-close" onclick="closeModal('examModal')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editExamId">
+      <section class="exam-setup-section">
+        <div class="exam-setup-section-head">
+          <span>1</span>
+          <div>
+            <h3>Paper identity</h3>
+            <p>Name the exam exactly as students should see it.</p>
+          </div>
+        </div>
+        <div class="input-group"><label class="input-label">Paper title *</label><input class="input-field" id="newExamTitle" placeholder="e.g. ACCA FA — Section A Mock Test"></div>
+        <div class="two-column-grid">
+          <div class="input-group"><label class="input-label">Module / subject *</label><input class="input-field" id="newExamSubject" placeholder="e.g. Financial Accounting (FA)"></div>
+          <div class="input-group">
+            <label class="input-label">Access group</label>
+            <select class="input-field" id="newExamGroup">
+              <option value="">Open to all active students</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="exam-setup-section">
+        <div class="exam-setup-section-head">
+          <span>2</span>
+          <div>
+            <h3>Timing and availability</h3>
+            <p>Control when students can access the paper.</p>
+          </div>
+        </div>
+        <div class="input-group exam-status-field">
+          <label class="input-label">Publication status</label>
+          <select class="input-field" id="newExamStatus">
+            <option value="draft">Draft — hidden from students</option>
+            <option value="published">Published — visible to eligible students</option>
+          </select>
+        </div>
+        <div class="two-column-grid">
+          <div class="toggle-row exam-timer-toggle">
+            <div>
+              <div class="toggle-label">Open mock anytime</div>
+              <div class="toggle-sub">Students can attempt the mock anytime. The exam duration still applies.</div>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="newExamOpenAnytime" onchange="toggleExamTimerFields()">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="toggle-row exam-timer-toggle">
+            <div>
+              <div class="toggle-label">No countdown timer</div>
+              <div class="toggle-sub">Use only when students should submit manually without automatic timeout.</div>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="newExamNoTimer" onchange="toggleExamTimerFields()">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="two-column-grid">
+          <div class="input-group"><label class="input-label">Duration (minutes) <span class="exam-timing-required">*</span></label><input class="input-field" type="number" id="newExamDuration" value="60" min="5"></div>
+          <div class="input-group exam-window-note">
+            <label class="input-label">Access rule</label>
+            <div class="exam-window-note-box">Publish only after questions and access group are ready.</div>
+          </div>
+        </div>
+        <div class="two-column-grid">
+          <div class="input-group"><label class="input-label">Start date &amp; time <span class="exam-timing-required">*</span></label><input class="input-field" type="datetime-local" id="newExamStart"></div>
+          <div class="input-group"><label class="input-label">End date &amp; time <span class="exam-timing-required">*</span></label><input class="input-field" type="datetime-local" id="newExamEnd"></div>
+        </div>
+      </section>
+
+      <section class="exam-setup-section">
+        <div class="exam-setup-section-head">
+          <span>3</span>
+          <div>
+            <h3>Scoring rules</h3>
+            <p>Set total marks and the minimum marks required to pass.</p>
+          </div>
+        </div>
+        <div class="two-column-grid">
+          <div class="input-group"><label class="input-label">Total marks *</label><input class="input-field" type="number" id="newExamTotalMarks" value="100" min="1" max="1000"></div>
+          <div class="input-group"><label class="input-label">Pass marks *</label><input class="input-field" type="number" id="newExamPassMarks" value="40" min="1" max="1000"></div>
+        </div>
+      </section>
+
+      <div class="exam-setup-next-step">
+        <div class="security-notice">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Save the paper, then add ACCA-style questions from its Question Bank folder.
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('examModal')">Cancel</button>
+      <button class="btn btn-outline" onclick="saveExam({continueToQuestions:true})">Save &amp; Add Questions</button>
+      <button class="btn btn-primary" onclick="saveExam()">Save Exam</button>
+    </div>
+  </div>
+</div>
+

@@ -109,7 +109,8 @@ async function getProctorSessions() {
 
 async function renderProctor() {
   const grid = document.getElementById('proctorGrid');
-  if (!grid) return;
+  const page = document.getElementById('page-proctor');
+  if (!grid || !page || getComputedStyle(page).display === 'none') return;
   await loadProctorSettings();
   const now = Date.now();
   const sessions = (await getProctorSessions())

@@ -1,0 +1,23 @@
+    <!-- ===== LIVE PROCTOR ===== -->
+    <div id="page-proctor" class="is-hidden">
+      <div class="page-header">
+        <div><div class="page-title">Live Proctor Dashboard</div><p class="muted-note">Real-time candidate monitoring</p></div>
+        <span class="badge badge-green badge-dot">12 active</span>
+      </div>
+      <div class="page-body">
+        <div class="proctor-settings-card">
+          <div>
+            <div class="section-title">Proctor Settings</div>
+            <p class="muted-note">Automatically submit an exam after the selected number of saved violations.</p>
+          </div>
+          <label class="proctor-setting-field">
+            <span>Auto-submit after</span>
+            <input class="input-field" id="proctorMaxViolations" type="number" min="1" max="20" step="1" value="3" onchange="saveProctorSettings()">
+            <small>violations</small>
+          </label>
+        </div>
+        <div class="proctor-grid" id="proctorGrid"></div>
+      </div>
+    </div>
+
+    <!-- ===== GRADES ===== -->

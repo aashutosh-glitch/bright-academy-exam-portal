@@ -49,6 +49,26 @@ export function gradeAttempt(exam, answers) {
       continue;
     }
 
+    if (question.type === 'TABLE') {
+      const cells = (question.options?.__contentTables || []).flatMap(table => (table.answerCells || []).map(cell => ({ ...cell, tableId: table.id })));
+      const responses = new Map(selected.map(item => {
+        const [prefix, tableId, row, column, ...rest] = String(item).split(':');
+        return [`${prefix}:${tableId}:${row}:${column}`, rest.join(':')];
+      }));
+      const possibleWeight = cells.reduce((sum, cell) => sum + Number(cell.weight || 1), 0);
+      if (!possibleWeight) continue;
+      const earnedWeight = cells.reduce((sum, cell) => {
+        const value = responses.get(`tc:${cell.tableId}:${cell.row}:${cell.column}`);
+        if (value === undefined) return sum;
+        const correct = cell.type === 'number'
+          ? Number.isFinite(Number(value)) && Math.abs(Number(value) - Number(cell.answer)) <= Number(cell.tolerance || 0)
+          : value === cell.answer;
+        return sum + (correct ? Number(cell.weight || 1) : 0);
+      }, 0);
+      earned += question.points * earnedWeight / possibleWeight;
+      continue;
+    }
+
     const student = selected.slice().sort().join(',');
     const correct = question.correctKeys.slice().sort().join(',');
     if (student === correct) earned += question.points;

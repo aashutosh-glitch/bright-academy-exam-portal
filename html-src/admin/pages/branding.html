@@ -1,0 +1,345 @@
+    <div id="page-branding" class="is-hidden">
+      <div class="page-header">
+        <div><div class="page-title">Branding</div><p class="muted-note">Customize logo, light/dark mode, colors, and login screen copy.</p></div>
+      </div>
+      <div class="page-body">
+        <div class="branding-studio" data-preview-position="side">
+          <div class="branding-editor">
+            <div class="branding-tabbar" role="tablist" aria-label="Branding editor sections">
+              <button class="branding-tab active" type="button" data-brand-tab="template" onclick="showBrandingPanel('template', this)">Template</button>
+              <button class="branding-tab" type="button" data-brand-tab="identity" onclick="showBrandingPanel('identity', this)">Logo</button>
+              <button class="branding-tab" type="button" data-brand-tab="text" onclick="showBrandingPanel('text', this)">Text</button>
+              <button class="branding-tab" type="button" data-brand-tab="colors" onclick="showBrandingPanel('colors', this)">Colors</button>
+              <button class="branding-tab" type="button" data-brand-tab="highlights" onclick="showBrandingPanel('highlights', this)">Highlights</button>
+            </div>
+
+            <div class="card card-spaced branding-panel active" data-brand-panel="template">
+              <div class="card-section-head">
+                <div>
+                  <div class="section-title">Login Screen Template</div>
+                  <p class="muted-note">Choose the page structure first, then tune spacing and visibility.</p>
+                </div>
+                <span class="badge badge-grey" id="brandDraftBadge">Saved</span>
+              </div>
+              <div class="card-section-body branding-grid">
+                <div class="input-group profile-wide">
+                  <label class="input-label">Layout preset</label>
+                  <select class="input-field" id="brandLayoutPreset">
+                    <option value="classic">Classic split</option>
+                    <option value="reverse">Reversed split</option>
+                    <option value="centered">Centered institute header</option>
+                    <option value="hero-card">Hero with floating login card</option>
+                    <option value="minimal">Minimal login only</option>
+                  </select>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Hero text alignment</label>
+                  <select class="input-field" id="brandHeroAlign">
+                    <option value="left">Left</option>
+                    <option value="center">Center</option>
+                    <option value="right">Right</option>
+                  </select>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Sign-in card placement</label>
+                  <select class="input-field" id="brandCardAlign">
+                    <option value="left">Left</option>
+                    <option value="center">Center</option>
+                    <option value="right">Right</option>
+                  </select>
+                </div>
+                <div class="input-group profile-wide">
+                  <label class="input-label">Background style</label>
+                  <select class="input-field" id="brandDecorationStyle">
+                    <option value="soft-circles">Soft circles</option>
+                    <option value="double-orbit">Double orbit</option>
+                    <option value="diagonal-waves">Diagonal waves</option>
+                    <option value="corner-grid">Corner grid</option>
+                    <option value="none">None</option>
+                  </select>
+                </div>
+                <div class="branding-checklist profile-wide">
+                  <label class="checkbox-group"><input type="checkbox" id="brandShowHeroLogo"> Hero logo</label>
+                  <label class="checkbox-group"><input type="checkbox" id="brandShowCardLogo"> Card logo</label>
+                  <label class="checkbox-group"><input type="checkbox" id="brandShowEyebrow"> Eyebrow</label>
+                  <label class="checkbox-group"><input type="checkbox" id="brandShowTitle"> Main title</label>
+                  <label class="checkbox-group"><input type="checkbox" id="brandShowSubtitle"> Subtitle</label>
+                  <label class="checkbox-group"><input type="checkbox" id="brandShowStats"> Highlights</label>
+                </div>
+              </div>
+            </div>
+
+            <div class="card card-spaced branding-panel" data-brand-panel="identity">
+              <details class="branding-control-group" open>
+              <summary class="card-section-head branding-control-summary">
+                <div>
+                  <div class="section-title">Institute Identity</div>
+                  <p class="muted-note">These draft changes update the preview only until saved.</p>
+                </div>
+              </summary>
+              <div class="card-section-body branding-grid">
+                <div class="input-group"><label class="input-label">Institute name</label><input class="input-field" id="brandInstituteName"></div>
+                <div class="input-group">
+                  <label class="input-label">Logo</label>
+                  <input class="is-hidden" id="brandLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onchange="handleBrandLogoFile(this.files && this.files[0])">
+                  <div class="branding-button-row">
+                    <button class="btn btn-outline" type="button" onclick="document.getElementById('brandLogoFile').click()">Upload Logo</button>
+                    <button class="btn btn-ghost force-logout-btn" type="button" onclick="clearBrandLogo()">Use Default Logo</button>
+                  </div>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Logo frame</label>
+                  <select class="input-field" id="brandLogoFrame">
+                    <option value="boxed">White box</option>
+                    <option value="plain">Plain logo</option>
+                  </select>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Logo size</label>
+                  <select class="input-field" id="brandLogoSize">
+                    <option value="small">Small</option>
+                    <option value="medium">Medium</option>
+                    <option value="large">Large</option>
+                  </select>
+                </div>
+                <div class="brand-preview"><img id="brandLogoPreview" data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" alt="Logo preview"></div>
+              </div>
+              </details>
+            </div>
+
+            <div class="card card-spaced branding-panel" data-brand-panel="colors">
+              <details class="branding-control-group" open>
+              <summary class="card-section-head branding-control-summary"><div class="section-title">Login Screen Palette</div></summary>
+              <div class="card-section-body branding-grid">
+                <div class="input-group">
+                  <label class="input-label">Theme mode</label>
+                  <select class="input-field" id="brandThemeMode">
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                  </select>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Primary</label>
+                  <div class="brand-color-control">
+                    <input class="input-field color-field" id="brandPrimary" type="color">
+                    <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick primary color from screen" onclick="pickBrandColor('brandPrimary')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3-3a2.1 2.1 0 0 1 3 3l-3 3"/><path d="m13 8 3 3"/><path d="M7 17h4"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Primary dark</label>
+                  <div class="brand-color-control">
+                    <input class="input-field color-field" id="brandPrimaryDark" type="color">
+                    <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick primary dark color from screen" onclick="pickBrandColor('brandPrimaryDark')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3-3a2.1 2.1 0 0 1 3 3l-3 3"/><path d="m13 8 3 3"/><path d="M7 17h4"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Primary light</label>
+                  <div class="brand-color-control">
+                    <input class="input-field color-field" id="brandPrimaryLight" type="color">
+                    <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick primary light color from screen" onclick="pickBrandColor('brandPrimaryLight')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3-3a2.1 2.1 0 0 1 3 3l-3 3"/><path d="m13 8 3 3"/><path d="M7 17h4"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Page background</label>
+                  <div class="brand-color-control">
+                    <input class="input-field color-field" id="brandSurface" type="color">
+                    <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick page background color from screen" onclick="pickBrandColor('brandSurface')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3-3a2.1 2.1 0 0 1 3 3l-3 3"/><path d="m13 8 3 3"/><path d="M7 17h4"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Main text</label>
+                  <div class="brand-color-control">
+                    <input class="input-field color-field" id="brandText" type="color">
+                    <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick main text color from screen" onclick="pickBrandColor('brandText')">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3-3a2.1 2.1 0 0 1 3 3l-3 3"/><path d="m13 8 3 3"/><path d="M7 17h4"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              </details>
+            </div>
+
+            <div class="card card-spaced branding-panel" data-brand-panel="text">
+              <details class="branding-control-group" open>
+              <summary class="card-section-head branding-control-summary"><div class="section-title">Arrangement & Typography</div></summary>
+              <div class="card-section-body branding-grid">
+                <div class="input-group">
+                  <label class="input-label">Font family</label>
+                  <select class="input-field" id="brandFontFamily">
+                    <option value="Inter">Inter</option>
+                    <option value="Poppins">Poppins</option>
+                    <option value="Roboto">Roboto</option>
+                    <option value="Lato">Lato</option>
+                    <option value="Montserrat">Montserrat</option>
+                    <option value="Merriweather">Merriweather</option>
+                    <option value="Playfair Display">Playfair Display</option>
+                  </select>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Text size</label>
+                  <select class="input-field" id="brandTextScale">
+                    <option value="compact">Compact</option>
+                    <option value="normal">Standard</option>
+                    <option value="large">Large</option>
+                  </select>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Title weight</label>
+                  <select class="input-field" id="brandTitleWeight">
+                    <option value="500">Medium</option>
+                    <option value="600">Semi bold</option>
+                    <option value="700">Bold</option>
+                    <option value="800">Extra bold</option>
+                  </select>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Body weight</label>
+                  <select class="input-field" id="brandBodyWeight">
+                    <option value="400">Regular</option>
+                    <option value="500">Medium</option>
+                    <option value="600">Semi bold</option>
+                  </select>
+                </div>
+              </div>
+              </details>
+              <details class="branding-control-group">
+              <summary class="card-section-head branding-control-summary"><div class="section-title">Login Screen Text</div></summary>
+              <div class="card-section-body branding-grid">
+                <div class="input-group profile-wide"><label class="input-label">Eyebrow</label><input class="input-field" id="brandEyebrow"></div>
+                <div class="input-group profile-wide"><label class="input-label">Main title</label><textarea class="input-field" id="brandTitle" rows="2"></textarea></div>
+                <div class="input-group profile-wide"><label class="input-label">Subtitle</label><textarea class="input-field" id="brandSubtitle" rows="3"></textarea></div>
+                <div class="input-group"><label class="input-label">Sign-in title</label><input class="input-field" id="brandSignInTitle"></div>
+                <div class="input-group"><label class="input-label">Sign-in subtitle</label><input class="input-field" id="brandSignInSubtitle"></div>
+                <div class="input-group"><label class="input-label">Create account title</label><input class="input-field" id="brandCreateTitle"></div>
+                <div class="input-group"><label class="input-label">Create account subtitle</label><input class="input-field" id="brandCreateSubtitle"></div>
+                <div class="input-group"><label class="input-label">Footer link text</label><input class="input-field" id="brandFooterText"></div>
+                <div class="input-group"><label class="input-label">Footer link URL</label><input class="input-field" id="brandFooterUrl"></div>
+              </div>
+              </details>
+            </div>
+
+            <div class="card card-spaced branding-panel" data-brand-panel="highlights">
+              <div class="card-section-head">
+                <div>
+                  <div class="section-title">Highlights</div>
+                  <p class="muted-note">Show up to four short points on the login screen.</p>
+                </div>
+              </div>
+              <div class="card-section-body">
+                <div class="branding-grid">
+                  <div class="input-group">
+                    <label class="input-label">Highlights layout</label>
+                    <select class="input-field" id="brandStatsLayout">
+                      <option value="horizontal">Horizontal</option>
+                      <option value="vertical">Vertical</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="brand-highlight-list">
+                  <div class="brand-highlight-card">
+                    <label class="checkbox-group"><input type="checkbox" id="brandStat1Enabled"> Highlight 1</label>
+                    <div class="branding-grid"><div class="input-group"><label class="input-label">Title</label><input class="input-field" id="brandStat1Label"></div><div class="input-group"><label class="input-label">Text</label><input class="input-field" id="brandStat1Text"></div></div>
+                  </div>
+                  <div class="brand-highlight-card">
+                    <label class="checkbox-group"><input type="checkbox" id="brandStat2Enabled"> Highlight 2</label>
+                    <div class="branding-grid"><div class="input-group"><label class="input-label">Title</label><input class="input-field" id="brandStat2Label"></div><div class="input-group"><label class="input-label">Text</label><input class="input-field" id="brandStat2Text"></div></div>
+                  </div>
+                  <div class="brand-highlight-card">
+                    <label class="checkbox-group"><input type="checkbox" id="brandStat3Enabled"> Highlight 3</label>
+                    <div class="branding-grid"><div class="input-group"><label class="input-label">Title</label><input class="input-field" id="brandStat3Label"></div><div class="input-group"><label class="input-label">Text</label><input class="input-field" id="brandStat3Text"></div></div>
+                  </div>
+                  <div class="brand-highlight-card">
+                    <label class="checkbox-group"><input type="checkbox" id="brandStat4Enabled"> Highlight 4</label>
+                    <div class="branding-grid"><div class="input-group"><label class="input-label">Title</label><input class="input-field" id="brandStat4Label"></div><div class="input-group"><label class="input-label">Text</label><input class="input-field" id="brandStat4Text"></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="branding-save-bar">
+              <div>
+                <strong>Branding draft</strong>
+                <span>Save to apply these changes across the portal.</span>
+              </div>
+              <div class="branding-button-row">
+                <button class="btn btn-outline" type="button" onclick="loadBrandingSettings()">Reset Draft</button>
+                <button class="btn btn-primary" id="saveBrandingBtn" type="button" onclick="saveBrandingSettings()">Save Branding</button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="branding-preview-panel">
+            <div class="branding-preview-header">
+              <div>
+                <div class="section-title">Live Draft Preview</div>
+                <p class="muted-note">Matches what will be applied after saving.</p>
+              </div>
+              <div class="branding-preview-tools">
+                <select class="input-field branding-preview-position" id="brandingPreviewPosition" onchange="setBrandingPreviewPosition(this.value)">
+                  <option value="side">Side preview</option>
+                  <option value="below">Below editor</option>
+                </select>
+                <span class="badge badge-blue">Preview only</span>
+              </div>
+            </div>
+            <div class="branding-device" id="brandingPreviewDevice">
+              <div class="branding-preview-left">
+                <div class="branding-preview-logo-wrap"><img id="previewLogoHero" src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" alt="Preview logo"></div>
+                <div class="branding-preview-copy">
+                  <div class="branding-preview-eyebrow" id="previewEyebrow"></div>
+                  <div class="branding-preview-title" id="previewTitle"></div>
+                  <div class="branding-preview-subtitle" id="previewSubtitle"></div>
+                </div>
+                <div class="branding-preview-stats" id="previewStats"></div>
+              </div>
+              <div class="branding-preview-right">
+                <div class="branding-preview-card">
+                  <div class="branding-preview-card-header">
+                    <img id="previewLogoCard" src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" alt="Preview logo">
+                    <div class="branding-preview-lock">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </div>
+                    <h3 id="previewSignInTitle"></h3>
+                    <p id="previewSignInSubtitle"></p>
+                  </div>
+                  <div class="branding-preview-roles">
+                    <span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>Student</span>
+                    <span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Teacher / Admin</span>
+                  </div>
+                  <div class="branding-preview-domain">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <span>Only <strong id="previewDomainRule">@gmail.com</strong> accounts are permitted</span>
+                  </div>
+                  <div class="branding-preview-google">Continue with Google account</div>
+                  <div class="branding-preview-label">Email</div>
+                  <div class="branding-preview-input">name@gmail.com</div>
+                  <div class="branding-preview-label">Password</div>
+                  <div class="branding-preview-input is-password">••••••••••••</div>
+                  <div class="branding-preview-button">Sign in</div>
+                  <div class="branding-preview-footer">
+                    <span id="previewFooterPolicy"></span>
+                    <a href="#">Examination Policy</a>
+                    <span>&amp;</span>
+                    <a id="previewFooter"></a>
+                    <span class="branding-preview-footer-break"></span>
+                    <button type="button">Create ID</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+

@@ -1,0 +1,95 @@
+  <!-- Right panel -->
+  <div class="login-right" role="main">
+    <!-- Login card -->
+    <div class="login-card" id="loginCard">
+      <div class="login-card-header">
+        <img class="login-card-logo" data-brand-logo data-brand-block="cardLogo" src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" fetchpriority="high" alt="Bright Academy">
+        <div class="lock-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <h2 data-brand="sign-in-title">Sign in to your portal</h2>
+        <p data-brand="sign-in-subtitle">Use your Gmail account to continue.</p>
+      </div>
+
+      <div class="role-selector" id="createRoleSelector">
+        <button class="role-btn active" data-role="student" onclick="selectRole('student', this)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+          Student
+        </button>
+        <button class="role-btn" data-role="admin" onclick="selectRole('admin', this)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Teacher / Admin
+        </button>
+      </div>
+
+      <div class="domain-info">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        Only <strong>@gmail.com</strong> accounts are permitted
+      </div>
+
+      <div class="password-login">
+        <button class="google-btn secondary-login-btn" type="button" onclick="continueWithGoogleAccount()">Continue with Google account</button>
+        <label class="login-label" for="loginEmail">Email</label>
+        <input class="login-input" id="loginEmail" type="email" autocomplete="username" placeholder="name@gmail.com">
+        <label class="login-label" for="loginPassword">Password</label>
+        <div class="password-field">
+          <input class="login-input" id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password">
+          <button class="password-visibility-toggle" type="button" data-password-toggle="loginPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+        <button class="google-btn real-login-btn" onclick="loginWithPassword()">Sign in</button>
+      </div>
+
+      <div class="login-footer">
+        <span>By signing in you agree to the</span>
+        <a href="#">Examination Policy</a>
+        <span>&</span>
+        <a href="https://brightacademy.edu.np" target="_blank" data-brand="footer-link">brightacademy.edu.np</a>
+        <span class="footer-break"></span>
+        <button class="link-button" onclick="showCreateAccount()">Create ID</button>
+      </div>
+    </div>
+
+    <!-- Create ID card -->
+    <div class="login-card is-hidden" id="createCard">
+      <div class="login-card-header">
+        <img class="login-card-logo" data-brand-logo data-brand-block="cardLogo" src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" fetchpriority="high" alt="Bright Academy">
+        <div class="lock-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </div>
+        <h2 data-brand="create-title">Create Bright Academy ID</h2>
+        <p data-brand="create-subtitle">Register a student account for the examination portal.</p>
+      </div>
+
+      <div class="role-selector" id="createAccountRoleSelector">
+        <button class="role-btn active" data-create-role="student" onclick="selectCreateRole('student', this)">Student</button>
+        <button class="role-btn" data-create-role="teacher" onclick="selectCreateRole('teacher', this)">Teacher request</button>
+      </div>
+
+      <div class="password-login" id="createAccountFields">
+        <button class="google-btn secondary-login-btn" type="button" onclick="continueWithGoogleAccount()">Continue with Google account</button>
+        <label class="login-label" for="createName">Full name</label>
+        <input class="login-input" id="createName" autocomplete="name" placeholder="Full name">
+        <label class="login-label" for="createEmail">Email</label>
+        <input class="login-input" id="createEmail" type="email" autocomplete="username" placeholder="name@gmail.com">
+        <label class="login-label" for="createPassword">Password</label>
+        <div class="password-field">
+          <input class="login-input" id="createPassword" type="password" autocomplete="new-password" placeholder="At least 10 characters">
+          <button class="password-visibility-toggle" type="button" data-password-toggle="createPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+        <div class="create-grid">
+          <div>
+            <label class="login-label" for="createClass" id="createClassLabel">Class / Grade</label>
+            <input class="login-input" id="createClass" placeholder="Grade 12">
+          </div>
+          <div>
+            <label class="login-label" for="createStudentSection" id="createSectionLabel">Student section</label>
+            <select class="login-input" id="createStudentSection">
+              <option value="">Select section</option>
+            </select>
+            <input class="login-input is-hidden" id="createSection" autocomplete="off" placeholder="Optional phone number">
+          </div>
+        </div>
+        <div class="input-help" id="teacherRequestHelp">Teacher accounts are reviewed by an admin before access is opened.</div>
+        <button class="google-btn real-login-btn" onclick="createAccount()">Create ID</button>
+      </div>
+

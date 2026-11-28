@@ -1,0 +1,63 @@
+.brand-preview {
+  align-items: center;
+  background: var(--grey-50);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  display: flex;
+  min-height: 96px;
+  padding: 16px;
+}
+
+.brand-preview img {
+  max-height: 72px;
+  max-width: 260px;
+  object-fit: contain;
+}
+
+.color-field {
+  flex: 1;
+  min-height: 44px;
+  padding: 4px;
+}
+
+.brand-color-control {
+  align-items: stretch;
+  display: flex;
+  gap: 8px;
+}
+
+.brand-eyedropper-btn {
+  align-items: center;
+  aspect-ratio: 1;
+  display: inline-flex;
+  flex: 0 0 44px;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0;
+}
+
+.branding-checklist {
+  background: var(--grey-50);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 14px;
+}
+
+.brand-highlight-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.brand-highlight-card {
+  background: var(--grey-50);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+

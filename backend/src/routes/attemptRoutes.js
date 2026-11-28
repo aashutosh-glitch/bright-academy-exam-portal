@@ -16,11 +16,20 @@ const answerSaveSchema = z.object({
 });
 
 function studentQuestionShape(question) {
+  const options = question.type === 'TABLE'
+    ? {
+        ...question.options,
+        __contentTables: (question.options?.__contentTables || []).map(table => ({
+          ...table,
+          answerCells: (table.answerCells || []).map(({ answer, weight, tolerance, ...cell }) => cell)
+        }))
+      }
+    : question.options;
   return {
     id: question.id,
     type: question.type,
     text: question.text,
-    options: question.options,
+    options,
     points: question.points,
     sortOrder: question.sortOrder,
     imageData: question.imageData
@@ -66,6 +75,24 @@ function validateAttemptAnswers(questions, answers) {
       answer.selected.forEach(value => {
         const [partId] = String(value).split(':');
         if (!partIds.has(partId)) throw badRequest(`Scenario response part not found: ${partId}`);
+      });
+      continue;
+    }
+
+    if (question.type === 'TABLE') {
+      const cells = (question.options?.__contentTables || []).flatMap(table => (table.answerCells || []).map(cell => ({ ...cell, tableId: table.id })));
+      const cellMap = new Map(cells.map(cell => [`tc:${cell.tableId}:${cell.row}:${cell.column}`, cell]));
+      const answeredCells = new Set();
+      answer.selected.forEach(value => {
+        const [prefix, tableId, row, column, ...rest] = String(value).split(':');
+        const key = `${prefix}:${tableId}:${row}:${column}`;
+        const cell = cellMap.get(key);
+        const response = rest.join(':');
+        if (prefix !== 'tc' || !cell || !response) throw badRequest('Table answer cell not found');
+        if (answeredCells.has(key)) throw badRequest('Table answer cell was submitted more than once');
+        answeredCells.add(key);
+        if (cell.type === 'select' && !cell.choices?.includes(response)) throw badRequest('Table dropdown answer is invalid');
+        if (cell.type === 'number' && !Number.isFinite(Number(response))) throw badRequest('Table response must be a number');
       });
       continue;
     }

@@ -1,0 +1,28 @@
+    <div id="page-exams" class="is-hidden">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Exam Management</div>
+          <p class="muted-note">Prepare ACCA-style mock papers, assign access, marks, review rules, and question folders.</p>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="openExamModal()">+ Create Paper</button>
+      </div>
+      <div class="page-body">
+        <div class="access-groups-panel">
+          <div class="access-groups-head">
+            <div>
+              <div class="section-title">Exam access groups</div>
+              <p class="muted-note">Create private folders for batches, intakes, or ACCA modules. Assign papers, students, and enrollment rules in one place.</p>
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="openAccessGroupModal()">+ New Access Group</button>
+          </div>
+          <div class="access-groups-grid" id="accessGroupList"></div>
+        </div>
+        <div class="card">
+          <table class="data-table">
+            <thead><tr><th>Title</th><th>Subject</th><th>Access</th><th>Status</th><th>Start</th><th>Duration</th><th>Marks</th><th>Questions</th><th>Review</th><th>Actions</th></tr></thead>
+            <tbody id="examPageRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
