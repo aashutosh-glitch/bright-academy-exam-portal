@@ -1,6 +1,8 @@
 import { request, test, expect } from '@playwright/test';
 import { resetStudentLogin, signIn, testState } from './support.js';
 
+const apiBaseURL = process.env.E2E_API_BASE_URL || 'http://127.0.0.1:4000';
+
 test('admin refreshes the proctor feed only while its panel is visible', async ({ page }) => {
   const { accounts } = await testState();
   const feedRequests = [];
@@ -60,7 +62,7 @@ test('admin creates and edits a paper with timing controls and can reset login b
   await expect(page.locator('#page-proctor')).toBeVisible();
 
   for (let i = 0; i < 9; i += 1) {
-    const failed = await page.request.post('http://127.0.0.1:4000/api/auth/login', {
+    const failed = await page.request.post(`${apiBaseURL}/api/auth/login`, {
       data: { email: accounts.student.email, password: 'WrongPassword9' }
     });
     expect(failed.status()).toBe(403);
@@ -71,7 +73,7 @@ test('admin creates and edits a paper with timing controls and can reset login b
 
   const nonAdmin = await request.newContext();
   try {
-    const login = await nonAdmin.post('http://127.0.0.1:4000/api/auth/login', { data: accounts.teacher });
+    const login = await nonAdmin.post(`${apiBaseURL}/api/auth/login`, { data: accounts.teacher });
     expect(login.ok()).toBeTruthy();
     const denied = await resetStudentLogin(nonAdmin, accounts.student.id);
     expect(denied.status()).toBe(403);

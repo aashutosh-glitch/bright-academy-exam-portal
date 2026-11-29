@@ -163,17 +163,15 @@ function clearQuestionReviewMedia(draftId) {
 function bindQuestionDraftEnterFlow(draftId) {
   bindEnterAdvance(`qType_${draftId}`, `qPoints_${draftId}`);
   bindEnterAdvance(`qPoints_${draftId}`, `qText_${draftId}`);
-  bindEnterAdvance(`opt_${draftId}_A`, `opt_${draftId}_B`);
-  bindEnterAdvance(`opt_${draftId}_B`, `opt_${draftId}_C`);
-  bindEnterAdvance(`opt_${draftId}_C`, `opt_${draftId}_D`);
-  bindEnterAdvance(`opt_${draftId}_D`, () => {
+  const optionInputs = Array.from(document.querySelectorAll(`#questionOptions_${draftId} .question-option-input`));
+  optionInputs.forEach((input, index) => bindEnterAdvance(input.id, optionInputs[index + 1]?.id || (() => {
     const typeEl = document.getElementById(`qType_${draftId}`);
     if (typeEl?.value === 'multi') focusField(`ck_${draftId}_A`);
     else if (typeEl?.value === 'true_false') focusField(`tf_${draftId}_TRUE`);
     else focusField(typeEl?.value === 'written' ? `qRemark_${draftId}` : `correctKeySingle_${draftId}`);
-  });
+  })));
   bindEnterAdvance(`correctKeySingle_${draftId}`, `qRemark_${draftId}`);
-  ['A','B','C'].forEach((key, index) => bindEnterAdvance(`ck_${draftId}_${key}`, `ck_${draftId}_${['B','C','D'][index]}`));
-  bindEnterAdvance(`ck_${draftId}_D`, `qRemark_${draftId}`);
+  const multiKeys = Array.from(document.querySelectorAll(`#multiKeyUI_${draftId} input[type="checkbox"]`));
+  multiKeys.forEach((input, index) => bindEnterAdvance(input.id, multiKeys[index + 1]?.id || `qRemark_${draftId}`));
 }
 

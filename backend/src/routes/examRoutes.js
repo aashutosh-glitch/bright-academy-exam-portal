@@ -6,6 +6,7 @@ import { validate } from '../utils/validation.js';
 import { badRequest, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
 import { assertTeacherOwnsExam } from '../utils/examAccess.js';
+import { studentQuestionShape } from '../utils/studentQuestionShape.js';
 
 const examSchema = z.object({
   title: z.string().min(3).max(180),
@@ -46,19 +47,16 @@ function examPublicShape(exam, includeKeys=false) {
       name: exam.group.name,
       accessMode: exam.group.accessMode
     } : null,
-    questions: exam.questions?.map(q => ({
-      id: q.id,
-      type: q.type,
-      text: q.text,
-      imageData: q.imageData,
-      options: q.options,
-      points: q.points,
-      sortOrder: q.sortOrder,
-      remark: includeKeys ? q.remark : undefined,
-      remarkImageData: includeKeys ? q.remarkImageData : undefined,
-      remarkVideoUrl: includeKeys ? q.remarkVideoUrl : undefined,
-      correctKeys: includeKeys ? q.correctKeys : undefined
-    }))
+    questions: exam.questions?.map(q => includeKeys
+      ? {
+          ...studentQuestionShape(q),
+          options: q.options,
+          remark: q.remark,
+          remarkImageData: q.remarkImageData,
+          remarkVideoUrl: q.remarkVideoUrl,
+          correctKeys: q.correctKeys
+        }
+      : studentQuestionShape(q))
   };
 }
 

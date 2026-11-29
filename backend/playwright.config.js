@@ -13,6 +13,10 @@ process.env.E2E_RUN_ID ||= `e2e-${Date.now()}-${process.pid}`;
 
 const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1:8790';
 const frontendOrigin = new URL(baseURL).origin;
+const frontendPort = new URL(baseURL).port || '80';
+const apiBaseURL = process.env.E2E_API_BASE_URL || 'http://127.0.0.1:4000';
+const apiPort = new URL(apiBaseURL).port || '4000';
+process.env.E2E_API_BASE_URL = apiBaseURL;
 if (!['localhost', '127.0.0.1', '::1'].includes(new URL(baseURL).hostname)) {
   throw new Error('E2E_BASE_URL must use localhost or a loopback address.');
 }
@@ -36,15 +40,15 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'python3 -m http.server 8790 --bind 127.0.0.1 --directory ..',
-      url: 'http://127.0.0.1:8790/index.html',
+      command: `python3 -m http.server ${frontendPort} --bind 127.0.0.1 --directory ..`,
+      url: `${baseURL}/index.html`,
       reuseExistingServer: false,
       timeout: 10_000
     },
     {
       command: 'node src/server.js',
       cwd: process.cwd(),
-      url: 'http://127.0.0.1:4000/health',
+      url: `${apiBaseURL}/health`,
       reuseExistingServer: false,
       timeout: 300_000,
       stdout: 'pipe',
@@ -55,7 +59,7 @@ export default defineConfig({
         NODE_ENV: 'test',
         SESSION_SECRET: 'e2e-only-session-secret-at-least-32-characters',
         HOST: '127.0.0.1',
-        PORT: '4000',
+        PORT: apiPort,
         FRONTEND_ORIGINS: frontendOrigin,
         GLOBAL_RATE_LIMIT_PER_MINUTE: '2000',
         AUTH_RATE_LIMIT_PER_MINUTE: '2000'

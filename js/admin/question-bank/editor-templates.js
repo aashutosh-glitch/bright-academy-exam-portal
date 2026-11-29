@@ -499,10 +499,10 @@ function matrixAnswerTemplate(draftId, question={}) {
       </div>
       <button class="btn btn-outline btn-sm" type="button" onclick="addMatrixRow('${draftId}')">+ Row</button>
     </div>
-    <div class="advanced-grid two matrix-column-editor">
-      <div class="input-group"><label class="input-label">Column 1</label><input class="input-field" id="matrixCol_${draftId}_c1" value="${escapeAttr(columns[0]?.label || 'True')}"></div>
-      <div class="input-group"><label class="input-label">Column 2</label><input class="input-field" id="matrixCol_${draftId}_c2" value="${escapeAttr(columns[1]?.label || 'False')}"></div>
+    <div class="advanced-grid matrix-column-editor" id="matrixColumns_${draftId}">
+      ${columns.map((column, index) => `<div class="matrix-column-item"><label class="input-label" for="matrixCol_${draftId}_${escapeAttr(column.id || `c${index + 1}`)}">Column ${index + 1}</label><div class="matrix-column-control"><input class="input-field matrix-column-input" id="matrixCol_${draftId}_${escapeAttr(column.id || `c${index + 1}`)}" data-column-id="${escapeAttr(column.id || `c${index + 1}`)}" value="${escapeAttr(column.label || '')}">${columns.length > 2 ? `<button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="removeMatrixColumn('${draftId}','${escapeAttr(column.id || `c${index + 1}`)}')" aria-label="Remove column ${index + 1}">Remove</button>` : ''}</div></div>`).join('')}
     </div>
+    <button class="btn btn-outline btn-sm matrix-add-column" type="button" onclick="addMatrixColumn('${draftId}')">+ Column</button>
     <div class="matrix-row-editor" id="matrixRows_${draftId}">
       ${rows.map((row, index) => matrixRowTemplate(draftId, row, index, columns, correct.get(row.id))).join('')}
     </div>
@@ -517,7 +517,7 @@ function matrixRowTemplate(draftId, row, index, columns, selectedColumnId) {
       <input class="input-field" id="matrixRowText_${draftId}_${rowId}" value="${escapeAttr(row.text || '')}" placeholder="Write statement or row label">
     </div>
     <div class="matrix-row-correct">
-      ${(columns || []).slice(0, 2).map((column, colIndex) => {
+      ${(columns || []).map((column, colIndex) => {
         const columnId = column.id || `c${colIndex + 1}`;
         return `<label class="checkbox-group">
           <input type="radio" name="matrixCorrect_${draftId}_${rowId}" value="${escapeAttr(columnId)}" ${selectedColumnId === columnId ? 'checked' : ''}>
@@ -592,13 +592,17 @@ function questionDraftTemplate(draftId, number, question={}) {
   const removeButton = questionDraftIds.length > 1
     ? `<button class="btn btn-ghost btn-sm force-logout-btn" onclick="removeQuestionDraft('${draftId}')">Remove</button>`
     : '';
-  const optionRows = ['A','B','C','D'].map(key => `
-    <div class="option-row">
+  const optionKeys = Object.keys(answerOptionEntries(options)).sort();
+  if (!optionKeys.length) optionKeys.push('A', 'B', 'C', 'D');
+  while (optionKeys.length < 2) optionKeys.push(contentTableColumnLabel(optionKeys.length));
+  const optionRows = optionKeys.map(key => `
+    <div class="option-row" data-option-key="${escapeAttr(key)}">
       <span class="opt-key">${key}</span>
-      <input class="input-field" id="opt_${draftId}_${key}" aria-label="Option ${key}" placeholder="Option ${key} text" value="${escapeHTML(options[key] || '')}">
+      <input class="input-field question-option-input" id="opt_${draftId}_${key}" aria-label="Option ${key}" placeholder="Option ${key} text" value="${escapeHTML(options[key] || '')}">
+      ${optionKeys.length > 2 ? `<button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="removeQuestionOption('${draftId}','${escapeAttr(key)}')" aria-label="Remove option ${escapeAttr(key)}">Remove</button>` : ''}
     </div>
   `).join('');
-  const multiChecks = ['A','B','C','D'].map(key => `
+  const multiChecks = optionKeys.map(key => `
     <label class="checkbox-group">
       <input type="checkbox" id="ck_${draftId}_${key}" value="${key}" ${correctKeys.includes(key) ? 'checked' : ''}> Option ${key}
     </label>
@@ -655,14 +659,15 @@ function questionDraftTemplate(draftId, number, question={}) {
 
       <div id="answerOptionsUI_${draftId}" class="answer-options-panel">
         <div class="options-editor-label">Answer options</div>
-        <div class="options-editor-grid">${optionRows}</div>
+        <div class="options-editor-grid" id="questionOptions_${draftId}">${optionRows}</div>
+        <button class="btn btn-outline btn-sm question-add-option" type="button" onclick="addQuestionOption('${draftId}')">+ Add option</button>
       </div>
 
       <div id="singleKeyUI_${draftId}" class="answer-key-panel">
         <div class="input-group">
           <label class="input-label" for="correctKeySingle_${draftId}">Correct answer *</label>
           <select class="input-field" id="correctKeySingle_${draftId}">
-            ${['A','B','C','D'].map(key => `<option value="${key}" ${correctKeys[0] === key ? 'selected' : ''}>${key}</option>`).join('')}
+            ${optionKeys.map(key => `<option value="${escapeAttr(key)}" ${correctKeys[0] === key ? 'selected' : ''}>${escapeHTML(key)}</option>`).join('')}
           </select>
         </div>
       </div>

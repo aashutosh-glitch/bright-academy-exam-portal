@@ -2,6 +2,8 @@ import { PrismaClient } from '@prisma/client';
 import { test, expect } from '@playwright/test';
 import { signIn, testState } from './support.js';
 
+const apiBaseURL = process.env.E2E_API_BASE_URL || 'http://127.0.0.1:4000';
+
 test('student starts, saves, submits, and cannot change a submitted answer', async ({ page }) => {
   const { accounts, exam } = await testState();
   const prisma = new PrismaClient();
@@ -35,8 +37,8 @@ test('student starts, saves, submits, and cannot change a submitted answer', asy
   await expect(page.locator('#questionFlagBtn')).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: 'Flag' }).click();
   await page.getByRole('button', { name: /Navigator/ }).click();
-  await expect(page.locator('#questionNavigatorRows').getByRole('button', { name: 'Question 1, current, unanswered, flagged for review' })).toBeVisible();
-  await page.locator('#questionNavigatorModal').getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('#questionNavigatorRows').getByRole('button', { name: 'Question 1, current, flagged for review' })).toBeVisible();
+  await page.locator('#questionNavigatorModal').getByRole('button', { name: 'Close', exact: true }).click();
   await page.locator('.option-item').filter({ hasText: 'Option A' }).click();
   await expect(page.locator('#lastSaved')).not.toHaveText('—');
   await page.locator('#examModal .exam-footer button').getByText('Submit Exam').click();
@@ -44,20 +46,20 @@ test('student starts, saves, submits, and cannot change a submitted answer', asy
   await expect(page.locator('#submittedModal')).toBeVisible();
   await expect(page.locator('#submissionHash')).toHaveText(/^[a-f0-9]{64}$/);
 
-  const mine = await page.request.get('http://127.0.0.1:4000/api/attempts/mine');
+  const mine = await page.request.get(`${apiBaseURL}/api/attempts/mine`);
   const result = (await mine.json()).attempts.find(attempt => attempt.id === attemptId);
   expect(result.status).toBe('SUBMITTED');
   expect(result.score).toBe(100);
   expect(result.submissionHash).toMatch(/^[a-f0-9]{64}$/);
   expect(result.answers.find(answer => answer.questionId === exam.questionId).selected).toEqual(['A']);
 
-  const csrf = (await (await page.request.get('http://127.0.0.1:4000/api/auth/csrf')).json()).csrfToken;
-  const lateSave = await page.request.patch(`http://127.0.0.1:4000/api/attempts/${attemptId}/answers`, {
+  const csrf = (await (await page.request.get(`${apiBaseURL}/api/auth/csrf`)).json()).csrfToken;
+  const lateSave = await page.request.patch(`${apiBaseURL}/api/attempts/${attemptId}/answers`, {
     headers: { 'x-csrf-token': csrf },
     data: { answers: [{ questionId: exam.questionId, selected: ['B'] }] }
   });
   expect(lateSave.status()).toBe(403);
-  const unchanged = await page.request.get('http://127.0.0.1:4000/api/attempts/mine');
+  const unchanged = await page.request.get(`${apiBaseURL}/api/attempts/mine`);
   const finalAttempt = (await unchanged.json()).attempts.find(attempt => attempt.id === attemptId);
   expect(finalAttempt.answers.find(answer => answer.questionId === exam.questionId).selected).toEqual(['A']);
 });

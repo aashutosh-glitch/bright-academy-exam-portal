@@ -7,6 +7,7 @@ import { badRequest, forbidden, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
 import { autoSubmitExpiredAttempts, finalizeAttempt, isTerminalAttempt } from '../services/attemptService.js';
 import { assertStudentCanAccessExam, assertTeacherOwnsExam } from '../utils/examAccess.js';
+import { studentQuestionShape } from '../utils/studentQuestionShape.js';
 
 const answerSaveSchema = z.object({
   answers: z.array(z.object({
@@ -14,27 +15,6 @@ const answerSaveSchema = z.object({
     selected: z.array(z.string().max(8000)).max(100)
   })).min(1)
 });
-
-function studentQuestionShape(question) {
-  const options = question.type === 'TABLE'
-    ? {
-        ...question.options,
-        __contentTables: (question.options?.__contentTables || []).map(table => ({
-          ...table,
-          answerCells: (table.answerCells || []).map(({ answer, weight, tolerance, ...cell }) => cell)
-        }))
-      }
-    : question.options;
-  return {
-    id: question.id,
-    type: question.type,
-    text: question.text,
-    options,
-    points: question.points,
-    sortOrder: question.sortOrder,
-    imageData: question.imageData
-  };
-}
 
 function assertStudent(request) {
   if (request.auth.user.role !== 'STUDENT') throw forbidden('Only students can use exam attempts');

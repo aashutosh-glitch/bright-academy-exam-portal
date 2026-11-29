@@ -153,6 +153,25 @@
   grid-template-columns: 1.1fr .7fr 1fr .8fr;
 }
 
+.advanced-grid.matrix-column-editor {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+
+.matrix-column-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.matrix-column-control .input-field {
+  min-width: 0;
+}
+
+.matrix-add-column,
+.question-add-option {
+  margin-top: 10px;
+}
+
 .matrix-row-editor,
 .scenario-part-editor {
   display: flex;
@@ -172,8 +191,9 @@
 }
 
 .matrix-row-correct {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   padding-bottom: 2px;
 }

@@ -1,0 +1,1 @@
+-- This migration has no database changes; keep the migration history complete.

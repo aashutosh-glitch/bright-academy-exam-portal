@@ -88,10 +88,7 @@ function addMatrixRow(draftId) {
   const rowsEl = document.getElementById(`matrixRows_${draftId}`);
   if (!rowsEl) return;
   const rowId = `r${rowsEl.children.length + 1}_${Math.floor(Math.random() * 10000)}`;
-  const columns = [
-    { id: 'c1', label: document.getElementById(`matrixCol_${draftId}_c1`)?.value || 'True' },
-    { id: 'c2', label: document.getElementById(`matrixCol_${draftId}_c2`)?.value || 'False' }
-  ];
+  const columns = Array.from(document.querySelectorAll(`#matrixColumns_${draftId} .matrix-column-input`)).map(input => ({ id: input.dataset.columnId, label: input.value.trim() }));
   rowsEl.insertAdjacentHTML('beforeend', matrixRowTemplate(draftId, { id: rowId, text: '' }, rowsEl.children.length, columns, ''));
 }
 
@@ -99,6 +96,57 @@ function removeMatrixRow(draftId, rowId) {
   const rowsEl = document.getElementById(`matrixRows_${draftId}`);
   const rowEl = Array.from(rowsEl?.children || []).find(child => child.dataset.rowId === rowId);
   if (rowEl && rowsEl.children.length > 1) rowEl.remove();
+}
+
+function addMatrixColumn(draftId) {
+  const questions = collectQuestionDraftValues({ allowPartial:true });
+  const index = questionDraftIds.indexOf(draftId);
+  if (index < 0) return;
+  const columns = questions[index].options.columns || [];
+  let number = 1;
+  while (columns.some(column => column.id === `c${number}`)) number++;
+  columns.push({ id: `c${number}`, label: `Column ${columns.length + 1}` });
+  questions[index].options.columns = columns;
+  renderQuestionDrafts(questions);
+  requestAnimationFrame(() => document.getElementById(`matrixCol_${draftId}_c${number}`)?.focus());
+}
+
+function removeMatrixColumn(draftId, columnId) {
+  const questions = collectQuestionDraftValues({ allowPartial:true });
+  const index = questionDraftIds.indexOf(draftId);
+  if (index < 0) return;
+  const columns = questions[index].options.columns || [];
+  if (columns.length <= 2 || !columns.some(column => column.id === columnId)) return;
+  questions[index].options.columns = columns.filter(column => column.id !== columnId);
+  questions[index].correctKeys = questions[index].correctKeys.filter(key => !key.endsWith(`:${columnId}`));
+  renderQuestionDrafts(questions);
+}
+
+function addQuestionOption(draftId) {
+  const questions = collectQuestionDraftValues({ allowPartial:true });
+  const index = questionDraftIds.indexOf(draftId);
+  if (index < 0) return;
+  const used = Object.keys(questions[index].options).filter(key => !key.startsWith('__'));
+  let keyIndex = 0;
+  while (used.includes(contentTableColumnLabel(keyIndex))) keyIndex++;
+  const key = contentTableColumnLabel(keyIndex);
+  questions[index].options[key] = '';
+  renderQuestionDrafts(questions);
+  requestAnimationFrame(() => document.getElementById(`opt_${draftId}_${key}`)?.focus());
+}
+
+function removeQuestionOption(draftId, key) {
+  const questions = collectQuestionDraftValues({ allowPartial:true });
+  const index = questionDraftIds.indexOf(draftId);
+  if (index < 0) return;
+  const options = questions[index].options;
+  const keys = Object.keys(options).filter(optionKey => !optionKey.startsWith('__'));
+  if (keys.length <= 2 || !Object.hasOwn(options, key)) return;
+  delete options[key];
+  const remaining = keys.filter(optionKey => optionKey !== key);
+  if (questions[index].type === 'single' && questions[index].correctKeys[0] === key) questions[index].correctKeys = [remaining[0]];
+  else questions[index].correctKeys = questions[index].correctKeys.filter(correctKey => correctKey !== key);
+  renderQuestionDrafts(questions);
 }
 
 function addScenarioPart(draftId) {
@@ -247,10 +295,7 @@ function getDraftQuestionData(draftId, index, opts={}) {
   const points = Number(document.getElementById(`qPoints_${draftId}`)?.value || 1);
   const type = normalizeQuestionType(document.getElementById(`qType_${draftId}`)?.value || 'single');
   const contentTables = collectContentTablesFromDraft(draftId);
-  const options = {};
-  ['A','B','C','D'].forEach(key => {
-    options[key] = document.getElementById(`opt_${draftId}_${key}`)?.value.trim() || '';
-  });
+  const options = Object.fromEntries(Array.from(document.querySelectorAll(`#questionOptions_${draftId} .question-option-input`)).map(input => [input.closest('[data-option-key]').dataset.optionKey, input.value.trim()]));
 
   const buildNumeric = () => {
     const answer = document.getElementById(`numericAnswer_${draftId}`)?.value.trim() || '';
@@ -259,10 +304,7 @@ function getDraftQuestionData(draftId, index, opts={}) {
   };
 
   const buildMatrix = () => {
-    const columns = [
-      { id: 'c1', label: document.getElementById(`matrixCol_${draftId}_c1`)?.value.trim() || 'True' },
-      { id: 'c2', label: document.getElementById(`matrixCol_${draftId}_c2`)?.value.trim() || 'False' }
-    ];
+    const columns = Array.from(document.querySelectorAll(`#matrixColumns_${draftId} .matrix-column-input`)).map(input => ({ id: input.dataset.columnId, label: input.value.trim() }));
     const rows = Array.from(document.querySelectorAll(`#matrixRows_${draftId} .matrix-row-item`)).map((rowEl, rowIndex) => {
       const rowId = rowEl.dataset.rowId || `r${rowIndex + 1}`;
       return {
@@ -318,9 +360,10 @@ function getDraftQuestionData(draftId, index, opts={}) {
       scenario.options = attachContentTables(scenario.options, contentTables);
       return { text, type, ...scenario, remark, imageData, remarkImageData, remarkVideoUrl, points };
     }
+    const optionKeys = Object.keys(options);
     const correctKeys = type === 'single'
-      ? [document.getElementById(`correctKeySingle_${draftId}`)?.value || 'A']
-      : ['A','B','C','D'].filter(key => document.getElementById(`ck_${draftId}_${key}`)?.checked);
+      ? [document.getElementById(`correctKeySingle_${draftId}`)?.value || optionKeys[0] || 'A']
+      : optionKeys.filter(key => document.getElementById(`ck_${draftId}_${key}`)?.checked);
     return { text, type, options: attachContentTables(options, contentTables), correctKeys, remark, imageData, remarkImageData, remarkVideoUrl, points };
   }
 
@@ -361,6 +404,7 @@ function getDraftQuestionData(draftId, index, opts={}) {
     const matrix = buildMatrix();
     const emptyRows = matrix.options.rows.filter(row => !row.text);
     if (emptyRows.length) throw new Error(`${label}: fill every matrix row.`);
+    if (matrix.options.columns.some(column => !column.label)) throw new Error(`${label}: fill every matrix column.`);
     if (matrix.correctKeys.length !== matrix.options.rows.length) throw new Error(`${label}: select one correct column for each matrix row.`);
     matrix.options = attachContentTables(matrix.options, contentTables);
     return { text, type, ...matrix, remark, imageData, remarkImageData, remarkVideoUrl, points };
@@ -379,14 +423,16 @@ function getDraftQuestionData(draftId, index, opts={}) {
     return { text, type, ...scenario, remark, imageData, remarkImageData, remarkVideoUrl, points: totalPoints };
   }
 
-  const missingOptions = ['A','B','C','D'].filter(key => !options[key]);
+  const optionKeys = Object.keys(options);
+  if (optionKeys.length < 2) throw new Error(`${label}: add at least two answer options.`);
+  const missingOptions = optionKeys.filter(key => !options[key]);
   if (missingOptions.length) throw new Error(`${label}: please fill option ${missingOptions.join(', ')}.`);
 
   let correctKeys = [];
   if (type === 'single') {
     correctKeys = [document.getElementById(`correctKeySingle_${draftId}`).value];
   } else {
-    correctKeys = ['A','B','C','D'].filter(key => document.getElementById(`ck_${draftId}_${key}`).checked);
+    correctKeys = optionKeys.filter(key => document.getElementById(`ck_${draftId}_${key}`)?.checked);
     if (correctKeys.length < 2) throw new Error(`${label}: select at least 2 correct answers for a multi-answer question.`);
   }
 

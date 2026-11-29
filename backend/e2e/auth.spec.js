@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { signIn, testState } from './support.js';
+import { routeApiToTestServer, signIn, testState } from './support.js';
 
 test('login errors, session persistence, and logout', async ({ page }) => {
   const { accounts } = await testState();
+  await routeApiToTestServer(page);
   await page.goto('/index.html?forceLogin=1');
   await page.locator('#loginEmail').fill(accounts.student.email);
   await page.locator('#loginPassword').fill('WrongPassword9');
