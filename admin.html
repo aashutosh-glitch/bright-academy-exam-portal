@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Lato:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/common/shared.css?v=20261125-ui-audit-1">
-<link rel="stylesheet" href="css/pages/admin.css?v=20261128-flexible-question-options-1">
+<link rel="stylesheet" href="css/pages/admin.css?v=20261130-table-correct-answer-3">
 </head>
 <body>
 
@@ -72,7 +72,7 @@
       </div>
       <div class="page-body">
         <div class="stats-grid">
-          <div class="stat-card-block stat-accent-red"><div class="stat-card-label">Total Exams</div><div class="stat-card-value" id="dashTotalExams">0</div><div class="stat-card-sub">All time</div></div>
+          <div class="stat-card-block stat-accent-red"><div class="stat-card-label">Total Exams</div><div class="stat-card-value" id="dashTotalExams">—</div><div class="stat-card-sub">All time</div></div>
           <div class="stat-card-block stat-accent-green"><div class="stat-card-label">Questions</div><div class="stat-card-value" id="dashTotalQ">0</div><div class="stat-card-sub">In bank</div></div>
           <div class="stat-card-block stat-accent-amber"><div class="stat-card-label">Submissions</div><div class="stat-card-value" id="dashTotalSubs">0</div><div class="stat-card-sub">Across all exams</div></div>
           <div class="stat-card-block stat-accent-blue"><div class="stat-card-label">Reviews Open</div><div class="stat-card-value" id="dashReviewsOpen">0</div><div class="stat-card-sub">Visible to students</div></div>
@@ -81,7 +81,7 @@
           <div class="card-section-head"><div class="section-title">Recent Examination Papers</div></div>
           <table class="data-table">
             <thead><tr><th>Title</th><th>Subject</th><th>Status</th><th>Questions</th><th>Submissions</th><th>Review</th><th>Actions</th></tr></thead>
-            <tbody id="dashExamRows"></tbody>
+            <tbody id="dashExamRows"><tr><td colspan="7" class="table-empty">Loading exams…</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -1131,24 +1131,24 @@
 </div>
 
 <div class="toast-area"></div>
-<script defer src="js/frontend-config.js?v=20261126-local-cookie-origin-1"></script>
+<script defer src="js/frontend-config.js?v=20261129-file-preview-api-1"></script>
 <script defer src="js/branding.js?v=20260725-decoration-styles-1"></script>
 <script defer src="js/api/http.js?v=20260629-2"></script>
 <script defer src="js/api/user-normalizers.js?v=20260725-student-sections-1"></script>
 <script defer src="js/api/payloads.js?v=20260724-access-groups-1"></script>
 <script defer src="js/api/attempt-normalizers.js?v=20260629-2"></script>
 <script defer src="js/api/client.js?v=20260725-student-sections-1"></script>
-<script defer src="js/admin/core.js?v=20261125-question-bank-timeout-1"></script>
+<script defer src="js/admin/core.js?v=20261129-dashboard-api-state-1"></script>
 <script defer src="js/admin/profile.js?v=20261125-question-bank-timeout-1"></script>
-<script defer src="js/admin/dashboard.js?v=20260719-folder-bank-1"></script>
+<script defer src="js/admin/dashboard.js?v=20261129-dashboard-api-state-1"></script>
 <script defer src="js/admin/groups.js?v=20260725-student-sections-1"></script>
 <script defer src="js/admin/exams.js?v=20261125-exam-row-nav-1"></script>
 <script defer src="js/admin/question-bank/state.js?v=20261125-image-only-question-1"></script>
 <script defer src="js/admin/question-bank/list.js?v=20261125-image-only-question-1"></script>
-<script defer src="js/admin/question-bank/question-data.js?v=20261128-table-builder-5"></script>
-<script defer src="js/admin/question-bank/editor-templates.js?v=20261128-flexible-question-options-1"></script>
-<script defer src="js/admin/question-bank/editor-controls.js?v=20261128-flexible-question-options-1"></script>
-<script defer src="js/admin/question-bank/draft-editor.js?v=20261128-flexible-question-options-1"></script>
+<script defer src="js/admin/question-bank/question-data.js?v=20261125-image-only-question-1"></script>
+<script defer src="js/admin/question-bank/editor-templates.js?v=20261130-cell-answer-preview-5"></script>
+<script defer src="js/admin/question-bank/editor-controls.js?v=20261125-image-only-question-1"></script>
+<script defer src="js/admin/question-bank/draft-editor.js?v=20261129-table-answer-toggle-1"></script>
 <script defer src="js/admin/question-bank/actions.js?v=20261125-image-only-question-1"></script>
 <script defer src="js/admin/review-settings.js?v=20260721-action-guard-1"></script>
 <script defer src="js/admin/users/state.js?v=20260725-student-sections-1"></script>
@@ -1157,8 +1157,8 @@
 <script defer src="js/admin/users/management.js?v=20260725-student-sections-1"></script>
 <script defer src="js/admin/users/bulk-import.js?v=20260725-student-sections-1"></script>
 <script defer src="js/admin/proctor.js?v=20260724-proctor-limit-1"></script>
-<script defer src="js/admin/grades.js?v=20261128-table-builder-5"></script>
-<script defer src="js/admin/attempt-review.js?v=20261128-table-builder-5"></script>
+<script defer src="js/admin/grades.js?v=20261125-question-format-1"></script>
+<script defer src="js/admin/attempt-review.js?v=20261125-question-format-1"></script>
 <script defer src="js/admin/audit.js?v=20260629-2"></script>
 <script defer src="js/admin/branding.js?v=20260725-preview-decoration-1"></script>
 <script defer src="js/admin/ui.js?v=20260629-2"></script>

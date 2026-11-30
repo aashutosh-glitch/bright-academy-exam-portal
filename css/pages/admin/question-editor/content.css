@@ -163,6 +163,9 @@
 .content-table-editor .content-table-row-style { box-sizing: border-box; width: 100%; min-height: 32px; padding: 4px 6px; font-size: .72rem; }
 .content-table-editor .content-table-column-letter { min-width: 22px; color: var(--text-muted); font-size: .7rem; font-weight: 800; text-align: center; }
 .content-table-editor-cell { min-width: 240px; }
+.content-table-editor-cell > [data-cell-answer-preview]:empty { display: none; }
+.content-table-editor-cell > [data-cell-answer-preview] { margin-top: 8px; }
+.content-table-editor-cell > [data-cell-answer-preview] .content-table-answer-slot { padding: 0; }
 .content-table-editor-cell.is-selected { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .content-table-cell { box-sizing: border-box; width: 100%; min-height: 40px; border: 1px solid var(--grey-300); border-radius: 4px; background: var(--white); box-shadow: inset 0 1px 2px var(--border-md); }
 .content-table-cell:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; border-color: var(--focus-ring); background: var(--white); }
@@ -183,6 +186,8 @@
 .content-table-answer-choices-preview strong { color: var(--text-muted); font-size: .68rem; }
 .content-table-answer-choices-preview ul { display: grid; gap: 3px; max-height: 84px; margin: 5px 0 0; padding: 0; overflow-y: auto; list-style: none; }
 .content-table-answer-choices-preview li { padding: 3px 6px; border: 1px solid var(--grey-200); border-radius: 3px; background: var(--white); font-size: .75rem; overflow-wrap: anywhere; }
+.content-table-answer-choices-preview li.is-correct-answer { border-color: transparent; border-radius: var(--radius-md); background: var(--red-50); color: var(--red-500); font-weight: 600; }
+:root[data-theme="dark"] .content-table-answer-choices-preview li.is-correct-answer { background: rgba(192,24,26,.35); color: #fff; }
 .content-table-answer-choices-preview li.is-empty { color: var(--text-muted); }
 
 .content-table-heading-cell {
@@ -219,6 +224,7 @@
 .content-table-answer-editor { display: grid; gap: 7px; width: 100%; min-width: 0; box-sizing: border-box; margin-top: 6px; padding: 8px; border: 1px solid var(--grey-200); border-radius: 4px; background: var(--grey-50); }
 .content-table-answer-editor.is-hidden { display: none; }
 .content-table-answer-editor > label { display: grid; gap: 5px; min-width: 0; color: var(--text-muted); font-size: .72rem; }
+.content-table-answer-type-note { color: var(--text-muted); font-size: .72rem; }
 .content-table-answer-editor .input-field,
 .content-table-answer-editor [data-editor-answer-control] { display: block; box-sizing: border-box; width: 100%; min-width: 0; }
 .content-table-answer-editor .input-field { box-sizing: border-box; width: 100%; min-width: 0; }

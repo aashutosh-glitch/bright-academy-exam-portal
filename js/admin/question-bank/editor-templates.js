@@ -49,14 +49,15 @@ function contentTableEditorTemplate(draftId, table, tableIndex) {
                 <input class="input-field content-table-cell" data-column-index="${columnIndex}" value="${escapeAttr(row[columnIndex] || '')}" placeholder="Type here" aria-label="Row ${rowIndex + 1}, column ${columnIndex + 1}" onfocus="selectContentTableCell(this,'${draftId}',${tableIndex})" onkeydown="handleContentTableEnter(event)">
                 <div class="content-table-answer-editor is-hidden" data-cell-answer-editor>
                   <label data-cell-type-control>Answer type<select class="input-field" data-editor-answer-type onchange="setContentTableAnswerType(this,'${draftId}',${tableIndex})"><option value="text">None (text only)</option><option value="select">Dropdown answer</option><option value="number">Number answer</option></select></label>
+                  <small class="content-table-answer-type-note is-hidden" data-answer-type-note>Section heading rows do not have student answer fields. Change the row style to Normal to add one.</small>
                   <div class="content-table-answer-fields is-hidden" data-answer-fields>
                     <label>Correct answer<span data-editor-answer-control></span></label>
                     <div class="content-table-answer-choices-field is-hidden"><span>Dropdown choices, one per box</span><div class="content-table-choice-list" data-editor-choice-list></div><button class="btn btn-ghost btn-sm" type="button" onclick="addContentTableChoice('${draftId}',${tableIndex})">+ Add choice</button></div>
                     <label class="content-table-answer-tolerance-field is-hidden">Accepted tolerance<input class="input-field" data-editor-answer-tolerance type="number" min="0" step="any" value="0" oninput="syncContentTableAnswer('${draftId}',${tableIndex})"></label>
-                    <label>Marks<input class="input-field" data-editor-answer-weight type="number" min="0.01" step="any" value="1" oninput="syncContentTableAnswer('${draftId}',${tableIndex})"></label>
+                    <label>Marks<input class="input-field" data-editor-answer-weight type="number" min="0.01" step="0.01" value="1" oninput="syncContentTableAnswer('${draftId}',${tableIndex})"></label>
                   </div>
-                  <div data-cell-answer-preview>${answer.type ? `<div class="content-table-answer-slot">${answer.type === 'select' ? `<select disabled aria-label="Student dropdown answer"><option>Choose…</option>${(answer.choices || []).map(choice => `<option>${escapeHTML(choice)}</option>`).join('')}</select>${contentTableChoicePreviewHTML(answer.choices || [])}` : '<input type="number" disabled aria-label="Student number answer">'}<span>Student answer field</span></div>` : ''}</div>
                 </div>
+                <div data-cell-answer-preview>${answer.type ? contentTableAnswerPreviewHTML(answer) : ''}</div>
               </td>`;
             }).join('')}
           </tr>`).join('')}
@@ -142,8 +143,17 @@ function contentTableColumnLabel(index) {
   return label;
 }
 
-function contentTableChoicePreviewHTML(choices) {
-  return `<div class="content-table-answer-choices-preview"><strong>Available choices</strong><ul>${choices.length ? choices.map(choice => `<li>${escapeHTML(choice)}</li>`).join('') : '<li class="is-empty">No choices added</li>'}</ul></div>`;
+function contentTableAnswerPreviewHTML(answer) {
+  const correctAnswer = String(answer.answer ?? '');
+  if (answer.type === 'select') {
+    const choices = answer.choices || [];
+    return `<div class="content-table-answer-slot"><select disabled aria-label="Correct dropdown answer"><option value="" ${correctAnswer ? '' : 'selected'}>Choose…</option>${choices.map(choice => `<option value="${escapeAttr(choice)}"${choice === correctAnswer ? ' selected' : ''}>${escapeHTML(choice)}</option>`).join('')}</select><div class="content-table-answer-choices-preview"><strong>Available choices</strong><ul>${choices.length ? choices.map(choice => `<li${choice === correctAnswer ? ' class="is-correct-answer"' : ''}>${escapeHTML(choice)}</li>`).join('') : '<li class="is-empty">No choices added</li>'}</ul></div><span>Dropdown answer</span></div>`;
+  }
+  if (answer.type === 'number') {
+    const tolerance = Number(answer.tolerance || 0);
+    return `<div class="content-table-answer-slot"><input type="number" disabled aria-label="Correct number answer" value="${escapeAttr(correctAnswer)}"><span>Correct answer${tolerance ? ` · accepted tolerance ±${escapeHTML(String(tolerance))}` : ''}</span></div>`;
+  }
+  return '';
 }
 
 function contentTableCard(draftId, tableIndex) {
@@ -213,8 +223,11 @@ function fillContentTableToolbar(card, cell) {
   const tableIndex = Number(card.dataset.tableIndex || 0);
   const type = cell.dataset.answerType || 'text';
   const typeControl = cell.querySelector('[data-editor-answer-type]');
+  const sectionRow = card.querySelector(`tbody tr[data-row-index="${cell.dataset.rowIndex}"]`)?.dataset.rowStyle === 'section';
   tools.querySelectorAll('[data-cell-format]').forEach(button => { button.disabled = false; });
   typeControl.value = type;
+  typeControl.disabled = sectionRow;
+  cell.querySelector('[data-answer-type-note]').classList.toggle('is-hidden', !sectionRow);
   const choices = JSON.parse(cell.dataset.choices || '[]');
   const choiceList = cell.querySelector('[data-editor-choice-list]');
   choiceList.replaceChildren();
@@ -354,10 +367,13 @@ function setContentTableAnswerType(select, draftId, tableIndex) {
     cell.dataset.choices ||= '[]';
     cell.dataset.tolerance ||= '0';
     cell.dataset.weight ||= '1';
+    const tableAnswersToggle = document.getElementById(`useTableAnswers_${draftId}`);
+    if (tableAnswersToggle) tableAnswersToggle.checked = true;
   }
   updateContentTableAnswerFields(cell, select.value);
   fillContentTableToolbar(card, cell);
   updateContentTableCellAnswer(cell);
+  updateCorrectKeyUI(draftId);
 }
 
 function syncContentTableAnswer(draftId, tableIndex) {
@@ -372,20 +388,18 @@ function syncContentTableAnswer(draftId, tableIndex) {
   cell.dataset.weight = cell.querySelector('[data-editor-answer-weight]').value || '1';
   if (cell.dataset.answerType === 'select') updateContentTableCorrectAnswer(cell, 'select', choices, cell.dataset.answer, draftId, tableIndex);
   updateContentTableCellAnswer(cell);
+  updateQuestionMarksSummary();
 }
 
 function updateContentTableCellAnswer(cell) {
   const preview = cell.querySelector('[data-cell-answer-preview]');
   if (!preview) return;
-  preview.replaceChildren();
-  if (!cell.dataset.answerType) return;
-  const slot = document.createElement('div');
-  slot.className = 'content-table-answer-slot';
-  slot.innerHTML = cell.dataset.answerType === 'select'
-    ? `<select disabled aria-label="Student dropdown answer"><option>Choose…</option>${JSON.parse(cell.dataset.choices || '[]').map(choice => `<option>${escapeHTML(choice)}</option>`).join('')}</select>${contentTableChoicePreviewHTML(JSON.parse(cell.dataset.choices || '[]'))}<span>Dropdown answer</span>`
-    : '<input type="number" disabled aria-label="Student number answer"><span>Number answer</span>';
-  slot.querySelector('span').textContent = 'Student answer field';
-  preview.append(slot);
+  preview.innerHTML = contentTableAnswerPreviewHTML({
+    type: cell.dataset.answerType,
+    answer: cell.dataset.answer || '',
+    choices: JSON.parse(cell.dataset.choices || '[]'),
+    tolerance: cell.dataset.tolerance || 0
+  });
 }
 
 function handleContentTableEnter(event) {
@@ -587,7 +601,11 @@ function questionDraftTemplate(draftId, number, question={}) {
   const correctKeys = question.correctKeys || ['A'];
   const imageData = question.imageData || '';
   const remarkImageData = question.remarkImageData || '';
-  const points = Number(question.points || 1);
+  const savedTableCells = (options.__contentTables || []).flatMap(table => table.answerCells || []);
+  const points = type === 'table' && savedTableCells.length
+    ? savedTableCells.reduce((sum, cell) => sum + Number(cell.weight || 1), 0)
+    : Number(question.points || 1);
+  const tableAnswersEnabled = type === 'table' || savedTableCells.length > 0;
   const remarkVideoUrl = question.remarkVideoUrl || '';
   const removeButton = questionDraftIds.length > 1
     ? `<button class="btn btn-ghost btn-sm force-logout-btn" onclick="removeQuestionDraft('${draftId}')">Remove</button>`
@@ -633,9 +651,19 @@ function questionDraftTemplate(draftId, number, question={}) {
       <div class="question-editor-block-head">
         <span class="question-editor-step">2</span>
         <div>
-          <h3>Answer setup</h3>
-          <p>Choose how students will respond and mark the correct answer.</p>
+          <h3 data-answer-setup-heading>Answer setup</h3>
+          <p data-answer-setup-description>Choose how students will respond and mark the correct answer.</p>
         </div>
+      </div>
+      <div id="tableAnswerMode_${draftId}" class="toggle-row exam-timer-toggle question-table-answer-mode is-hidden">
+        <div>
+          <div class="toggle-label">Use answers entered in the table</div>
+          <div class="toggle-sub">Table answers and marks replace the separate answer options.</div>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="useTableAnswers_${draftId}" aria-label="Use answers entered in the table" ${tableAnswersEnabled ? 'checked' : ''} onchange="toggleQuestionTableAnswerMode(this,'${draftId}')">
+          <span class="toggle-slider" aria-hidden="true"></span>
+        </label>
       </div>
       <div class="question-draft-meta-row">
         <div class="input-group">
@@ -648,13 +676,13 @@ function questionDraftTemplate(draftId, number, question={}) {
             <option value="true_false" ${type === 'true_false' ? 'selected' : ''}>True / False</option>
             <option value="matrix" ${type === 'matrix' ? 'selected' : ''}>Matrix table</option>
             <option value="scenario" ${type === 'scenario' ? 'selected' : ''}>Scenario / multi-part</option>
-            <option value="table" ${type === 'table' ? 'selected' : ''}>Table question (answers optional)</option>
           </select>
         </div>
         <div class="input-group">
           <label class="input-label" for="qPoints_${draftId}">Marks *</label>
-          <input class="input-field" id="qPoints_${draftId}" type="number" min="1" max="100" step="1" value="${points}">
+          <input class="input-field" id="qPoints_${draftId}" type="number" min="1" max="100" step="1" value="${type === 'table' ? 1 : points}">
         </div>
+        <p id="tableMarksNote_${draftId}" class="table-marks-note is-hidden">Marks are the total of the answer cells in the table.</p>
       </div>
 
       <div id="answerOptionsUI_${draftId}" class="answer-options-panel">
