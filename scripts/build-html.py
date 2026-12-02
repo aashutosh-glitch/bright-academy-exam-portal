@@ -2,7 +2,9 @@
 """Assemble the static site entry pages from feature-organized HTML fragments."""
 
 import argparse
+import hashlib
 from pathlib import Path
+import re
 import sys
 
 
@@ -48,8 +50,28 @@ PAGES = {
 }
 
 
+STYLE_MARKER = re.compile(r"<!-- styles: ([\w./-]+\.css) -->")
+LOCAL_IMPORT = re.compile(r'@import url\("([\w./-]+\.css)(?:\?[^"]*)?"\);')
+
+
+def stylesheet_links(path, parents=()):
+    if path in parents:
+        raise ValueError(f"Circular stylesheet import: {path}")
+    content = path.read_bytes()
+    rules = re.sub(r"/\*.*?\*/", "", content.decode("utf-8"), flags=re.S)
+    imports = LOCAL_IMPORT.findall(rules)
+    # Only expand pure local indexes. Leave conditional imports and CSS rules to the browser.
+    if imports and not LOCAL_IMPORT.sub("", rules).strip():
+        for source in imports:
+            yield from stylesheet_links((path.parent / source).resolve(), (*parents, path))
+    else:
+        version = hashlib.sha256(content).hexdigest()[:12]
+        yield f'<link rel="stylesheet" href="{path.relative_to(ROOT).as_posix()}?v={version}">'
+
+
 def assemble(parts):
-    return "".join((SOURCES / part).read_text() for part in parts)
+    html = "".join((SOURCES / part).read_text() for part in parts)
+    return STYLE_MARKER.sub(lambda match: "\n".join(stylesheet_links(ROOT / match[1])), html)
 
 
 def main():

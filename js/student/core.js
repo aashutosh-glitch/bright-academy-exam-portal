@@ -122,11 +122,16 @@ async function logout() {
 }
 
 // ===================== NAV =====================
-function showPage(id, el) {
+async function showPage(id, el) {
   document.querySelectorAll('.main-content > div[id^="page-"]').forEach(p => p.style.display='none');
   document.getElementById('page-'+id).style.display='block';
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   if (el) el.classList.add('active');
+  if (id === 'upcoming' || id === 'results') {
+    await syncExamsFromApiIfReady();
+    await syncAttemptsFromApiIfReady();
+    renderStudentPortal();
+  }
 }
 function goDashboard() {
   showPage('dashboard', document.querySelector('.nav-item'));

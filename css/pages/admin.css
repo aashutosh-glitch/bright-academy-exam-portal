@@ -1,5 +1,5 @@
 /* Admin CSS index. */
-@import url("admin/exams.css?v=20261201-status-library");
+@import url("admin/exams.css?v=20261202-folder-label");
 @import url("admin/question-editor.css?v=20261130-correct-answer-preview-3");
 @import url("admin/proctor.css?v=20260724-proctor-limit-1");
 @import url("admin/analytics.css?v=20260724-hardest-analytics-1");
@@ -9,30 +9,3 @@
 @import url("admin/answer-review.css?v=20260724-proctor-events-detail-1");
 @import url("admin/toggles.css");
 @import url("admin/branding.css?v=20261128-css-organization-1");
-
-.exam-setup-section,
-.question-draft-card,
-.exam-setup-section .exam-timer-toggle {
-  box-shadow: none;
-}
-
-.exam-setup-section,
-.question-draft-card {
-  border-color: var(--portal-border, var(--border));
-}
-
-.analytics-row {
-  min-width: 0;
-}
-
-.remark-editor-area:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-  box-shadow: none;
-}
-
-@media (max-width: 980px) {
-  .analytics-row {
-    grid-template-columns: 1fr;
-  }
-}

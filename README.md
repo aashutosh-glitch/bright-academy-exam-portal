@@ -29,7 +29,9 @@ Secure examination portal with a static frontend and a Node/Fastify backend.
 
 ## Local Frontend
 
-After editing HTML source fragments, rebuild the pages and check that they are current:
+Keep shared styles in `css/common/` and page-specific styles beside the feature in `css/pages/`. The CSS indexes define cascade order. Each document head has a `<!-- styles: ... -->` marker for its shared and page indexes. The build expands plain local imports into direct links and versions each stylesheet by its contents.
+
+After editing an HTML fragment, CSS file, or CSS index, rebuild and check the generated pages:
 
 ```bash
 python3 scripts/build-html.py

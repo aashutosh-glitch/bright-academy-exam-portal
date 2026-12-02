@@ -308,7 +308,7 @@ window.BrightAPI = {
   async listExamAttempts(examId) {
     if (await apiAuthenticated()) {
       const result = await apiRequest(`/exams/${examId}/attempts`);
-      return { attempts: (result.attempts || []).map(normalizeStaffAttempt) };
+      return { attempts: (result.attempts || []).map(normalizeStaffAttempt), missedStudents: result.missedStudents || [] };
     }
     return { attempts: [] };
   },

@@ -176,11 +176,11 @@
 }
 
 .question-draft-card {
-  border: 1px solid var(--grey-200);
+  border: 1px solid var(--portal-border, var(--border));
   border-radius: var(--radius-lg);
   background: var(--white);
   padding: 18px;
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 .question-draft-head {

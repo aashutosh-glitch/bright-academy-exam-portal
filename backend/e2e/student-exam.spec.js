@@ -64,6 +64,11 @@ test('student starts, saves, submits, and cannot change a submitted answer', asy
   const finalAttempt = (await unchanged.json()).attempts.find(attempt => attempt.id === attemptId);
   expect(finalAttempt.answers.find(answer => answer.questionId === exam.questionId).selected).toEqual(['A']);
 
+  await page.reload();
+  await page.getByRole('button', { name: 'Upcoming Exams', exact: true }).click();
+  await expect(page.locator('#pastExamList .exam-card').filter({ hasText: 'Student workflow' })).toContainText('Completed');
+  await expect(page.locator('#activeExamList')).not.toContainText('Student workflow');
+
   const teacher = await request.newContext();
   try {
     await teacher.post(`${apiBaseURL}/api/auth/login`, { data: accounts.teacher });

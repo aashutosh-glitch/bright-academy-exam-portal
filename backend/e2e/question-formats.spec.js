@@ -13,6 +13,7 @@ test('teacher creates five-choice and three-category questions for a student exa
   await page.locator('#newExamTitle').fill(paperTitle);
   await page.locator('#newExamSubject').fill('E2E Accounting');
   await page.locator('#newExamStatus').selectOption('published');
+  await page.locator('#newExamMode').selectOption('mock');
   await page.locator('#newExamTotalMarks').fill('10');
   await page.locator('#newExamPassMarks').fill('4');
   await expect(page.locator('#newExamTitle')).toHaveValue(paperTitle);
@@ -76,7 +77,7 @@ test('teacher creates five-choice and three-category questions for a student exa
     expect(studentExam.questionCount).toBe(2);
     expect(studentExam.questions).toBeUndefined();
 
-    await studentPage.locator('#dashExamList').getByRole('button', { name: 'Enter exam' }).last().click();
+    await studentPage.locator('#dashExamList .exam-card').filter({ hasText: paperTitle }).getByRole('button', { name: 'Enter exam' }).click();
     await expect(studentPage.locator('#preExamModal')).toBeVisible();
     await studentPage.getByRole('button', { name: 'Next' }).click();
     await studentPage.getByRole('button', { name: 'Next' }).click();

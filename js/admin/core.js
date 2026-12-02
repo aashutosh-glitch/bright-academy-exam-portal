@@ -132,9 +132,8 @@ function initFormEnterFlow() {
   bindEnterAdvance('newExamSubject', 'newExamDuration');
   bindEnterAdvance('newExamDuration', 'newExamTotalMarks');
   bindEnterAdvance('newExamTotalMarks', 'newExamPassMarks');
-  bindEnterAdvance('newExamPassMarks', 'newExamStart');
-  bindEnterAdvance('newExamStart', 'newExamEnd');
-  bindEnterAdvance('newExamEnd', 'newExamStatus');
+  bindEnterAdvance('newExamPassMarks', saveExam);
+  bindEnterAdvance('newExamStart', 'newExamDuration');
   bindEnterAdvance('newExamStatus', saveExam);
 }
 function goDashboard() {

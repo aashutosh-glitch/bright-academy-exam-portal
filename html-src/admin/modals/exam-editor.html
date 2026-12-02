@@ -51,38 +51,17 @@
             <option value="published">Published — visible to eligible students</option>
           </select>
         </div>
-        <div class="two-column-grid">
-          <div class="toggle-row exam-timer-toggle">
-            <div>
-              <div class="toggle-label">Open mock anytime</div>
-              <div class="toggle-sub">Students can attempt the mock anytime. The exam duration still applies.</div>
-            </div>
-            <label class="toggle-switch">
-              <input type="checkbox" id="newExamOpenAnytime" onchange="toggleExamTimerFields()">
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
-          <div class="toggle-row exam-timer-toggle">
-            <div>
-              <div class="toggle-label">No countdown timer</div>
-              <div class="toggle-sub">Use only when students should submit manually without automatic timeout.</div>
-            </div>
-            <label class="toggle-switch">
-              <input type="checkbox" id="newExamNoTimer" onchange="toggleExamTimerFields()">
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
+        <div class="input-group">
+          <label class="input-label" for="newExamMode">Exam type</label>
+          <select class="input-field" id="newExamMode" onchange="toggleExamTimerFields()">
+            <option value="class">Scheduled class test</option>
+            <option value="mock">Open mock</option>
+          </select>
+          <p id="examTimingRule"></p>
         </div>
-        <div class="two-column-grid">
-          <div class="input-group"><label class="input-label">Duration (minutes) <span class="exam-timing-required">*</span></label><input class="input-field" type="number" id="newExamDuration" value="60" min="5"></div>
-          <div class="input-group exam-window-note">
-            <label class="input-label">Access rule</label>
-            <div class="exam-window-note-box">Publish only after questions and access group are ready.</div>
-          </div>
-        </div>
-        <div class="two-column-grid">
-          <div class="input-group"><label class="input-label">Start date &amp; time <span class="exam-timing-required">*</span></label><input class="input-field" type="datetime-local" id="newExamStart"></div>
-          <div class="input-group"><label class="input-label">End date &amp; time <span class="exam-timing-required">*</span></label><input class="input-field" type="datetime-local" id="newExamEnd"></div>
+        <div class="two-column-grid" id="classTestSchedule">
+          <div class="input-group"><label class="input-label" for="newExamStart">Starts at</label><input class="input-field" type="datetime-local" id="newExamStart" oninput="toggleExamTimerFields()"></div>
+          <div class="input-group"><label class="input-label" for="newExamDuration">Duration (minutes)</label><input class="input-field" type="number" id="newExamDuration" value="60" min="5" max="360" oninput="toggleExamTimerFields()"></div>
         </div>
       </section>
 

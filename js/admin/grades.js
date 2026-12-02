@@ -34,7 +34,7 @@ async function loadGradeEntries(exam) {
       const result = await window.BrightAPI.listExamAttempts(exam.id);
       const attempts = (result.attempts || []).filter(attempt => ['submitted','auto_submitted'].includes(attempt.status));
       gradeAttemptCache[exam.id] = attempts;
-      return attempts.map(attempt => ({
+      const submitted = attempts.map(attempt => ({
         id: attempt.id,
         userId: attempt.userId,
         studentName: attempt.studentName,
@@ -48,6 +48,7 @@ async function loadGradeEntries(exam) {
         proctorEvents: attempt.proctorEvents || [],
         exam: attempt.exam || exam
       }));
+      return submitted.concat((result.missedStudents || []).map(student => ({ status: 'missed', studentName: student.name })));
     }
   } catch(e) {
     console.warn('Using local grade data:', e.message);
@@ -82,6 +83,7 @@ async function renderGrades() {
     showToast(error.message || 'Could not load questions for difficulty analysis.', 'error');
   }
   const entries = await loadGradeEntries(exam);
+  if (el.value !== examId) return;
   if (!entries.length) {
     tbody.innerHTML = '<tr><td colspan="7" class="table-empty">No submissions for this exam yet.</td></tr>';
     renderScoreChart([], exam);
@@ -89,6 +91,7 @@ async function renderGrades() {
   }
 
   tbody.innerHTML = entries.map(sub=>{
+    if (sub.status === 'missed') return `<tr><td><strong>${escapeHTML(sub.studentName)}</strong></td><td>—</td><td><span class="badge badge-amber">Missed</span></td><td>—</td><td>—</td><td>—</td><td>—</td></tr>`;
     const score = sub.score||0;
     const resultLabel = gradeLabelFor(score, sub.exam || exam);
     const gc = resultLabel === 'Pass' ? 'badge-green' : 'badge-red';
@@ -104,7 +107,7 @@ async function renderGrades() {
     </tr>`;
   }).join('');
 
-  renderScoreChart(entries, exam);
+  renderScoreChart(entries.filter(entry => entry.status !== 'missed'), exam);
 }
 
 function renderScoreChart(entries, exam) {

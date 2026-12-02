@@ -61,6 +61,7 @@ function normalizeExam(exam) {
     duration: exam.duration || exam.durationMinutes || 60,
     totalMarks: Number(exam.totalMarks || 100),
     passMarks: Number(exam.passMarks || 40),
+    missed: exam.missed === true,
     timerEnabled: exam.timerEnabled !== false,
     status: normalizeStatus(exam.status),
     reviewEnabled: Boolean(exam.reviewEnabled),

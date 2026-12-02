@@ -47,8 +47,11 @@ test('admin organizes papers in folders and deleting a folder keeps papers unfil
   await expect(row).toHaveCount(0);
   await page.locator('#examFolderFilter').selectOption('');
 
+  await page.locator('.folder-tile').filter({ hasText: folderName }).click();
+  const folderPanel = page.locator(`.folder-panel[data-folder="${folderId}"]`);
+  await folderPanel.getByText('Folder settings', { exact: true }).click();
   page.once('dialog', dialog => dialog.accept());
-  await page.locator('#examFolderList form').filter({ has: page.locator(`input[value="${folderName}"]`) }).getByRole('button', { name: 'Delete' }).click();
+  await folderPanel.getByRole('button', { name: 'Delete folder', exact: true }).click();
   await expect(row).toContainText('Unfiled');
   await expect(page.locator('#examFolderList')).not.toContainText(folderName);
 });

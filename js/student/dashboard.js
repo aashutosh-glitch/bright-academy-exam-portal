@@ -115,10 +115,22 @@ function renderDashExams() {
 }
 
 function renderUpcoming() {
-  const el = document.getElementById('upcomingList');
-  const list = getExams().filter(e => examIsVisible(e));
-  if (!list.length) { el.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📋</div><p>No exams available.</p></div>'; return; }
-  el.innerHTML = list.map(e => examCardHTML(e)).join('');
+  const submissions = getSubmissions();
+  const active = [];
+  const past = [];
+  for (const exam of getExams()) {
+    const submission = submissions[exam.id]?.[session.userId];
+    if (submission || exam.missed) {
+      past.push({ exam, time: Date.parse(submission?.submittedAt) || exam.end });
+    } else if (examIsVisible(exam)) {
+      active.push(exam);
+    }
+  }
+  past.sort((a, b) => b.time - a.time);
+  document.getElementById('activeExamList').innerHTML = active.map(exam => examCardHTML(exam, submissions)).join('')
+    || '<p class="exam-list-empty">No active or upcoming exams.</p>';
+  document.getElementById('pastExamList').innerHTML = past.map(({ exam }) => examCardHTML(exam, submissions)).join('')
+    || '<p class="exam-list-empty">No completed or missed exams yet.</p>';
 }
 
 function renderDashboardStats() {
@@ -160,6 +172,8 @@ function renderResultsPage() {
   allExams.forEach(exam => {
     if (subs[exam.id] && subs[exam.id][myKey]) {
       myResults.push({ exam, sub: subs[exam.id][myKey] });
+    } else if (exam.missed) {
+      myResults.push({ exam });
     }
   });
   if (!myResults.length) {
@@ -167,6 +181,7 @@ function renderResultsPage() {
     return;
   }
   tbody.innerHTML = myResults.map(({ exam, sub }) => {
+    if (!sub) return `<tr><td><strong>${escapeHTML(exam.title)}</strong></td><td>${escapeHTML(exam.subject)}</td><td>—</td><td>—</td><td><span class="badge badge-amber">Missed</span></td><td>—</td></tr>`;
     const resultLabel = Number(sub.score || 0) >= dashboardPassPercent(exam) ? 'Pass' : 'Fail';
     const badgeCls = resultLabel === 'Pass' ? 'badge-green' : 'badge-red';
     const canReview = isReviewAvailable(exam);
@@ -179,29 +194,30 @@ function renderResultsPage() {
       <td>
         ${canReview
           ? `<button class="btn btn-outline btn-sm" onclick="openReview('${exam.id}')">Review paper</button>`
-          : `<span class="review-unavailable">Review opens after exam ends</span>`}
+          : `<span class="review-unavailable">Review pending</span>`}
       </td>
     </tr>`;
   }).join('');
 }
 
-function examCardHTML(exam) {
+function examCardHTML(exam, subs = getSubmissions()) {
   const now = Date.now();
-  const subs = getSubmissions();
   const questions = Array.isArray(exam.questions) ? exam.questions : [];
   const questionCount = questions.length || Number(exam.questionCount || 0);
   const submitted = subs[exam.id] && subs[exam.id][session.userId];
-  const live = now >= Number(exam.start) && now <= Number(exam.end);
+  const live = now >= Number(exam.start) && now < Number(exam.end);
   const untimed = exam.timerEnabled === false;
   const minsUntil = Math.round((exam.start - now) / 60000);
-  const countdownLabel = untimed ? '● Open mock' : live ? '● Live now' : (minsUntil < 60 ? `in ${minsUntil}m` : minsUntil < 1440 ? `in ${Math.round(minsUntil/60)}h` : `in ${Math.round(minsUntil/1440)}d`);
+  const countdownLabel = submitted ? 'Completed' : exam.missed ? 'Missed' : untimed ? '● Open mock' : live ? '● Live now' : (minsUntil < 60 ? `in ${minsUntil}m` : minsUntil < 1440 ? `in ${Math.round(minsUntil/60)}h` : `in ${Math.round(minsUntil/1440)}d`);
   const startStr = new Date(exam.start).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 
   let actionBtn = '';
   if (submitted) {
     actionBtn = isReviewAvailable(exam)
       ? `<button class="btn btn-outline btn-sm" onclick="openReview('${exam.id}')">Review</button>`
-      : `<span class="badge badge-grey badge-dot">Submitted · review pending</span>`;
+      : `<span class="badge badge-grey badge-dot">Review pending</span>`;
+  } else if (exam.missed) {
+    actionBtn = '';
   } else if ((live || untimed) && questionCount > 0) {
     actionBtn = `<button class="btn btn-primary btn-sm" onclick="startExam('${exam.id}')">Enter exam</button>`;
   } else {
@@ -210,7 +226,7 @@ function examCardHTML(exam) {
 
   return `<div class="exam-card">
     <div class="exam-card-info">
-      <div class="exam-card-title">${exam.title}</div>
+      <div class="exam-card-title">${escapeHTML(exam.title)}</div>
       <div class="exam-card-meta">
         <span>📅 ${untimed ? 'Open anytime' : startStr}</span>
         <span>⏱ ${untimed ? 'No timer' : `${exam.duration} min`}</span>
@@ -219,14 +235,14 @@ function examCardHTML(exam) {
       </div>
     </div>
     <div class="exam-card-actions">
-      <span class="countdown-chip ${live?'live':''}">${countdownLabel}</span>
+      <span class="countdown-chip ${live && !submitted && !exam.missed?'live':''}">${countdownLabel}</span>
       ${actionBtn}
     </div>
   </div>`;
 }
 
 function isReviewAvailable(exam) {
-  return true;
+  return exam.reviewEnabled === true;
 }
 
 function examIsVisible(exam) {

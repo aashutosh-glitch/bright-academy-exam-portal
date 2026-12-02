@@ -7,8 +7,33 @@
 <link rel="icon" type="image/png" href="logo.png?v=20261125-logo-optimization-1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/common/shared.css?v=20261125-ui-audit-1">
-  <link rel="stylesheet" href="css/pages/student.css?v=20261130-footer-question-navigation-1">
+<link rel="stylesheet" href="css/common/foundation/tokens.css?v=f54601fdd44c">
+<link rel="stylesheet" href="css/common/components/badges.css?v=5d3beacb9530">
+<link rel="stylesheet" href="css/common/components/buttons.css?v=95017b534a7b">
+<link rel="stylesheet" href="css/common/components/cards.css?v=5402a18814c4">
+<link rel="stylesheet" href="css/common/components/forms.css?v=86d735e09702">
+<link rel="stylesheet" href="css/common/components/tables.css?v=5cd6e2dcfe30">
+<link rel="stylesheet" href="css/common/components/toasts.css?v=54dce00766ae">
+<link rel="stylesheet" href="css/common/layout/app-shell.css?v=64d731dea025">
+<link rel="stylesheet" href="css/common/components/modals.css?v=79d8fc94b582">
+<link rel="stylesheet" href="css/common/components/progress.css?v=1a3be59aefdf">
+<link rel="stylesheet" href="css/common/utilities/divider.css?v=4201ecf8a7e4">
+<link rel="stylesheet" href="css/common/components/profile.css?v=c2b37ae7bfb7">
+<link rel="stylesheet" href="css/common/components/empty-state.css?v=e8bdb7fd0b19">
+<link rel="stylesheet" href="css/common/components/checkbox.css?v=349b0e742ef5">
+<link rel="stylesheet" href="css/common/utilities/helpers.css?v=e19b3826f54d">
+<link rel="stylesheet" href="css/pages/student/exam-topbar.css?v=b2e293658cf0">
+<link rel="stylesheet" href="css/pages/student/exam-workspace.css?v=5e70a002938a">
+<link rel="stylesheet" href="css/pages/student/exam-navigation.css?v=fc5de0da4f84">
+<link rel="stylesheet" href="css/pages/student/exam-questions.css?v=9319b777de0b">
+<link rel="stylesheet" href="css/pages/student/exam-entry.css?v=01c43e7c31ad">
+<link rel="stylesheet" href="css/pages/student/submission.css?v=3cfffd74cfdc">
+<link rel="stylesheet" href="css/pages/student/access-groups.css?v=e845665cf198">
+<link rel="stylesheet" href="css/pages/student/exam-cards.css?v=d5b41f326404">
+<link rel="stylesheet" href="css/pages/student/review.css?v=3dba0a44365b">
+<link rel="stylesheet" href="css/pages/student/generated-states.css?v=3b56be333398">
+<link rel="stylesheet" href="css/pages/student/portal.css?v=50fe9f97c7c4">
+<link rel="stylesheet" href="css/pages/student/responsive.css?v=3839bf66ed1b">
 </head>
 <body class="student-portal-page">
 
@@ -81,8 +106,17 @@
 
     <!-- UPCOMING -->
     <div id="page-upcoming" class="is-hidden">
-      <div class="page-header"><div class="page-title">Upcoming Exams</div></div>
-      <div class="page-body"><div id="upcomingList"></div></div>
+      <div class="page-header"><h1 class="page-title">My exams</h1></div>
+      <div class="page-body" id="upcomingList">
+        <section aria-labelledby="active-exams-heading">
+          <h2 id="active-exams-heading">Active and upcoming</h2>
+          <div id="activeExamList"></div>
+        </section>
+        <section aria-labelledby="past-exams-heading">
+          <h2 id="past-exams-heading">Past exams</h2>
+          <div id="pastExamList"></div>
+        </section>
+      </div>
     </div>
 
     <!-- RESULTS -->
@@ -288,14 +322,14 @@
 <script defer src="js/branding.js?v=20260719-branding-preview-fix-2"></script>
 <script defer src="js/api/http.js?v=20260629-2"></script>
 <script defer src="js/api/user-normalizers.js?v=20260725-student-sections-3"></script>
-<script defer src="js/api/payloads.js?v=20260724-access-groups-1"></script>
+<script defer src="js/api/payloads.js?v=20261202-missed"></script>
 <script defer src="js/api/attempt-normalizers.js?v=20260629-2"></script>
-<script defer src="js/api/client.js?v=20261201-folder-shelf"></script>
-<script defer src="js/student/core.js?v=20261125-question-format-1"></script>
+<script defer src="js/api/client.js?v=20261202-missed"></script>
+<script defer src="js/student/core.js?v=20261202-missed"></script>
 <script defer src="js/student/profile.js?v=20261125-question-format-1"></script>
-<script defer src="js/student/dashboard.js?v=20260725-access-enrollments-1"></script>
+<script defer src="js/student/dashboard.js?v=20261202-exam-sections"></script>
 <script defer src="js/student/exam/state.js?v=20261126-exam-ui-12"></script>
-<script defer src="js/student/exam/entry.js?v=20261126-exam-ui-12"></script>
+<script defer src="js/student/exam/entry.js?v=20261202-class-tests"></script>
 <script defer src="js/student/exam/runner.js?v=20261128-table-builder-13"></script>
 <script defer src="js/student/timer-autosave.js?v=20260718-1"></script>
 <script defer src="js/student/proctor.js?v=20260724-proctor-limit-1"></script>

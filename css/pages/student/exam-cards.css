@@ -54,3 +54,21 @@
   color: var(--green-600);
   border-color: rgba(22,163,74,0.25);
 }
+
+#upcomingList section + section {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+#upcomingList h2 {
+  font-size: 1.125rem;
+  margin: 0 0 .875rem;
+}
+
+#upcomingList .exam-list-empty {
+  color: var(--text-secondary);
+  padding: 1rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+}

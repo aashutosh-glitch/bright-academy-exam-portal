@@ -278,3 +278,8 @@
   width:100%;
 }
 
+@media (max-width: 900px) {
+  .question-bank-layout {
+    grid-template-columns: 1fr;
+  }
+}

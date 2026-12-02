@@ -1,3 +1,4 @@
+import { listMissedExams } from '../services/missedExams.js';
 import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
@@ -72,6 +73,8 @@ export async function registerExamRoutes(app, opts={}) {
         }
       ]
     };
+    const missed = isStaff ? [] : await listMissedExams({ studentId: request.auth.user.id });
+    const missedIds = new Set(missed.map(row => row.examId));
     const exams = await prisma.exam.findMany({
       where: isStaff ? examOwnerWhere(request) : {
         AND: [
@@ -80,7 +83,8 @@ export async function registerExamRoutes(app, opts={}) {
           {
             OR: [
               { endAt: { gt: new Date() } },
-              { timerEnabled: false }
+              { timerEnabled: false },
+              { id: { in: [...missedIds] } }
             ]
           }
         ]
@@ -92,13 +96,13 @@ export async function registerExamRoutes(app, opts={}) {
       },
       orderBy: { startAt: 'asc' }
     });
-    return { exams: exams.map(exam => examSummaryShape(exam, isStaff)) };
+    return { exams: exams.map(exam => ({ ...examSummaryShape(exam, isStaff), missed: missedIds.has(exam.id) })) };
   });
 
   app.post(opts.prefix, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(examSchema, request.body);
     const startAt = new Date(body.startAt);
-    const endAt = new Date(body.endAt);
+    const endAt = body.timerEnabled ? new Date(startAt.getTime() + body.durationMinutes * 60000) : new Date(body.endAt);
     assertReasonableExamDates(startAt, endAt);
     assertReasonableMarks(body.totalMarks, body.passMarks);
     if (body.groupId) {
@@ -156,7 +160,10 @@ export async function registerExamRoutes(app, opts={}) {
     const existing = await prisma.exam.findUnique({ where: { id: request.params.id } });
     assertTeacherOwnsExam(request.auth.user, existing);
     const startAt = body.startAt ? new Date(body.startAt) : existing.startAt;
-    const endAt = body.endAt ? new Date(body.endAt) : existing.endAt;
+    const timed = body.timerEnabled ?? existing.timerEnabled;
+    const endAt = timed
+      ? new Date(startAt.getTime() + (body.durationMinutes ?? existing.durationMinutes) * 60000)
+      : body.endAt ? new Date(body.endAt) : existing.endAt;
     assertReasonableExamDates(startAt, endAt);
     assertReasonableMarks(body.totalMarks ?? existing.totalMarks, body.passMarks ?? existing.passMarks);
     if (body.groupId) {
@@ -168,7 +175,7 @@ export async function registerExamRoutes(app, opts={}) {
       if (!folder || folder.createdById !== existing.createdById) throw badRequest('Selected folder is unavailable');
     }
 
-    const exam = await prisma.exam.update({
+    const updateExam = prisma.exam.update({
       where: { id: request.params.id },
       data: {
         ...body,
@@ -179,6 +186,15 @@ export async function registerExamRoutes(app, opts={}) {
         publishedAt: body.status === 'PUBLISHED' && existing.status !== 'PUBLISHED' ? new Date() : existing.publishedAt
       }
     });
+    const [exam] = await prisma.$transaction([
+      updateExam,
+      ...(timed && (existing.endAt.getTime() !== endAt.getTime() || !existing.timerEnabled)
+        ? [prisma.examAttempt.updateMany({
+            where: { examId: existing.id, status: { in: ['STARTED', 'IN_PROGRESS'] } },
+            data: { serverEndAt: endAt }
+          })]
+        : [])
+    ]);
     await audit({ actorId: request.auth.user.id, action: 'EXAM_UPDATED', entityType: 'Exam', entityId: exam.id, request, before: existing, after: exam });
     return { exam };
   });

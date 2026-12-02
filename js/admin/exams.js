@@ -2,8 +2,12 @@
 const examStatusChoices = new Map();
 
 function paperStatus(exam, now = Date.now()) {
-  if (exam.status === 'archived' || (exam.status === 'published' && exam.timerEnabled !== false && exam.end && exam.end < now)) return 'finished';
+  if (exam.status === 'archived' || (exam.status === 'published' && exam.timerEnabled !== false && exam.end && exam.end <= now)) return 'finished';
   return exam.status;
+}
+
+function paperStatusBadge(e) {
+  return paperStatus(e) === 'finished' ? '<span class="badge badge-grey badge-dot">Finished</span>' : statusBadge(e.status);
 }
 
 function newestPaper(a, b) {
@@ -54,7 +58,10 @@ function choosePaperStatus(button) {
 function renderExamPage() {
   const tbody = document.getElementById('examPageRows');
   if (!tbody) return;
-  const folders = getExamFolders();
+  const data = getData();
+  const folders = data.examFolders || [];
+  const groupById = new Map((data.groups || []).map(group => [group.id, group]));
+  const folderById = new Map(folders.map(folder => [folder.id, folder]));
   const folderFilter = document.getElementById('examFolderFilter');
   let selectedFolder = folderFilter?.value || '';
   if (folderFilter) {
@@ -65,7 +72,7 @@ function renderExamPage() {
   }
   const search = (document.getElementById('examSearch')?.value || '').trim().toLowerCase();
   const status = examStatusChoices.get('library') || '';
-  const matching = getExams().filter(exam => {
+  const matching = (data.exams || []).filter(exam => {
     const folderId = exam.folderId || exam.folder?.id || '';
     return (!search || `${exam.title} ${exam.subject}`.toLowerCase().includes(search))
       && (!selectedFolder || (selectedFolder === '__unfiled' ? !folderId : folderId === selectedFolder));
@@ -75,33 +82,34 @@ function renderExamPage() {
   const exams = matching.filter(exam => matchesPaperFilters('library', exam)).sort(newestPaper);
   const count = document.getElementById('examResultCount');
   if (count) count.textContent = `${exams.length} paper${exams.length === 1 ? '' : 's'}`;
-  renderExamFolderManager();
+  renderExamFolderManager(data);
   tbody.innerHTML = exams.map(e => {
     const qCount = Number(e.questionCount || e.questions?.length || 0);
     const startStr = new Date(e.start).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-    const group = getGroups().find(item => item.id === e.groupId) || e.group;
-    const folder = folders.find(item => item.id === (e.folderId || e.folder?.id)) || e.folder;
+    const group = groupById.get(e.groupId) || e.group;
+    const folder = folderById.get(e.folderId || e.folder?.id) || e.folder;
     const groupLabel = group ? `<span class="badge badge-grey">${escapeHTML(group.name)}</span>` : '<span class="badge badge-amber">Open access</span>';
     return `<tr class="exam-navigation-row" data-paper-id="${escapeAttr(e.id)}" data-paper-folder="${escapeAttr(folder?.id || '')}" onclick="if (!event.target.closest('button')) openQuestionFolder('${e.id}')">
-      <td>${paperGrip(e.id,e.title)}</td>
+      <td>${paperGrip(e)}</td>
       <td>${e.subject}</td>
-      <td>${folder ? `<span class="badge badge-grey">${escapeHTML(folder.name)}</span>` : '<span class="table-muted">Unfiled</span>'}</td>
+      <td>${folder ? `<span class="exam-folder-label">${escapeHTML(folder.name)}</span>` : '<span class="table-muted">Unfiled</span>'}</td>
       <td>${groupLabel}</td>
-      <td>${paperStatus(e) === 'finished' ? '<span class="badge badge-grey badge-dot">Finished</span>' : statusBadge(e.status)}</td>
-      <td class="table-muted">${startStr}</td>
+      <td>${paperStatusBadge(e)}</td>
+      <td class="table-muted">${e.timerEnabled === false ? "Open anytime" : startStr}</td>
       <td>${e.timerEnabled === false ? 'No timer' : `${e.duration} min`}</td>
       <td>${Number(e.totalMarks || 100)} total · ${Number(e.passMarks || 40)} pass</td>
       <td><strong>${qCount}</strong> <button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${e.id}')">view</button></td>
-      <td>${e.reviewEnabled?'<span class="badge badge-green badge-dot">Open</span>':'<span class="badge badge-grey badge-dot">Closed</span>'}</td>
       <td class="row-actions">
         <button class="btn btn-outline btn-sm" onclick="addQuestionsForExam('${e.id}')">Add Questions</button>
         <button class="btn btn-outline btn-sm" onclick="openEditExam('${e.id}')">Edit</button>
-        <button class="btn btn-ghost btn-sm" onclick="openReviewControl('${e.id}')">Review ctrl</button>
         ${e.status==='draft'?`<button class="btn btn-green btn-sm" onclick="publishExam('${e.id}')">Publish</button>`:''}
-        <button class="btn btn-ghost btn-sm force-logout-btn" onclick="deleteExam('${e.id}')">Delete</button>
+        <span class="paper-review-actions">
+          ${paperReviewButton(e)}
+          <button class="btn btn-ghost btn-sm force-logout-btn" onclick="deleteExam('${e.id}')">Delete</button>
+        </span>
       </td>
     </tr>`;
-  }).join('') || `<tr><td colspan="11" class="table-empty">${search || status || selectedFolder ? 'No papers match these filters. Try clearing a filter.' : 'No examination papers yet. Create one above.'}</td></tr>`;
+  }).join('') || `<tr><td colspan="10" class="table-empty">${search || status || selectedFolder ? 'No papers match these filters. Try clearing a filter.' : 'No examination papers yet. Create one above.'}</td></tr>`;
   syncFolderRows();
 }
 
@@ -127,34 +135,47 @@ function togglePaperFolder(tile) {
   syncFolderRows();
 }
 
-function paperGrip(id, title) {
-  return `<span class="paper-grip" title="Drag paper to a folder" data-paper-id="${escapeAttr(id)}"><span aria-hidden="true">⠿</span> <strong>${escapeHTML(title)}</strong></span>`;
+function paperGrip(exam) {
+  return `<span class="paper-grip" title="Drag paper to a folder" data-paper-id="${escapeAttr(exam.id)}"><span aria-hidden="true">⠿</span> <strong>${escapeHTML(exam.title)}</strong></span>`;
 }
 
-function renderExamFolderManager() {
+function paperReviewButton(exam) {
+  const state = exam.reviewEnabled ? 'open' : 'closed';
+  return `<button type="button" class="btn btn-sm paper-review-button review-${state}" title="Change student review settings" onclick="openReviewControl('${escapeAttr(exam.id)}')">Review ${state}</button>`;
+}
+
+function renderExamFolderManager(data = getData()) {
   const list = document.getElementById('examFolderList');
   if (!list) return;
-  const exams = getExams();
+  const exams = data.exams || [];
+  const folders = data.examFolders || [];
+  const papersByFolder = new Map();
+  for (const exam of exams) {
+    const folderId = exam.folderId || exam.folder?.id || '';
+    if (!papersByFolder.has(folderId)) papersByFolder.set(folderId, []);
+    papersByFolder.get(folderId).push(exam);
+  }
+  const unfiledOptions = (papersByFolder.get('') || [])
+    .map(exam => `<option value="${escapeAttr(exam.id)}">${escapeHTML(exam.title)}</option>`).join('');
   const expanded = new Set(Array.from(list.querySelectorAll('.folder-tile[aria-expanded="true"]'), item => item.dataset.folder));
-  list.innerHTML = [{ id: '', name: 'Unfiled' }, ...getExamFolders()].map(folder => {
+  list.innerHTML = [{ id: '', name: 'Unfiled' }, ...folders].map(folder => {
     const id = escapeAttr(folder.id);
-    const papers = exams.filter(exam => (exam.folderId || exam.folder?.id || '') === folder.id);
+    const papers = papersByFolder.get(folder.id) || [];
     const filtered = papers.filter(paper => matchesPaperFilters(folder.id, paper)).sort(newestPaper);
-    const available = exams.filter(exam => !exam.folderId);
     const open = expanded.has(folder.id);
     return `<button type="button" class="folder-tile exam-folder-shortcut" data-folder="${id}" aria-controls="papers-${id}" aria-expanded="${open}" onclick="togglePaperFolder(this)"><strong>${escapeHTML(folder.name)}</strong><small>${papers.length} ${papers.length === 1 ? 'paper' : 'papers'}</small></button>
       <div id="papers-${id}" class="paper-folder-body folder-panel" data-folder="${id}" ${open ? '' : 'hidden'}>
         ${paperTabs(folder.id, papers)}
-        ${filtered.map(exam => `<div class="paper-folder-row filed-paper" data-paper-id="${escapeAttr(exam.id)}">${paperGrip(exam.id,exam.title)}<button class="btn btn-outline btn-sm" onclick="addQuestionsForExam('${escapeAttr(exam.id)}')">Add questions</button><button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${escapeAttr(exam.id)}')">View questions</button>${id ? `<button class="btn btn-ghost btn-sm" onclick="filePaper('${escapeAttr(exam.id)}', null)">Unfile</button>` : ''}</div>`).join('') || (papers.length ? '<p class="muted-note">No papers with this status.</p>' : '<p class="muted-note">Add a paper to start organizing its questions.</p>')}
+        ${filtered.map(exam => `<div class="paper-folder-row filed-paper" data-paper-id="${escapeAttr(exam.id)}"><div class="paper-title-review">${paperGrip(exam)}${paperReviewButton(exam)}</div><button class="btn btn-outline btn-sm" onclick="addQuestionsForExam('${escapeAttr(exam.id)}')">Add questions</button><button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${escapeAttr(exam.id)}')">View questions</button>${id ? `<button class="btn btn-ghost btn-sm" onclick="filePaper('${escapeAttr(exam.id)}', null)">Unfile</button>` : ''}</div>`).join('') || (papers.length ? '<p class="muted-note">No papers with this status.</p>' : '<p class="muted-note">Add a paper to start organizing its questions.</p>')}
         <div class="paper-folder-row"><button class="btn btn-primary btn-sm" onclick="openExamModal(); document.getElementById('newExamFolder').value='${id}'">New paper</button>
-        ${id && available.length ? `<form class="paper-folder-row" onsubmit="event.preventDefault(); filePaper(this.elements.paper.value, '${id}')"><select class="input-field" name="paper" aria-label="Unfiled paper" required><option value="">Choose an unfiled paper</option>${available.map(e => `<option value="${escapeAttr(e.id)}">${escapeHTML(e.title)}</option>`).join('')}</select><button class="btn btn-outline btn-sm">Add paper</button></form>` : ''}</div>
+        ${id && unfiledOptions ? `<form class="paper-folder-row" onsubmit="event.preventDefault(); filePaper(this.elements.paper.value, '${id}')"><select class="input-field" name="paper" aria-label="Unfiled paper" required><option value="">Choose an unfiled paper</option>${unfiledOptions}</select><button class="btn btn-outline btn-sm">Add paper</button></form>` : ''}</div>
         ${id ? `<details><summary>Folder settings</summary><form class="paper-folder-row" onsubmit="saveExamFolder(event, '${id}')"><input aria-label="Folder name" class="input-field" value="${escapeAttr(folder.name)}" maxlength="120" required><button class="btn btn-outline btn-sm">Rename</button><button type="button" class="btn btn-ghost btn-sm" onclick="deleteExamFolder('${id}')">Delete folder</button></form></details>` : ''}
       </div>`;
   }).join('') || '<p class="muted-note">No folders yet.</p>';
   const select = document.getElementById('newExamFolder');
   if (select) {
     const current = select.value;
-    select.innerHTML = '<option value="">Unfiled</option>' + getExamFolders().map(folder => `<option value="${escapeAttr(folder.id)}">${escapeHTML(folder.name)}</option>`).join('');
+    select.innerHTML = '<option value="">Unfiled</option>' + folders.map(folder => `<option value="${escapeAttr(folder.id)}">${escapeHTML(folder.name)}</option>`).join('');
     select.value = current;
   }
 }
@@ -274,15 +295,13 @@ function openExamModal() {
   document.getElementById('newExamDuration').value = '60';
   document.getElementById('newExamTotalMarks').value = '100';
   document.getElementById('newExamPassMarks').value = '40';
-  document.getElementById('newExamOpenAnytime').checked = true;
-  document.getElementById('newExamNoTimer').checked = false;
+  document.getElementById('newExamMode').value = 'class';
   document.getElementById('newExamStatus').value = 'draft';
   const now = new Date(); const later = new Date(now.getTime()+7*24*60*60*1000);
   document.getElementById('newExamStart').value = toLocal(later);
-  document.getElementById('newExamEnd').value   = toLocal(new Date(later.getTime()+60*60*1000));
   toggleExamTimerFields();
   document.getElementById('examModal').style.display = 'flex';
-  setTimeout(()=>focusField('newExamTitle'), 50);
+  focusField('newExamTitle');
 }
 
 function openEditExam(id) {
@@ -298,23 +317,15 @@ function openEditExam(id) {
   document.getElementById('newExamDuration').value = exam.duration;
   document.getElementById('newExamTotalMarks').value = exam.totalMarks || 100;
   document.getElementById('newExamPassMarks').value = exam.passMarks || 40;
-  document.getElementById('newExamOpenAnytime').checked = examIsOpenAnytime(exam);
-  document.getElementById('newExamNoTimer').checked = exam.timerEnabled === false;
+  document.getElementById('newExamMode').value = exam.timerEnabled === false ? 'mock' : 'class';
   document.getElementById('newExamStatus').value = exam.status;
   document.getElementById('newExamStart').value = toLocal(new Date(exam.start));
-  document.getElementById('newExamEnd').value   = toLocal(new Date(exam.end));
   toggleExamTimerFields();
   document.getElementById('examModal').style.display = 'flex';
-  setTimeout(()=>focusField('newExamTitle'), 50);
+  focusField('newExamTitle');
 }
 
 function toLocal(d) { return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); }
-
-function examIsOpenAnytime(exam) {
-  const now = Date.now();
-  const fourYears = 4 * 365 * 24 * 60 * 60 * 1000;
-  return Number(exam.start) <= now && Number(exam.end) >= now + fourYears;
-}
 
 function examDatesAreReasonable(start, end) {
   const currentYear = new Date().getFullYear();
@@ -326,29 +337,16 @@ function examDatesAreReasonable(start, end) {
 }
 
 function toggleExamTimerFields() {
-  const noTimer = document.getElementById('newExamNoTimer')?.checked;
-  const openAnytime = document.getElementById('newExamOpenAnytime')?.checked;
-  const durationEl = document.getElementById('newExamDuration');
-  const startEl = document.getElementById('newExamStart');
-  const endEl = document.getElementById('newExamEnd');
-  [
-    [durationEl, Boolean(noTimer)],
-    [startEl, Boolean(openAnytime)],
-    [endEl, Boolean(openAnytime)]
-  ].forEach(([input, disabled]) => {
-    if (!input) return;
-    input.disabled = disabled;
-    input.setAttribute('aria-disabled', String(disabled));
-    const group = input.closest('.input-group');
-    group?.classList.toggle('is-disabled', disabled);
-    group?.querySelector('.exam-timing-required')?.toggleAttribute('hidden', disabled);
-  });
-  if (openAnytime) {
-    if (durationEl) durationEl.value = durationEl.value || '60';
-    const now = new Date();
-    if (startEl) startEl.value = toLocal(new Date(now.getTime() - 60000));
-    if (endEl) endEl.value = toLocal(new Date(now.getTime() + 5 * 365 * 24 * 60 * 60 * 1000));
-  }
+  const mock = document.getElementById('newExamMode').value === 'mock';
+  document.getElementById('classTestSchedule').style.display = mock ? 'none' : '';
+  const start = new Date(document.getElementById('newExamStart').value).getTime();
+  const minutes = Number(document.getElementById('newExamDuration').value);
+  const end = new Date(start + minutes * 60000);
+  document.getElementById('examTimingRule').textContent = mock
+    ? 'Available anytime while published. Students submit when ready.'
+    : Number.isFinite(start) && minutes >= 5 && minutes <= 360
+      ? 'Closes for everyone on ' + end.toLocaleString() + '. Late arrivals get the remaining time.'
+      : 'Choose a start time and a duration from 5 to 360 minutes.';
 }
 
 async function saveExam(options={}) {
@@ -364,28 +362,22 @@ async function saveExamUnlocked(options={}) {
   const groupId  = document.getElementById('newExamGroup')?.value || '';
   const folderId = document.getElementById('newExamFolder')?.value || '';
   const subject  = document.getElementById('newExamSubject').value.trim();
-  const timerEnabled = !document.getElementById('newExamNoTimer')?.checked;
-  const openAnytime = document.getElementById('newExamOpenAnytime')?.checked;
-  const duration = parseInt(document.getElementById('newExamDuration').value) || 60;
+  const timerEnabled = document.getElementById('newExamMode').value === 'class';
+  const duration = timerEnabled ? Number(document.getElementById('newExamDuration').value) : 60;
+  if (!Number.isInteger(duration) || duration < 5 || duration > 360) { showToast('Choose a duration from 5 to 360 minutes.', 'error'); return; }
   const totalMarks = parseInt(document.getElementById('newExamTotalMarks').value) || 100;
   const passMarks = parseInt(document.getElementById('newExamPassMarks').value) || 40;
-  let start    = new Date(document.getElementById('newExamStart').value).getTime();
-  let end      = new Date(document.getElementById('newExamEnd').value).getTime();
-  const status   = document.getElementById('newExamStatus').value;
-  const editId   = document.getElementById('editExamId').value;
-
-  if (openAnytime) {
-    const now = Date.now();
-    start = now - 60000;
-    end = now + 5 * 365 * 24 * 60 * 60 * 1000;
-  }
+  const status = document.getElementById('newExamStatus').value;
+  const editId = document.getElementById('editExamId').value;
+  const existing = editId ? getExams().find(e=>e.id===editId) : null;
+  const start = timerEnabled ? new Date(document.getElementById('newExamStart').value).getTime() : existing?.start || Date.now();
+  const end = start + duration * 60000;
 
   if (!title||!subject||!duration||!totalMarks||!passMarks||!start||!end) { showToast('Please complete the required paper setup fields.','error'); return; }
   if (passMarks > totalMarks) { showToast('Pass marks cannot be higher than total marks.','error'); return; }
   if (!examDatesAreReasonable(start, end)) { showToast('Please check the exam year. The date looks invalid.','error'); return; }
   if (end <= start) { showToast('End time must be after start time.','error'); return; }
 
-  const existing = editId ? getExams().find(e=>e.id===editId) : null;
   const payload = {
     id: editId || '',
     title,

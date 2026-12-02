@@ -7,8 +7,42 @@
 <link rel="icon" type="image/png" href="logo.png?v=20261125-logo-optimization-1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Lato:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/common/shared.css?v=20261125-ui-audit-1">
-<link rel="stylesheet" href="css/pages/admin.css?v=20261201-status-library">
+<link rel="stylesheet" href="css/common/foundation/tokens.css?v=f54601fdd44c">
+<link rel="stylesheet" href="css/common/components/badges.css?v=5d3beacb9530">
+<link rel="stylesheet" href="css/common/components/buttons.css?v=95017b534a7b">
+<link rel="stylesheet" href="css/common/components/cards.css?v=5402a18814c4">
+<link rel="stylesheet" href="css/common/components/forms.css?v=86d735e09702">
+<link rel="stylesheet" href="css/common/components/tables.css?v=5cd6e2dcfe30">
+<link rel="stylesheet" href="css/common/components/toasts.css?v=54dce00766ae">
+<link rel="stylesheet" href="css/common/layout/app-shell.css?v=64d731dea025">
+<link rel="stylesheet" href="css/common/components/modals.css?v=79d8fc94b582">
+<link rel="stylesheet" href="css/common/components/progress.css?v=1a3be59aefdf">
+<link rel="stylesheet" href="css/common/utilities/divider.css?v=4201ecf8a7e4">
+<link rel="stylesheet" href="css/common/components/profile.css?v=c2b37ae7bfb7">
+<link rel="stylesheet" href="css/common/components/empty-state.css?v=e8bdb7fd0b19">
+<link rel="stylesheet" href="css/common/components/checkbox.css?v=349b0e742ef5">
+<link rel="stylesheet" href="css/common/utilities/helpers.css?v=e19b3826f54d">
+<link rel="stylesheet" href="css/pages/admin/exams.css?v=835d65686d9b">
+<link rel="stylesheet" href="css/pages/admin/question-editor/builder.css?v=e79f2d6a9d85">
+<link rel="stylesheet" href="css/pages/admin/question-editor/content.css?v=36133c94b789">
+<link rel="stylesheet" href="css/pages/admin/question-editor/answers.css?v=7c959b92a6f9">
+<link rel="stylesheet" href="css/pages/admin/question-editor/refinements.css?v=2c13d114c28c">
+<link rel="stylesheet" href="css/pages/admin/proctor.css?v=135ca7b5d9b9">
+<link rel="stylesheet" href="css/pages/admin/analytics.css?v=0191836b0035">
+<link rel="stylesheet" href="css/pages/admin/access-groups/setup.css?v=1ee9c8367a8f">
+<link rel="stylesheet" href="css/pages/admin/access-groups/assignments.css?v=7a34d24a804a">
+<link rel="stylesheet" href="css/pages/admin/question-bank/folders.css?v=395d6976fc22">
+<link rel="stylesheet" href="css/pages/admin/question-bank/questions.css?v=e839a65798b1">
+<link rel="stylesheet" href="css/pages/admin/records/question-review.css?v=2c5e41372984">
+<link rel="stylesheet" href="css/pages/admin/records/student-registry.css?v=92cd8930f405">
+<link rel="stylesheet" href="css/pages/admin/records/admin-summary.css?v=5b1a442ec001">
+<link rel="stylesheet" href="css/pages/admin/answer-review.css?v=ffaf381f9526">
+<link rel="stylesheet" href="css/pages/admin/toggles.css?v=967099de2bd7">
+<link rel="stylesheet" href="css/pages/admin/branding/studio.css?v=c3490f9808d4">
+<link rel="stylesheet" href="css/pages/admin/branding/controls.css?v=1a87582f15b4">
+<link rel="stylesheet" href="css/pages/admin/branding/preview/frame.css?v=6554180b2bee">
+<link rel="stylesheet" href="css/pages/admin/branding/preview/content.css?v=3fd2ed2483bd">
+<link rel="stylesheet" href="css/pages/admin/branding/layout.css?v=e8f81feb8c8c">
 </head>
 <body>
 
@@ -110,7 +144,7 @@
             <span id="examResultCount" class="muted-note" aria-live="polite"></span>
           </div>
           <div class="exam-table-scroll" tabindex="0" role="region" aria-label="Examination papers"><table class="data-table">
-            <thead><tr><th>Title</th><th>Subject</th><th>Folder</th><th>Access</th><th>Status</th><th>Start</th><th>Duration</th><th>Marks</th><th>Questions</th><th>Review</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Title</th><th>Subject</th><th>Folder</th><th>Access</th><th>Status</th><th>Start</th><th>Duration</th><th>Marks</th><th>Questions</th><th>Actions</th></tr></thead>
             <tbody id="examPageRows"></tbody>
           </table></div>
         </div>
@@ -745,38 +779,17 @@
             <option value="published">Published — visible to eligible students</option>
           </select>
         </div>
-        <div class="two-column-grid">
-          <div class="toggle-row exam-timer-toggle">
-            <div>
-              <div class="toggle-label">Open mock anytime</div>
-              <div class="toggle-sub">Students can attempt the mock anytime. The exam duration still applies.</div>
-            </div>
-            <label class="toggle-switch">
-              <input type="checkbox" id="newExamOpenAnytime" onchange="toggleExamTimerFields()">
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
-          <div class="toggle-row exam-timer-toggle">
-            <div>
-              <div class="toggle-label">No countdown timer</div>
-              <div class="toggle-sub">Use only when students should submit manually without automatic timeout.</div>
-            </div>
-            <label class="toggle-switch">
-              <input type="checkbox" id="newExamNoTimer" onchange="toggleExamTimerFields()">
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
+        <div class="input-group">
+          <label class="input-label" for="newExamMode">Exam type</label>
+          <select class="input-field" id="newExamMode" onchange="toggleExamTimerFields()">
+            <option value="class">Scheduled class test</option>
+            <option value="mock">Open mock</option>
+          </select>
+          <p id="examTimingRule"></p>
         </div>
-        <div class="two-column-grid">
-          <div class="input-group"><label class="input-label">Duration (minutes) <span class="exam-timing-required">*</span></label><input class="input-field" type="number" id="newExamDuration" value="60" min="5"></div>
-          <div class="input-group exam-window-note">
-            <label class="input-label">Access rule</label>
-            <div class="exam-window-note-box">Publish only after questions and access group are ready.</div>
-          </div>
-        </div>
-        <div class="two-column-grid">
-          <div class="input-group"><label class="input-label">Start date &amp; time <span class="exam-timing-required">*</span></label><input class="input-field" type="datetime-local" id="newExamStart"></div>
-          <div class="input-group"><label class="input-label">End date &amp; time <span class="exam-timing-required">*</span></label><input class="input-field" type="datetime-local" id="newExamEnd"></div>
+        <div class="two-column-grid" id="classTestSchedule">
+          <div class="input-group"><label class="input-label" for="newExamStart">Starts at</label><input class="input-field" type="datetime-local" id="newExamStart" oninput="toggleExamTimerFields()"></div>
+          <div class="input-group"><label class="input-label" for="newExamDuration">Duration (minutes)</label><input class="input-field" type="number" id="newExamDuration" value="60" min="5" max="360" oninput="toggleExamTimerFields()"></div>
         </div>
       </section>
 
@@ -1150,14 +1163,14 @@
 <script defer src="js/branding.js?v=20260725-decoration-styles-1"></script>
 <script defer src="js/api/http.js?v=20260629-2"></script>
 <script defer src="js/api/user-normalizers.js?v=20260725-student-sections-1"></script>
-<script defer src="js/api/payloads.js?v=20261130-exam-folders-1"></script>
+<script defer src="js/api/payloads.js?v=20261202-missed"></script>
 <script defer src="js/api/attempt-normalizers.js?v=20260629-2"></script>
-<script defer src="js/api/client.js?v=20261201-status-library"></script>
-<script defer src="js/admin/core.js?v=20261130-exam-folders-1"></script>
+<script defer src="js/api/client.js?v=20261202-missed"></script>
+<script defer src="js/admin/core.js?v=20261202-class-tests"></script>
 <script defer src="js/admin/profile.js?v=20261125-question-bank-timeout-1"></script>
-<script defer src="js/admin/dashboard.js?v=20261201-status-library"></script>
+<script defer src="js/admin/dashboard.js?v=20261202-class-tests"></script>
 <script defer src="js/admin/groups.js?v=20260725-student-sections-1"></script>
-<script defer src="js/admin/exams.js?v=20261201-published-timers"></script>
+<script defer src="js/admin/exams.js?v=20261202-folder-render-2"></script>
 <script defer src="js/admin/question-bank/state.js?v=20261125-image-only-question-1"></script>
 <script defer src="js/admin/question-bank/list.js?v=20261125-image-only-question-1"></script>
 <script defer src="js/admin/question-bank/question-data.js?v=20261125-image-only-question-1"></script>
@@ -1172,7 +1185,7 @@
 <script defer src="js/admin/users/management.js?v=20260725-student-sections-1"></script>
 <script defer src="js/admin/users/bulk-import.js?v=20260725-student-sections-1"></script>
 <script defer src="js/admin/proctor.js?v=20260724-proctor-limit-1"></script>
-<script defer src="js/admin/grades.js?v=20261125-question-format-1"></script>
+<script defer src="js/admin/grades.js?v=20261202-missed"></script>
 <script defer src="js/admin/attempt-review.js?v=20261125-question-format-1"></script>
 <script defer src="js/admin/audit.js?v=20260629-2"></script>
 <script defer src="js/admin/branding.js?v=20260725-preview-decoration-1"></script>

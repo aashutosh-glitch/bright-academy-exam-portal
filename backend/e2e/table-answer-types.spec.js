@@ -141,7 +141,7 @@ test('students can answer dropdown and numeric cells in a saved exam table', asy
   const studentContext = await browser.newContext();
   try {
     const studentPage = await studentContext.newPage();
-    await signIn(studentPage, accounts.student, 'student');
+    await signIn(studentPage, accounts.tableStudent, 'student');
     await studentPage.setViewportSize({ width: 390, height: 844 });
     await studentPage.locator('#dashExamList .exam-card').filter({ hasText: `${runId} Student workflow` })
       .getByRole('button', { name: 'Enter exam' }).click();
@@ -150,9 +150,9 @@ test('students can answer dropdown and numeric cells in a saved exam table', asy
       await studentPage.getByRole('button', { name: 'Next', exact: true }).click();
       if (await studentPage.getByRole('button', { name: 'Start Exam', exact: true }).isVisible().catch(() => false)) break;
     }
+    const started = studentPage.waitForResponse(response => response.url().includes(`/api/exams/${exam.id}/start`) && response.request().method() === 'POST');
     await studentPage.getByRole('button', { name: 'Start Exam', exact: true }).click();
-    const started = await studentPage.waitForResponse(response => response.url().includes(`/api/exams/${exam.id}/start`) && response.request().method() === 'POST');
-    const startPayload = await started.json();
+    const startPayload = await (await started).json();
     const deliveredQuestion = startPayload.exam.questions.find(question => question.id === savedQuestion.id);
     expect(deliveredQuestion.options.__contentTables[0].answerCells).toEqual([
       { row: 0, column: 0, type: 'select', choices: ['Cash', 'Receivables'] },

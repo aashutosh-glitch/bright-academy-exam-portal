@@ -1,3 +1,4 @@
+import { listMissedExams } from '../services/missedExams.js';
 import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
@@ -201,7 +202,8 @@ export async function registerAttemptRoutes(app, opts={}) {
       },
       orderBy: [{ submittedAt: 'desc' }, { updatedAt: 'desc' }]
     });
-    return { attempts: attempts.map(staffAttemptSummaryShape) };
+    const missedStudents = await listMissedExams({ examId: exam.id });
+    return { attempts: attempts.map(staffAttemptSummaryShape), missedStudents };
   });
 
   app.get(`${opts.prefix}/exams/:examId/attempts/:attemptId`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
@@ -230,13 +232,10 @@ export async function registerAttemptRoutes(app, opts={}) {
     });
     if (!exam || exam.status !== 'PUBLISHED') throw notFound('Exam not found');
     await assertStudentCanAccessExam(request.auth.user.id, exam);
-    if (now < exam.startAt || (exam.timerEnabled && now > exam.endAt)) throw forbidden('Exam is not open');
+    if (exam.timerEnabled && (now < exam.startAt || now >= exam.endAt)) throw forbidden('Exam is not open');
     if (!exam.questions.length) throw badRequest('Exam has no questions');
 
-    const durationEnd = new Date(now.getTime() + exam.durationMinutes * 60 * 1000);
-    const serverEndAt = exam.timerEnabled
-      ? (durationEnd < exam.endAt ? durationEnd : exam.endAt)
-      : exam.endAt;
+    const serverEndAt = exam.endAt;
 
     const existingAttempt = await prisma.examAttempt.findUnique({
       where: { examId_userId: { examId: exam.id, userId: request.auth.user.id } },
@@ -337,7 +336,7 @@ export async function registerAttemptRoutes(app, opts={}) {
     });
     if (!attempt || attempt.userId !== request.auth.user.id) throw notFound('Attempt not found');
     const now = new Date();
-    const status = attempt.exam.timerEnabled && now > attempt.serverEndAt ? 'AUTO_SUBMITTED' : 'SUBMITTED';
+    const status = attempt.exam.timerEnabled && now >= attempt.serverEndAt ? 'AUTO_SUBMITTED' : 'SUBMITTED';
     const updated = await finalizeAttempt(attempt.id, status, now);
 
     if (!isTerminalAttempt(attempt.status)) {

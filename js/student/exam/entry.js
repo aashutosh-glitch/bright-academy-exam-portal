@@ -34,7 +34,7 @@ const preExamPages = [
   },
   {
     title: 'Timer, flags, and submission',
-    content: `<section><h3>Before you begin</h3><ul><li>The timer starts when you select <strong>Start Exam</strong>. Untimed exams do not show a countdown.</li><li>When time runs out on a timed exam, your attempt is submitted automatically.</li><li>Select <strong>Submit Exam</strong> when ready. Review the summary, then confirm to submit.</li><li>After submission, your answers are locked and cannot be changed.</li><li>Correct answers are not shown during the exam.</li></ul></section>`
+    content: `<section><h3>Before you begin</h3><ul><li>Class tests close at the scheduled time for everyone. Open mocks have no countdown.</li><li>When time runs out on a timed exam, your attempt is submitted automatically.</li><li>Select <strong>Submit Exam</strong> when ready. Review the summary, then confirm to submit.</li><li>After submission, your answers are locked and cannot be changed.</li><li>Correct answers are not shown during the exam.</li></ul></section>`
   }
 ];
 
@@ -47,7 +47,7 @@ function showPreExamPage(index) {
   document.querySelector('.pre-exam-main').classList.toggle('is-ready', isReady);
   document.querySelector('.pre-exam-main').classList.toggle('is-instructions', !isReady);
   document.querySelector('.pre-exam-intro > p').textContent = isReady
-    ? 'Start only when you are ready. Your timer and exam monitoring begin after you continue.'
+    ? 'Start only when you are ready. Exam monitoring begins when you continue.'
     : 'Please read these instructions before starting. Select Next to continue.';
   document.getElementById('preExamContent').innerHTML = isReady ? '' : page.content;
   document.getElementById('preExamReady').classList.toggle('is-hidden', !isReady);
@@ -75,25 +75,27 @@ async function startExamAttempt(examId) {
   if (!activeExam) { showToast('This exam could not be loaded. Refresh the page and try again.', 'error'); return; }
   currentQ = 0; answers = {}; violations = 0; activeAttempt = null; flaggedQuestions = new Set();
 
-  if (await window.BrightAPI.isReady()) {
-    try {
-      const result = await window.BrightAPI.startAttempt(examId);
-      activeExam = {
-        ...activeExam,
-        ...result.exam,
-        reviewEnabled: result.exam.reviewEnabled !== undefined ? result.exam.reviewEnabled : activeExam.reviewEnabled,
-        timerEnabled: result.exam.timerEnabled !== false
-      };
-      activeAttempt = result.attempt;
-      answers = activeAttempt.answers || {};
-    } catch(e) {
-      if (e.status === 403 && /submitted/i.test(e.message)) {
-        await syncAttemptsFromApiIfReady();
-        renderDashExams(); renderUpcoming(); renderResultsPage();
-      }
-      showToast(e.message || 'Could not start exam.', 'error');
-      return;
+  if (!await window.BrightAPI.isReady()) {
+    showToast('Connect to the exam server to start.', 'error');
+    return;
+  }
+  try {
+    const result = await window.BrightAPI.startAttempt(examId);
+    activeExam = {
+      ...activeExam,
+      ...result.exam,
+      reviewEnabled: result.exam.reviewEnabled !== undefined ? result.exam.reviewEnabled : activeExam.reviewEnabled,
+      timerEnabled: result.exam.timerEnabled !== false
+    };
+    activeAttempt = result.attempt;
+    answers = activeAttempt.answers || {};
+  } catch(e) {
+    if (e.status === 403 && /submitted/i.test(e.message)) {
+      await syncAttemptsFromApiIfReady();
+      renderDashExams(); renderUpcoming(); renderResultsPage();
     }
+    showToast(e.message || 'Could not start exam.', 'error');
+    return;
   }
 
   document.getElementById('examModal').style.display = 'flex';

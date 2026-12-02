@@ -13,7 +13,7 @@ function renderDashboard({ examsLoaded = true } = {}) {
     const qCount = Number(e.questionCount || e.questions?.length || 0);
     return `<tr>
       <td><strong>${escapeHTML(e.title)}</strong><div class="exam-date-note">${escapeHTML(e.subject || '')}</div></td>
-      <td>${statusBadge(e.status)}</td><td>${qCount}</td>
+      <td>${paperStatusBadge(e)}</td><td>${qCount}</td>
       <td class="row-actions"><button class="btn btn-outline btn-sm" onclick="openQuestionFolder('${e.id}')">Open paper</button></td>
     </tr>`;
   }).join('') || '<tr><td colspan="4" class="table-empty">No exams yet.</td></tr>'

@@ -39,10 +39,10 @@ export default async function globalSetup() {
 
     const passwordHash = await hashPassword(password);
     const accounts = {};
-    for (const [key, role] of [['admin', 'ADMIN'], ['teacher', 'TEACHER'], ['student', 'STUDENT']]) {
+    for (const [key, role] of [['admin', 'ADMIN'], ['teacher', 'TEACHER'], ['student', 'STUDENT'], ['tableStudent', 'STUDENT']]) {
       const user = await prisma.user.create({
         data: {
-          email: `${runId}-${suffix}-${key}@gmail.com`,
+          email: `${runId}-${suffix}-${key.toLowerCase()}@gmail.com`,
           name: `E2E ${key}`,
           passwordHash,
           role,
@@ -65,7 +65,7 @@ export default async function globalSetup() {
         timerEnabled: true,
         status: 'PUBLISHED',
         startAt: new Date(now.getTime() - 60_000),
-        endAt: new Date(now.getTime() + 24 * 60 * 60_000),
+        endAt: new Date(now.getTime() + 59 * 60_000),
         createdById: accounts.teacher.id,
         publishedAt: now,
         questions: {
