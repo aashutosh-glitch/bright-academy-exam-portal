@@ -26,7 +26,7 @@ function addQuestionsForExam(examId) {
 }
 
 function questionFolderCard(exam) {
-  const count = exam.questions.length;
+  const count = Number(exam.questionCount || exam.questions?.length || 0);
   const duration = exam.timerEnabled === false ? 'No timer' : `${exam.duration} min`;
   return `<article class="question-folder-card" role="button" tabindex="0" aria-label="Open exam folder: ${escapeAttr(exam.title)}" onclick="openQuestionFolder('${exam.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openQuestionFolder('${exam.id}')}">
     <div class="question-folder-card-head">
@@ -50,7 +50,7 @@ function renderQuestionBank() {
   if (qFilter && !exams.some(e=>e.id===qFilter)) qFilter = '';
 
   const selectedExam = exams.find(e=>e.id===qFilter);
-  const filtered = selectedExam ? selectedExam.questions.map(q => ({
+  const filtered = selectedExam ? (selectedExam.questions || []).map(q => ({
     ...q,
     examTitle:selectedExam.title,
     examId:selectedExam.id,
@@ -74,7 +74,7 @@ function renderQuestionBank() {
         </span>
         <span class="question-folder-copy">
           <span class="question-folder-title">${e.title}</span>
-          <span class="question-folder-meta">${e.subject} · ${e.questions.length} question${e.questions.length!==1?'s':''}</span>
+        <span class="question-folder-meta">${e.subject} · ${Number(e.questionCount || e.questions?.length || 0)} question${Number(e.questionCount || e.questions?.length || 0)!==1?'s':''}</span>
         </span>
         ${statusBadge(e.status)}
       </button>`;
@@ -161,8 +161,15 @@ function renderQuestionBank() {
   }).join('');
 }
 
-function filterQuestions(val) {
+async function filterQuestions(val) {
   qFilter = val;
+  if (val) {
+    try {
+      await loadExamQuestions(val);
+    } catch (error) {
+      showToast(error.message || 'Could not load exam questions.', 'error');
+    }
+  }
   renderQuestionBank();
 }
 

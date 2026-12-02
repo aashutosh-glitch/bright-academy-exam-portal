@@ -42,7 +42,7 @@ function removeAdminProfilePhoto() {
 
 function openProfileModal() {
   const exams = getExams();
-  const questionCount = exams.reduce((sum, exam)=>sum+exam.questions.length, 0);
+  const questionCount = exams.reduce((sum, exam)=>sum+Number(exam.questionCount || exam.questions?.length || 0), 0);
   const profile = session.profile || {};
   pendingAdminProfileImageData = session.profileImageData || '';
   document.getElementById('profileBody').innerHTML = `

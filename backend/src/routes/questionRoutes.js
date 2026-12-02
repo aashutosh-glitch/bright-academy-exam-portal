@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { requireTeacherOrAdmin } from '../middleware/auth.js';
@@ -11,12 +11,12 @@ const questionSchema = z.object({
   type: z.enum(['SINGLE', 'MULTI', 'WRITTEN', 'TRUE_FALSE', 'NUMERIC', 'MATRIX', 'SCENARIO', 'TABLE']).default('SINGLE'),
   text: z.string().max(4000).default(''),
   imageData: imageDataSchema().optional().nullable(),
-  options: z.record(z.string(), z.any()).default({}),
+  options: z.record(z.any()).default({}),
   correctKeys: z.array(z.string().min(1).max(160)).default([]),
   remark: z.string().max(4000).optional().nullable(),
   remarkImageData: imageDataSchema().optional().nullable(),
   remarkVideoUrl: videoDataSchema().optional().nullable().or(z.literal('')),
-  points: z.number().int().min(1).max(100).default(1),
+  points: z.number().min(0.01).max(100).default(1),
   sortOrder: z.number().int().min(0).default(0)
 });
 
@@ -33,6 +33,7 @@ function videoDataSchema() {
 }
 
 function validateCorrectKeys(body) {
+  if (body.type !== 'TABLE' && !Number.isInteger(body.points)) throw badRequest('Question marks must be a whole number from 1 to 100');
   const contentTables = Array.isArray(body.options?.__contentTables) ? body.options.__contentTables : [];
   const withContentTables = (options) => contentTables.length ? { ...options, __contentTables: contentTables } : options;
 
@@ -104,11 +105,15 @@ function validateCorrectKeys(body) {
       if (!cell || typeof cell !== 'object' || !Number.isInteger(cell.row) || cell.row < 0 || !Number.isInteger(cell.column) || cell.column < 0 || !['select', 'number'].includes(cell.type)) throw badRequest(`Table answer ${index + 1} is invalid`);
       if (!String(cell.answer ?? '').trim()) throw badRequest(`Table answer ${index + 1} needs a correct answer`);
       if (!Number.isFinite(Number(cell.weight)) || Number(cell.weight) <= 0) throw badRequest(`Table answer ${index + 1} needs a mark weight above zero`);
+      if (Number(Number(cell.weight).toFixed(2)) !== Number(cell.weight)) throw badRequest(`Table answer ${index + 1} marks can have up to two decimal places`);
       if (cell.type === 'select' && (!Array.isArray(cell.choices) || !cell.choices.length || !cell.choices.includes(cell.answer))) throw badRequest(`Table answer ${index + 1} needs valid dropdown choices`);
       if (cell.type === 'number' && (!Number.isFinite(Number(cell.answer)) || !Number.isFinite(Number(cell.tolerance || 0)) || Number(cell.tolerance || 0) < 0)) throw badRequest(`Table answer ${index + 1} needs a valid number and tolerance`);
       const table = entries[index]?.table;
       if (!table || !Array.isArray(table.rows?.[cell.row]) || cell.column >= table.columns?.length) throw badRequest(`Table answer ${index + 1} does not match a table cell`);
     });
+    const tablePoints = Number(cells.reduce((sum, cell) => sum + Number(cell.weight), 0).toFixed(2));
+    if (!cells.length || tablePoints <= 0 || tablePoints > 100) throw badRequest('Table answer marks must total from 0.01 to 100');
+    body.points = tablePoints;
     body.options = withContentTables({});
     body.correctKeys = [];
     return;
@@ -194,6 +199,11 @@ export async function registerQuestionRoutes(app, opts={}) {
     const merged = { ...existing, ...body };
     validateQuestionPrompt(merged);
     validateCorrectKeys(merged);
+    if (merged.type === 'TABLE') {
+      body.points = merged.points;
+      body.options = merged.options;
+      body.correctKeys = merged.correctKeys;
+    }
     const question = await prisma.question.update({ where: { id: request.params.id }, data: body });
     await audit({ actorId: request.auth.user.id, action: 'QUESTION_UPDATED', entityType: 'Question', entityId: question.id, request, before: existing, after: question });
     return { question };

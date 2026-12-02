@@ -6,17 +6,17 @@
       </div>
       <div class="page-body">
         <div class="stats-grid">
-          <div class="stat-card-block stat-accent-red"><div class="stat-card-label">Total Exams</div><div class="stat-card-value" id="dashTotalExams">0</div><div class="stat-card-sub">All time</div></div>
-          <div class="stat-card-block stat-accent-green"><div class="stat-card-label">Questions</div><div class="stat-card-value" id="dashTotalQ">0</div><div class="stat-card-sub">In bank</div></div>
-          <div class="stat-card-block stat-accent-amber"><div class="stat-card-label">Submissions</div><div class="stat-card-value" id="dashTotalSubs">0</div><div class="stat-card-sub">Across all exams</div></div>
-          <div class="stat-card-block stat-accent-blue"><div class="stat-card-label">Reviews Open</div><div class="stat-card-value" id="dashReviewsOpen">0</div><div class="stat-card-sub">Visible to students</div></div>
+          <div class="stat-card-block stat-accent-red"><div class="stat-card-label">Total Exams</div><div class="stat-card-value" id="dashTotalExams">—</div></div>
+          <div class="stat-card-block stat-accent-green"><div class="stat-card-label">Questions</div><div class="stat-card-value" id="dashTotalQ">0</div></div>
+          <div class="stat-card-block stat-accent-amber"><div class="stat-card-label">Submissions</div><div class="stat-card-value" id="dashTotalSubs">0</div></div>
+          <div class="stat-card-block stat-accent-blue"><div class="stat-card-label">Reviews Open</div><div class="stat-card-value" id="dashReviewsOpen">0</div></div>
         </div>
         <div class="card">
-          <div class="card-section-head"><div class="section-title">Recent Examination Papers</div></div>
-          <table class="data-table">
-            <thead><tr><th>Title</th><th>Subject</th><th>Status</th><th>Questions</th><th>Submissions</th><th>Review</th><th>Actions</th></tr></thead>
-            <tbody id="dashExamRows"></tbody>
-          </table>
+          <div class="card-section-head"><div class="section-title">Recent papers</div><button class="btn btn-outline btn-sm" onclick="showPage('exams',document.querySelectorAll('.nav-item')[1])">View all</button></div>
+          <div class="exam-table-scroll"><table class="data-table">
+            <thead><tr><th>Paper</th><th>Status</th><th>Questions</th><th>Actions</th></tr></thead>
+            <tbody id="dashExamRows"><tr><td colspan="4" class="table-empty">Loading exams…</td></tr></tbody>
+          </table></div>
         </div>
       </div>
     </div>

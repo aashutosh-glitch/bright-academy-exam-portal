@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Lato:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/common/shared.css?v=20261125-ui-audit-1">
-<link rel="stylesheet" href="css/pages/admin.css?v=20261130-table-correct-answer-3">
+<link rel="stylesheet" href="css/pages/admin.css?v=20261201-status-library">
 </head>
 <body>
 
@@ -72,17 +72,17 @@
       </div>
       <div class="page-body">
         <div class="stats-grid">
-          <div class="stat-card-block stat-accent-red"><div class="stat-card-label">Total Exams</div><div class="stat-card-value" id="dashTotalExams">—</div><div class="stat-card-sub">All time</div></div>
-          <div class="stat-card-block stat-accent-green"><div class="stat-card-label">Questions</div><div class="stat-card-value" id="dashTotalQ">0</div><div class="stat-card-sub">In bank</div></div>
-          <div class="stat-card-block stat-accent-amber"><div class="stat-card-label">Submissions</div><div class="stat-card-value" id="dashTotalSubs">0</div><div class="stat-card-sub">Across all exams</div></div>
-          <div class="stat-card-block stat-accent-blue"><div class="stat-card-label">Reviews Open</div><div class="stat-card-value" id="dashReviewsOpen">0</div><div class="stat-card-sub">Visible to students</div></div>
+          <div class="stat-card-block stat-accent-red"><div class="stat-card-label">Total Exams</div><div class="stat-card-value" id="dashTotalExams">—</div></div>
+          <div class="stat-card-block stat-accent-green"><div class="stat-card-label">Questions</div><div class="stat-card-value" id="dashTotalQ">0</div></div>
+          <div class="stat-card-block stat-accent-amber"><div class="stat-card-label">Submissions</div><div class="stat-card-value" id="dashTotalSubs">0</div></div>
+          <div class="stat-card-block stat-accent-blue"><div class="stat-card-label">Reviews Open</div><div class="stat-card-value" id="dashReviewsOpen">0</div></div>
         </div>
         <div class="card">
-          <div class="card-section-head"><div class="section-title">Recent Examination Papers</div></div>
-          <table class="data-table">
-            <thead><tr><th>Title</th><th>Subject</th><th>Status</th><th>Questions</th><th>Submissions</th><th>Review</th><th>Actions</th></tr></thead>
-            <tbody id="dashExamRows"><tr><td colspan="7" class="table-empty">Loading exams…</td></tr></tbody>
-          </table>
+          <div class="card-section-head"><div class="section-title">Recent papers</div><button class="btn btn-outline btn-sm" onclick="showPage('exams',document.querySelectorAll('.nav-item')[1])">View all</button></div>
+          <div class="exam-table-scroll"><table class="data-table">
+            <thead><tr><th>Paper</th><th>Status</th><th>Questions</th><th>Actions</th></tr></thead>
+            <tbody id="dashExamRows"><tr><td colspan="4" class="table-empty">Loading exams…</td></tr></tbody>
+          </table></div>
         </div>
       </div>
     </div>
@@ -92,26 +92,37 @@
       <div class="page-header">
         <div>
           <div class="page-title">Exam Management</div>
-          <p class="muted-note">Prepare ACCA-style mock papers, assign access, marks, review rules, and question folders.</p>
+            <p class="muted-note">Prepare papers and organize them into folders. Access groups separately control student eligibility.</p>
         </div>
         <button class="btn btn-primary btn-sm" onclick="openExamModal()">+ Create Paper</button>
       </div>
       <div class="page-body">
+        <section class="card exam-folder-manager" aria-labelledby="examFolderHeading">
+          <div class="folder-toolbar"><div><h2 class="section-title" id="examFolderHeading">Exam folders</h2><p class="muted-note">Drag a paper from the exam list onto a folder.</p></div>
+          <form class="exam-folder-create" onsubmit="createExamFolder(event)"><label class="folder-name-label" for="newExamFolderName">New folder name</label><input class="input-field" id="newExamFolderName" maxlength="120" placeholder="e.g. ACCA Financial Accounting" required><button class="btn btn-outline btn-sm">+ Create folder</button></form></div>
+          <div id="examFolderList" class="exam-folder-list"></div>
+        </section>
+        <div class="card">
+          <div id="examStatusTabs"></div>
+          <div class="exam-filter-bar">
+            <label><span class="sr-only">Search exams</span><input class="input-field" id="examSearch" type="search" placeholder="Search papers or subjects" oninput="renderExamPage()"></label>
+            <label><span class="sr-only">Filter by folder</span><select class="input-field" id="examFolderFilter" onchange="renderExamPage()"><option value="">All folders</option></select></label>
+            <span id="examResultCount" class="muted-note" aria-live="polite"></span>
+          </div>
+          <div class="exam-table-scroll" tabindex="0" role="region" aria-label="Examination papers"><table class="data-table">
+            <thead><tr><th>Title</th><th>Subject</th><th>Folder</th><th>Access</th><th>Status</th><th>Start</th><th>Duration</th><th>Marks</th><th>Questions</th><th>Review</th><th>Actions</th></tr></thead>
+            <tbody id="examPageRows"></tbody>
+          </table></div>
+        </div>
         <div class="access-groups-panel">
           <div class="access-groups-head">
             <div>
-              <div class="section-title">Exam access groups</div>
-              <p class="muted-note">Create private folders for batches, intakes, or ACCA modules. Assign papers, students, and enrollment rules in one place.</p>
+              <div class="section-title">Student access groups</div>
+              <p class="muted-note">Control which students can open assigned papers. These are separate from organization folders.</p>
             </div>
             <button class="btn btn-outline btn-sm" onclick="openAccessGroupModal()">+ New Access Group</button>
           </div>
           <div class="access-groups-grid" id="accessGroupList"></div>
-        </div>
-        <div class="card">
-          <table class="data-table">
-            <thead><tr><th>Title</th><th>Subject</th><th>Access</th><th>Status</th><th>Start</th><th>Duration</th><th>Marks</th><th>Questions</th><th>Review</th><th>Actions</th></tr></thead>
-            <tbody id="examPageRows"></tbody>
-          </table>
         </div>
       </div>
     </div>
@@ -707,6 +718,10 @@
         <div class="two-column-grid">
           <div class="input-group"><label class="input-label">Module / subject *</label><input class="input-field" id="newExamSubject" placeholder="e.g. Financial Accounting (FA)"></div>
           <div class="input-group">
+            <label class="input-label" for="newExamFolder">Organization folder</label>
+            <select class="input-field" id="newExamFolder"><option value="">Unfiled</option></select>
+          </div>
+          <div class="input-group">
             <label class="input-label">Access group</label>
             <select class="input-field" id="newExamGroup">
               <option value="">Open to all active students</option>
@@ -1135,14 +1150,14 @@
 <script defer src="js/branding.js?v=20260725-decoration-styles-1"></script>
 <script defer src="js/api/http.js?v=20260629-2"></script>
 <script defer src="js/api/user-normalizers.js?v=20260725-student-sections-1"></script>
-<script defer src="js/api/payloads.js?v=20260724-access-groups-1"></script>
+<script defer src="js/api/payloads.js?v=20261130-exam-folders-1"></script>
 <script defer src="js/api/attempt-normalizers.js?v=20260629-2"></script>
-<script defer src="js/api/client.js?v=20260725-student-sections-1"></script>
-<script defer src="js/admin/core.js?v=20261129-dashboard-api-state-1"></script>
+<script defer src="js/api/client.js?v=20261201-status-library"></script>
+<script defer src="js/admin/core.js?v=20261130-exam-folders-1"></script>
 <script defer src="js/admin/profile.js?v=20261125-question-bank-timeout-1"></script>
-<script defer src="js/admin/dashboard.js?v=20261129-dashboard-api-state-1"></script>
+<script defer src="js/admin/dashboard.js?v=20261201-status-library"></script>
 <script defer src="js/admin/groups.js?v=20260725-student-sections-1"></script>
-<script defer src="js/admin/exams.js?v=20261125-exam-row-nav-1"></script>
+<script defer src="js/admin/exams.js?v=20261201-published-timers"></script>
 <script defer src="js/admin/question-bank/state.js?v=20261125-image-only-question-1"></script>
 <script defer src="js/admin/question-bank/list.js?v=20261125-image-only-question-1"></script>
 <script defer src="js/admin/question-bank/question-data.js?v=20261125-image-only-question-1"></script>

@@ -10,7 +10,7 @@ function saveSharedData(data) {
 
 function initSharedData() {
   if (getSharedData()) return;
-  saveSharedData({ exams: [], submissions: {}, auditLog: [] });
+  saveSharedData({ exams: [], examFolders: [], submissions: {}, auditLog: [] });
 }
 
 // ===================== AUTH =====================
@@ -26,17 +26,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (!session || session.role !== 'admin') { window.location.href = 'index.html?v=20260627'; return; }
 
   initSharedData();
+  document.getElementById('dashTotalExams').textContent = '…';
+  document.getElementById('dashExamRows').innerHTML = '<tr><td colspan="7" class="table-empty">Loading exams…</td></tr>';
   document.getElementById('appShell').style.display = 'grid';
   updateAdminSidebarAvatar();
   document.getElementById('sidebarName').textContent = session.name||'Admin';
   initFormEnterFlow();
-  await syncExamsFromApiIfReady();
+  const examsLoaded = await syncExamsFromApiIfReady();
   await syncGroupsFromApiIfReady();
-  refreshAll();
+  await syncExamFoldersFromApiIfReady();
+  refreshAll({ examsLoaded });
 });
 
-function refreshAll() {
-  renderDashboard();
+function refreshAll(options = {}) {
+  renderDashboard(options);
   renderAccessGroups();
   renderExamPage();
   renderQuestionBank();
@@ -151,6 +154,7 @@ function escapeAttr(value) {
 
 function getData() { return getSharedData() || {}; }
 function getExams() { return getData().exams || []; }
+function getExamFolders() { return getData().examFolders || []; }
 function getSubs() { return getData().submissions || {}; }
 
 function upsertExamLocal(exam) {
@@ -163,12 +167,26 @@ function upsertExamLocal(exam) {
     ...(existing || {}),
     ...exam,
     questions: incomingHasQuestions ? (exam.questions || []) : preservedQuestions,
-    questionCount: incomingHasQuestions ? Number(exam.questionCount || exam.questions?.length || 0) : Number(existing?.questionCount || preservedQuestions.length || 0)
+    questionsLoaded: incomingHasQuestions || existing?.questionsLoaded === true,
+    questionCount: incomingHasQuestions ? Number(exam.questionCount ?? exam.questions?.length ?? 0) : Number(exam.questionCount ?? existing?.questionCount ?? preservedQuestions.length ?? 0)
   };
-  delete merged.questionsLoaded;
   data.exams = [merged, ...data.exams.filter(item => item.id !== exam.id)];
   saveSharedData(data);
   return merged;
+}
+
+async function loadExamQuestions(examId) {
+  const exam = getExams().find(item => item.id === examId);
+  if (!exam || exam.questionsLoaded === true || (exam.questionsLoaded === undefined && Array.isArray(exam.questions))) return exam?.questions || [];
+  const result = await window.BrightAPI.listQuestions(examId);
+  const data = getData();
+  const current = (data.exams || []).find(item => item.id === examId);
+  if (!current) return result.questions;
+  current.questions = result.questions;
+  current.questionsLoaded = true;
+  current.questionCount = result.questions.length;
+  saveSharedData(data);
+  return result.questions;
 }
 
 function upsertQuestionLocal(examId, question) {
@@ -179,6 +197,8 @@ function upsertQuestionLocal(examId, question) {
   const existing = exam.questions.find(item => item.id === question.id);
   const merged = { ...(existing || {}), ...question };
   exam.questions = [merged, ...exam.questions.filter(item => item.id !== question.id)];
+  exam.questionsLoaded = true;
+  exam.questionCount = exam.questions.length;
   saveSharedData(data);
   return merged;
 }
@@ -188,11 +208,7 @@ async function syncExamsFromApiIfReady() {
     if (!await window.BrightAPI.isReady()) return false;
     const result = await window.BrightAPI.listExams();
     const data = getData();
-    data.exams = (result.exams || []).map(exam => {
-      const normalized = { ...exam, questions: exam.questions || [] };
-      delete normalized.questionsLoaded;
-      return normalized;
-    });
+    data.exams = result.exams || [];
     saveSharedData(data);
     return true;
   } catch(e) {
@@ -211,6 +227,20 @@ async function syncGroupsFromApiIfReady() {
     return true;
   } catch(e) {
     showToast(e.message || 'Could not load access groups from backend.', 'error');
+    return false;
+  }
+}
+
+async function syncExamFoldersFromApiIfReady() {
+  try {
+    if (!await window.BrightAPI.isReady()) return false;
+    const result = await window.BrightAPI.listExamFolders();
+    const data = getData();
+    data.examFolders = result.folders || [];
+    saveSharedData(data);
+    return true;
+  } catch(e) {
+    showToast(e.message || 'Could not load exam folders.', 'error');
     return false;
   }
 }

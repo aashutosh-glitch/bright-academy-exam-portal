@@ -4,7 +4,11 @@ function gradeSubmission(exam, studentAnswers) {
   let questionPossible = 0;
   exam.questions.forEach(q => {
     const type = String(q.type || 'single').toLowerCase();
-    questionPossible += Number(q.points || 1);
+    const tableCells = type === 'table' ? (q.options?.__contentTables || []).flatMap(table => (table.answerCells || []).map(cell => ({ ...cell, tableId: table.id }))) : [];
+    const points = tableCells.length
+      ? Number(tableCells.reduce((sum, cell) => sum + Number(cell.weight || 1), 0).toFixed(2))
+      : Number(q.points || 1);
+    questionPossible += points;
     if (type === 'written') return;
     const ans = studentAnswers[q.id];
 
@@ -38,6 +42,25 @@ function gradeSubmission(exam, studentAnswers) {
         const tolerance = Number(part.tolerance || 0);
         if (Number.isFinite(value) && Number.isFinite(answer) && Math.abs(value - answer) <= tolerance) earned += Number(part.points || 1);
       });
+      return;
+    }
+
+    if (type === 'table') {
+      const responses = new Map((Array.isArray(ans) ? ans : []).map(item => {
+        const [prefix, tableId, row, column, ...rest] = String(item).split(':');
+        return [`${prefix}:${tableId}:${row}:${column}`, rest.join(':')];
+      }));
+      const possibleWeight = tableCells.reduce((sum, cell) => sum + Number(cell.weight || 1), 0);
+      if (!possibleWeight) return;
+      const earnedWeight = tableCells.reduce((sum, cell) => {
+        const response = responses.get(`tc:${cell.tableId}:${cell.row}:${cell.column}`);
+        if (response === undefined) return sum;
+        const correct = cell.type === 'number'
+          ? Number.isFinite(Number(response)) && Math.abs(Number(response) - Number(cell.answer)) <= Number(cell.tolerance || 0)
+          : response === cell.answer;
+        return sum + (correct ? Number(cell.weight || 1) : 0);
+      }, 0);
+      earned += points * earnedWeight / possibleWeight;
       return;
     }
 

@@ -202,7 +202,7 @@ function examCardHTML(exam) {
     actionBtn = isReviewAvailable(exam)
       ? `<button class="btn btn-outline btn-sm" onclick="openReview('${exam.id}')">Review</button>`
       : `<span class="badge badge-grey badge-dot">Submitted · review pending</span>`;
-  } else if ((live || untimed) && questions.length) {
+  } else if ((live || untimed) && questionCount > 0) {
     actionBtn = `<button class="btn btn-primary btn-sm" onclick="startExam('${exam.id}')">Enter exam</button>`;
   } else {
     actionBtn = `<button class="btn btn-outline btn-sm" disabled>${live?'No questions':'Not yet open'}</button>`;

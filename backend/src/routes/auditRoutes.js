@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/v3';
 import { prisma } from '../db/prisma.js';
 import { requireTeacherOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';

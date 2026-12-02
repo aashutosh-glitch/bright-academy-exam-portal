@@ -58,6 +58,8 @@ async function loadGradeEntries(exam) {
 }
 
 async function renderGrades() {
+  const page = document.getElementById('page-grades');
+  if (!page || getComputedStyle(page).display === 'none') return;
   const el = document.getElementById('gradeExamSelect');
   if (!el) return;
   const examId = el.value;
@@ -73,6 +75,12 @@ async function renderGrades() {
   }
 
   tbody.innerHTML = '<tr><td colspan="7" class="table-empty">Loading submissions...</td></tr>';
+  try {
+    exam.questions = await loadExamQuestions(exam.id);
+  } catch (error) {
+    exam.questions = [];
+    showToast(error.message || 'Could not load questions for difficulty analysis.', 'error');
+  }
   const entries = await loadGradeEntries(exam);
   if (!entries.length) {
     tbody.innerHTML = '<tr><td colspan="7" class="table-empty">No submissions for this exam yet.</td></tr>';

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
@@ -6,11 +6,11 @@ import { validate } from '../utils/validation.js';
 import { badRequest, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
 import { assertTeacherOwnsExam } from '../utils/examAccess.js';
-import { studentQuestionShape } from '../utils/studentQuestionShape.js';
 
 const examSchema = z.object({
   title: z.string().min(3).max(180),
   groupId: z.string().optional().nullable(),
+  folderId: z.string().optional().nullable(),
   subjectName: z.string().min(2).max(120),
   durationMinutes: z.number().int().min(5).max(360),
   totalMarks: z.number().int().min(1).max(1000).default(100),
@@ -39,24 +39,13 @@ function assertReasonableMarks(totalMarks, passMarks) {
   if (passMarks > totalMarks) throw badRequest('Pass marks cannot be higher than total marks');
 }
 
-function examPublicShape(exam, includeKeys=false) {
+function examSummaryShape(exam, includeFolder = false) {
+  const { _count, questions, group, folder, ...summary } = exam;
   return {
-    ...exam,
-    group: exam.group ? {
-      id: exam.group.id,
-      name: exam.group.name,
-      accessMode: exam.group.accessMode
-    } : null,
-    questions: exam.questions?.map(q => includeKeys
-      ? {
-          ...studentQuestionShape(q),
-          options: q.options,
-          remark: q.remark,
-          remarkImageData: q.remarkImageData,
-          remarkVideoUrl: q.remarkVideoUrl,
-          correctKeys: q.correctKeys
-        }
-      : studentQuestionShape(q))
+    ...summary,
+    questionCount: _count.questions,
+    group: group ? { id: group.id, name: group.name, accessMode: group.accessMode } : null,
+    ...(includeFolder ? { folder: folder ? { id: folder.id, name: folder.name } : null } : {})
   };
 }
 
@@ -97,12 +86,13 @@ export async function registerExamRoutes(app, opts={}) {
         ]
       },
       include: {
-        group: true,
-        questions: { orderBy: { sortOrder: 'asc' } }
+        group: { select: { id: true, name: true, accessMode: true } },
+        ...(isStaff ? { folder: { select: { id: true, name: true } } } : {}),
+        _count: { select: { questions: true } }
       },
       orderBy: { startAt: 'asc' }
     });
-    return { exams: exams.map(exam => examPublicShape(exam, isStaff)) };
+    return { exams: exams.map(exam => examSummaryShape(exam, isStaff)) };
   });
 
   app.post(opts.prefix, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
@@ -115,12 +105,17 @@ export async function registerExamRoutes(app, opts={}) {
       const group = await prisma.examGroup.findUnique({ where: { id: body.groupId } });
       if (!group) throw badRequest('Selected access group was not found');
     }
+    if (body.folderId) {
+      const folder = await prisma.examFolder.findUnique({ where: { id: body.folderId } });
+      if (!folder || folder.createdById !== request.auth.user.id) throw badRequest('Selected folder is unavailable');
+    }
 
     const recentDuplicate = await prisma.exam.findFirst({
       where: {
         createdById: request.auth.user.id,
         title: body.title,
         groupId: body.groupId || null,
+        folderId: body.folderId || null,
         subjectName: body.subjectName,
         durationMinutes: body.durationMinutes,
         totalMarks: body.totalMarks,
@@ -138,6 +133,7 @@ export async function registerExamRoutes(app, opts={}) {
       data: {
         title: body.title,
         groupId: body.groupId || null,
+        folderId: body.folderId || null,
         subjectName: body.subjectName,
         durationMinutes: body.durationMinutes,
         totalMarks: body.totalMarks,
@@ -167,12 +163,17 @@ export async function registerExamRoutes(app, opts={}) {
       const group = await prisma.examGroup.findUnique({ where: { id: body.groupId } });
       if (!group) throw badRequest('Selected access group was not found');
     }
+    if (body.folderId) {
+      const folder = await prisma.examFolder.findUnique({ where: { id: body.folderId } });
+      if (!folder || folder.createdById !== existing.createdById) throw badRequest('Selected folder is unavailable');
+    }
 
     const exam = await prisma.exam.update({
       where: { id: request.params.id },
       data: {
         ...body,
         groupId: body.groupId === undefined ? existing.groupId : (body.groupId || null),
+        folderId: body.folderId === undefined ? existing.folderId : (body.folderId || null),
         startAt,
         endAt,
         publishedAt: body.status === 'PUBLISHED' && existing.status !== 'PUBLISHED' ? new Date() : existing.publishedAt

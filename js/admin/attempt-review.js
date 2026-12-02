@@ -1,7 +1,21 @@
-function openAttemptReview(examId, attemptId) {
+async function openAttemptReview(examId, attemptId) {
   const exam = getExams().find(e => e.id === examId);
-  const attempt = (gradeAttemptCache[examId] || []).find(item => item.id === attemptId);
-  if (!exam || !attempt) {
+  if (!exam) {
+    showToast('Exam details are not loaded yet.', 'warning');
+    return;
+  }
+  let attempt = (gradeAttemptCache[examId] || []).find(item => item.id === attemptId);
+  if (await window.BrightAPI.isReady()) {
+    try {
+      const result = await window.BrightAPI.getExamAttempt(examId, attemptId);
+      attempt = result.attempt;
+      gradeAttemptCache[examId] = (gradeAttemptCache[examId] || []).map(item => item.id === attemptId ? attempt : item);
+    } catch (error) {
+      showToast(error.message || 'Could not load submission details.', 'error');
+      return;
+    }
+  }
+  if (!attempt) {
     showToast('Submission details are not loaded yet.', 'warning');
     return;
   }

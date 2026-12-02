@@ -92,6 +92,7 @@ model User {
   sessions        Session[]
   createdExams    Exam[]        @relation("ExamCreatedBy")
   createdGroups   ExamGroup[]   @relation("GroupCreatedBy")
+  createdExamFolders ExamFolder[] @relation("ExamFolderCreatedBy")
   groupEnrollments GroupEnrollment[]
   attempts        ExamAttempt[]
   auditLogs       AuditLog[]    @relation("AuditActor")
@@ -168,6 +169,7 @@ model Exam {
   id              String        @id @default(cuid())
   title           String
   groupId         String?
+  folderId        String?
   subjectId       String?
   subjectName     String
   durationMinutes Int
@@ -184,6 +186,7 @@ model Exam {
   updatedAt       DateTime      @updatedAt
 
   group           ExamGroup?     @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  folder          ExamFolder?    @relation(fields: [folderId], references: [id], onDelete: SetNull)
   subject         Subject?      @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   createdBy       User          @relation("ExamCreatedBy", fields: [createdById], references: [id])
   questions       Question[]
@@ -191,6 +194,21 @@ model Exam {
 
   @@index([status, startAt, endAt])
   @@index([groupId])
+  @@index([folderId])
+  @@index([createdById])
+}
+
+model ExamFolder {
+  id          String   @id @default(cuid())
+  name        String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy User   @relation("ExamFolderCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+  exams     Exam[]
+
+  @@unique([createdById, name])
   @@index([createdById])
 }
 
@@ -251,7 +269,7 @@ model Question {
   remark       String?
   remarkImageData String?
   remarkVideoUrl  String?
-  points       Int          @default(1)
+  points       Float        @default(1)
   sortOrder    Int          @default(0)
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
@@ -8,6 +8,7 @@ import { audit } from '../utils/audit.js';
 import { autoSubmitExpiredAttempts, finalizeAttempt, isTerminalAttempt } from '../services/attemptService.js';
 import { assertStudentCanAccessExam, assertTeacherOwnsExam } from '../utils/examAccess.js';
 import { studentQuestionShape } from '../utils/studentQuestionShape.js';
+import { questionPoints } from '../utils/questionPoints.js';
 
 const answerSaveSchema = z.object({
   answers: z.array(z.object({
@@ -116,7 +117,7 @@ function attemptResultShape(attempt) {
   };
 }
 
-function staffAttemptShape(attempt) {
+function staffAttemptSummaryShape(attempt) {
   return {
     id: attempt.id,
     examId: attempt.examId,
@@ -130,8 +131,6 @@ function staffAttemptShape(attempt) {
     violationCount: attempt.violationCount,
     lastHeartbeatAt: attempt.lastHeartbeatAt,
     user: attempt.user,
-    answers: attempt.answers,
-    proctorEvents: attempt.proctorEvents,
     exam: {
       id: attempt.exam.id,
       title: attempt.exam.title,
@@ -142,6 +141,19 @@ function staffAttemptShape(attempt) {
       passMarks: attempt.exam.passMarks,
       timerEnabled: attempt.exam.timerEnabled,
       reviewEnabled: attempt.exam.reviewEnabled,
+      questionCount: attempt.exam._count?.questions ?? attempt.exam.questions?.length ?? 0
+    }
+  };
+}
+
+function staffAttemptDetailShape(attempt) {
+  const summary = staffAttemptSummaryShape(attempt);
+  return {
+    ...summary,
+    answers: attempt.answers,
+    proctorEvents: attempt.proctorEvents,
+    exam: {
+      ...summary.exam,
       questions: attempt.exam.questions.map(question => ({
         id: question.id,
         type: question.type,
@@ -152,7 +164,7 @@ function staffAttemptShape(attempt) {
         remark: question.remark,
         remarkImageData: question.remarkImageData,
         remarkVideoUrl: question.remarkVideoUrl,
-        points: question.points,
+        points: questionPoints(question),
         sortOrder: question.sortOrder
       }))
     }
@@ -182,16 +194,31 @@ export async function registerAttemptRoutes(app, opts={}) {
     assertTeacherOwnsExam(request.auth.user, exam);
     await autoSubmitExpiredAttempts({ examId: exam.id });
     const attempts = await prisma.examAttempt.findMany({
-      where: { examId: exam.id },
+      where: { examId: exam.id, status: { in: ['SUBMITTED', 'AUTO_SUBMITTED'] } },
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+        exam: { select: { id: true, title: true, groupId: true, subjectName: true, durationMinutes: true, totalMarks: true, passMarks: true, timerEnabled: true, reviewEnabled: true, _count: { select: { questions: true } } } }
+      },
+      orderBy: [{ submittedAt: 'desc' }, { updatedAt: 'desc' }]
+    });
+    return { attempts: attempts.map(staffAttemptSummaryShape) };
+  });
+
+  app.get(`${opts.prefix}/exams/:examId/attempts/:attemptId`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const exam = await prisma.exam.findUnique({ where: { id: request.params.examId } });
+    if (!exam) throw notFound('Exam not found');
+    assertTeacherOwnsExam(request.auth.user, exam);
+    const attempt = await prisma.examAttempt.findFirst({
+      where: { id: request.params.attemptId, examId: exam.id, status: { in: ['SUBMITTED', 'AUTO_SUBMITTED'] } },
       include: {
         user: { select: { id: true, name: true, email: true } },
         answers: true,
         proctorEvents: { orderBy: { createdAt: 'desc' } },
-        exam: { include: { questions: { orderBy: { sortOrder: 'asc' } } } }
-      },
-      orderBy: [{ submittedAt: 'desc' }, { updatedAt: 'desc' }]
+        exam: { include: { questions: { orderBy: { sortOrder: 'asc' } }, _count: { select: { questions: true } } } }
+      }
     });
-    return { attempts: attempts.map(staffAttemptShape) };
+    if (!attempt) throw notFound('Submission not found');
+    return { attempt: staffAttemptDetailShape(attempt) };
   });
 
   app.post(`${opts.prefix}/exams/:examId/start`, { preHandler: requireAuth, config: { rateLimit: attemptWriteRateLimit } }, async (request) => {

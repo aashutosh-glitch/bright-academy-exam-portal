@@ -1,4 +1,5 @@
 import { sha256 } from '../utils/security.js';
+import { questionPoints } from '../utils/questionPoints.js';
 
 export function gradeAttempt(exam, answers) {
   let earned = 0;
@@ -6,7 +7,8 @@ export function gradeAttempt(exam, answers) {
   const byQuestion = new Map(answers.map(answer => [answer.questionId, answer.selected || []]));
 
   for (const question of exam.questions) {
-    questionPossible += question.points;
+    const points = questionPoints(question);
+    questionPossible += points;
     if (question.type === 'WRITTEN') continue;
 
     const selected = byQuestion.get(question.id) || [];
@@ -65,7 +67,7 @@ export function gradeAttempt(exam, answers) {
           : value === cell.answer;
         return sum + (correct ? Number(cell.weight || 1) : 0);
       }, 0);
-      earned += question.points * earnedWeight / possibleWeight;
+      earned += points * earnedWeight / possibleWeight;
       continue;
     }
 

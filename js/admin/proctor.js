@@ -1,6 +1,7 @@
 // ===================== LIVE PROCTOR =====================
 let proctorSettingsLoaded = false;
 let currentProctorSettings = { maxViolations: 3 };
+let proctorRefreshInFlight = false;
 
 function formatMs(ms) {
   if (ms <= 0) return 'Done';
@@ -110,62 +111,65 @@ async function getProctorSessions() {
 async function renderProctor() {
   const grid = document.getElementById('proctorGrid');
   const page = document.getElementById('page-proctor');
-  if (!grid || !page || getComputedStyle(page).display === 'none') return;
-  await loadProctorSettings();
-  const now = Date.now();
-  const sessions = (await getProctorSessions())
-    .filter(s => s && !['submitted','SUBMITTED','auto_submitted','AUTO_SUBMITTED'].includes(s.status))
-    .sort((a,b)=>new Date(b.lastSeen||0)-new Date(a.lastSeen||0));
+  if (!grid || !page || getComputedStyle(page).display === 'none' || proctorRefreshInFlight) return;
+  proctorRefreshInFlight = true;
+  try {
+    await loadProctorSettings();
+    const now = Date.now();
+    const sessions = (await getProctorSessions())
+      .filter(s => s && !['submitted','SUBMITTED','auto_submitted','AUTO_SUBMITTED'].includes(s.status))
+      .sort((a,b)=>new Date(b.lastSeen||0)-new Date(a.lastSeen||0));
 
-  const activeCount = sessions.filter(s => now - new Date(s.lastSeen||0).getTime() < 10000).length;
-  const activeBadge = document.querySelector('#page-proctor .badge');
-  if (activeBadge) activeBadge.textContent = `${activeCount} active`;
+    const activeCount = sessions.filter(s => now - new Date(s.lastSeen||0).getTime() < 10000).length;
+    const activeBadge = document.querySelector('#page-proctor .badge');
+    if (activeBadge) activeBadge.textContent = `${activeCount} active`;
 
-  if (!sessions.length) {
-    grid.innerHTML = `<div class="card empty-proctor-card">
-      No live student exam sessions yet. When a student enters an exam, their activity will appear here.
-    </div>`;
-    return;
+    if (!sessions.length) {
+      grid.innerHTML = `<div class="card empty-proctor-card">
+        No live student exam sessions yet. When a student enters an exam, their activity will appear here.
+      </div>`;
+      return;
+    }
+
+    grid.innerHTML = sessions.map(c=>{
+      const lastSeenMs = new Date(c.lastSeen||0).getTime();
+      const online = now - lastSeenMs < 10000;
+      const idleLabel = online ? 'Live' : `Idle ${Math.max(1, Math.round((now-lastSeenMs)/60000))}m`;
+      const barClass = c.violations>=3 ? 'proctor-bar-danger' : c.violations>0 ? 'proctor-bar-warning' : 'proctor-bar-ok';
+      const violationClass = c.violations>0 ? 'proctor-stat-alert' : '';
+      const eventRows = (c.events || []).slice(0, 5).map(event => `
+          <div class="proctor-event-row-mini">
+            <div>
+              <strong>${escapeHTML(proctorEventLabel(event.type))}</strong>
+              <span>${escapeHTML(event.reason || 'Activity recorded')}</span>
+              <small>${escapeHTML(proctorEventTime(event.at))}${event.metadata?.currentQuestion ? ` · Q${Number(event.metadata.currentQuestion)}` : ''}</small>
+            </div>
+            <span class="badge ${eventSeverityClass(event.severity)}">${escapeHTML(event.severity || 'INFO')}</span>
+          </div>`).join('') || '<div class="proctor-event-empty">No violation events recorded.</div>';
+      return `<div class="proctor-card ${c.violations>=2?'violation-flag':''}">
+        <div class="proctor-card-header">
+          <div class="proctor-avatar">${initialsFor(c.studentName)}</div>
+          <div><div class="proctor-name">${c.studentName}</div><div class="proctor-meta">${c.examTitle || c.subject || 'Exam'} · Q${c.currentQuestion || 1}</div></div>
+          <div class="proctor-online-dot ${online?'':'offline'}" title="${idleLabel}"></div>
+        </div>
+        <div class="proctor-progress">
+          <div class="proctor-progress-label"><span>Progress</span><span>${c.answered||0}/${c.total||0}</span></div>
+          <div class="progress-bar-track"><div class="progress-bar-fill ${barClass}" data-width="${c.progress}"></div></div>
+        </div>
+        <div class="proctor-stats">
+          <div class="proctor-stat"><div class="proctor-stat-n ${violationClass}">${c.violations}</div><div class="proctor-stat-l">Violations</div></div>
+          <div class="proctor-stat"><div class="proctor-stat-n proctor-stat-time">${formatMs(c.timeLeftMs||0)}</div><div class="proctor-stat-l">Time left</div></div>
+        </div>
+        <div class="proctor-event-list">
+          <div class="proctor-event-list-title">Recent activity</div>
+          ${eventRows}
+        </div>
+      </div>`;
+    }).join('');
+    grid.querySelectorAll('[data-width]').forEach(bar => {
+      bar.style.width = `${Number(bar.dataset.width || 0)}%`;
+    });
+  } finally {
+    proctorRefreshInFlight = false;
   }
-
-  grid.innerHTML = sessions.map(c=>{
-    const lastSeenMs = new Date(c.lastSeen||0).getTime();
-    const online = now - lastSeenMs < 10000;
-    const idleLabel = online ? 'Live' : `Idle ${Math.max(1, Math.round((now-lastSeenMs)/60000))}m`;
-    const barClass = c.violations>=3 ? 'proctor-bar-danger' : c.violations>0 ? 'proctor-bar-warning' : 'proctor-bar-ok';
-    const violationClass = c.violations>0 ? 'proctor-stat-alert' : '';
-    const eventRows = (c.events || []).length
-      ? c.events.slice(0, 5).map(event => `
-        <div class="proctor-event-row-mini">
-          <div>
-            <strong>${escapeHTML(proctorEventLabel(event.type))}</strong>
-            <span>${escapeHTML(event.reason || 'Activity recorded')}</span>
-            <small>${escapeHTML(proctorEventTime(event.at))}${event.metadata?.currentQuestion ? ` · Q${Number(event.metadata.currentQuestion)}` : ''}</small>
-          </div>
-          <span class="badge ${eventSeverityClass(event.severity)}">${escapeHTML(event.severity || 'INFO')}</span>
-        </div>`).join('')
-      : '<div class="proctor-event-empty">No violation events recorded.</div>';
-    return `<div class="proctor-card ${c.violations>=2?'violation-flag':''}">
-      <div class="proctor-card-header">
-        <div class="proctor-avatar">${initialsFor(c.studentName)}</div>
-        <div><div class="proctor-name">${c.studentName}</div><div class="proctor-meta">${c.examTitle || c.subject || 'Exam'} · Q${c.currentQuestion || 1}</div></div>
-        <div class="proctor-online-dot ${online?'':'offline'}" title="${idleLabel}"></div>
-      </div>
-      <div class="proctor-progress">
-        <div class="proctor-progress-label"><span>Progress</span><span>${c.answered||0}/${c.total||0}</span></div>
-        <div class="progress-bar-track"><div class="progress-bar-fill ${barClass}" data-width="${c.progress}"></div></div>
-      </div>
-      <div class="proctor-stats">
-        <div class="proctor-stat"><div class="proctor-stat-n ${violationClass}">${c.violations}</div><div class="proctor-stat-l">Violations</div></div>
-        <div class="proctor-stat"><div class="proctor-stat-n proctor-stat-time">${formatMs(c.timeLeftMs||0)}</div><div class="proctor-stat-l">Time left</div></div>
-      </div>
-      <div class="proctor-event-list">
-        <div class="proctor-event-list-title">Recent activity</div>
-        ${eventRows}
-      </div>
-    </div>`;
-  }).join('');
-  grid.querySelectorAll('[data-width]').forEach(bar => {
-    bar.style.width = `${Number(bar.dataset.width || 0)}%`;
-  });
 }

@@ -2,26 +2,37 @@
       <div class="page-header">
         <div>
           <div class="page-title">Exam Management</div>
-          <p class="muted-note">Prepare ACCA-style mock papers, assign access, marks, review rules, and question folders.</p>
+            <p class="muted-note">Prepare papers and organize them into folders. Access groups separately control student eligibility.</p>
         </div>
         <button class="btn btn-primary btn-sm" onclick="openExamModal()">+ Create Paper</button>
       </div>
       <div class="page-body">
+        <section class="card exam-folder-manager" aria-labelledby="examFolderHeading">
+          <div class="folder-toolbar"><div><h2 class="section-title" id="examFolderHeading">Exam folders</h2><p class="muted-note">Drag a paper from the exam list onto a folder.</p></div>
+          <form class="exam-folder-create" onsubmit="createExamFolder(event)"><label class="folder-name-label" for="newExamFolderName">New folder name</label><input class="input-field" id="newExamFolderName" maxlength="120" placeholder="e.g. ACCA Financial Accounting" required><button class="btn btn-outline btn-sm">+ Create folder</button></form></div>
+          <div id="examFolderList" class="exam-folder-list"></div>
+        </section>
+        <div class="card">
+          <div id="examStatusTabs"></div>
+          <div class="exam-filter-bar">
+            <label><span class="sr-only">Search exams</span><input class="input-field" id="examSearch" type="search" placeholder="Search papers or subjects" oninput="renderExamPage()"></label>
+            <label><span class="sr-only">Filter by folder</span><select class="input-field" id="examFolderFilter" onchange="renderExamPage()"><option value="">All folders</option></select></label>
+            <span id="examResultCount" class="muted-note" aria-live="polite"></span>
+          </div>
+          <div class="exam-table-scroll" tabindex="0" role="region" aria-label="Examination papers"><table class="data-table">
+            <thead><tr><th>Title</th><th>Subject</th><th>Folder</th><th>Access</th><th>Status</th><th>Start</th><th>Duration</th><th>Marks</th><th>Questions</th><th>Review</th><th>Actions</th></tr></thead>
+            <tbody id="examPageRows"></tbody>
+          </table></div>
+        </div>
         <div class="access-groups-panel">
           <div class="access-groups-head">
             <div>
-              <div class="section-title">Exam access groups</div>
-              <p class="muted-note">Create private folders for batches, intakes, or ACCA modules. Assign papers, students, and enrollment rules in one place.</p>
+              <div class="section-title">Student access groups</div>
+              <p class="muted-note">Control which students can open assigned papers. These are separate from organization folders.</p>
             </div>
             <button class="btn btn-outline btn-sm" onclick="openAccessGroupModal()">+ New Access Group</button>
           </div>
           <div class="access-groups-grid" id="accessGroupList"></div>
-        </div>
-        <div class="card">
-          <table class="data-table">
-            <thead><tr><th>Title</th><th>Subject</th><th>Access</th><th>Status</th><th>Start</th><th>Duration</th><th>Marks</th><th>Questions</th><th>Review</th><th>Actions</th></tr></thead>
-            <tbody id="examPageRows"></tbody>
-          </table>
         </div>
       </div>
     </div>

@@ -207,7 +207,7 @@ function reviewQuestionCardHTML(q, i, sub) {
       </div>
       <div class="review-q-text">${formatQuestionText(q.text)}</div>
       ${questionImageHTML}
-      ${questionContentTablesHTML(q, Array.isArray(studentAns) ? studentAns : [])}
+      ${reviewQuestionContentTablesHTML(q, Array.isArray(studentAns) ? studentAns : [])}
       <div class="review-options">${optionsHTML}</div>
       ${remarkHTML}
     </div>`;
@@ -232,7 +232,7 @@ function tableQuestionIsCorrect(question, answers) {
   });
 }
 
-function questionContentTablesHTML(question={}, answers=[]) {
+function reviewQuestionContentTablesHTML(question={}, answers=[]) {
   const tables = Array.isArray(question.options?.__contentTables) ? question.options.__contentTables : [];
   if (!tables.length) return '';
   const responses = new Map(answers.map(item => {

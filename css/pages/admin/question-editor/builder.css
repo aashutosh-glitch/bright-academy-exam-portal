@@ -212,6 +212,13 @@
   margin-bottom: 12px;
 }
 
+.table-marks-note {
+  align-self: center;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: .82rem;
+}
+
 .question-editor-block {
   padding: 16px 0;
   margin: 0;
@@ -301,3 +308,11 @@
   resize: vertical;
 }
 
+.question-table-answer-mode {
+  margin: 8px 0 14px;
+}
+
+.question-table-answer-mode .toggle-switch input:focus-visible + .toggle-slider {
+  outline: 3px solid var(--red-600, #b42318);
+  outline-offset: 3px;
+}

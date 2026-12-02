@@ -1,11 +1,19 @@
 import crypto from 'node:crypto';
-import argon2 from 'argon2';
+
+let argon2Promise;
+
+function loadArgon2() {
+  argon2Promise ||= import('argon2').then(module => module.default);
+  return argon2Promise;
+}
 
 export async function hashPassword(password) {
+  const argon2 = await loadArgon2();
   return argon2.hash(password, { type: argon2.argon2id });
 }
 
 export async function verifyPassword(hash, password) {
+  const argon2 = await loadArgon2();
   return argon2.verify(hash, password);
 }
 

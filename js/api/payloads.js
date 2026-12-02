@@ -54,6 +54,9 @@ function normalizeExam(exam) {
     title: exam.title,
     groupId: exam.groupId || '',
     group: exam.group || null,
+    folderId: exam.folderId || '',
+    folder: exam.folder || null,
+    createdAt: exam.createdAt || '',
     subject: exam.subject || exam.subjectName || '',
     duration: exam.duration || exam.durationMinutes || 60,
     totalMarks: Number(exam.totalMarks || 100),
@@ -73,6 +76,7 @@ function examPayload(exam) {
   return {
     title: exam.title,
     groupId: exam.groupId || null,
+    folderId: exam.folderId || null,
     subjectName: exam.subject,
     durationMinutes: Number(exam.duration),
     totalMarks: Number(exam.totalMarks || 100),

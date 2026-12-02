@@ -62,7 +62,7 @@ async function saveQuestion() {
       saveBtn.dataset.originalText = saveBtn.textContent;
       saveBtn.textContent = editId ? 'Saving...' : 'Saving questions...';
     }
-    const baseOrder = (exam.questions || []).length;
+    const baseOrder = Number(exam.questionCount || exam.questions?.length || 0);
     let savedCount = 0;
     for (const [index, question] of draftQuestions.entries()) {
       const result = await window.BrightAPI.saveQuestion({
@@ -78,6 +78,7 @@ async function saveQuestion() {
       savedCount++;
     }
     await syncExamsFromApiIfReady();
+    await loadExamQuestions(examId);
     closeModal('questionModal');
     qFilter = examId;
     refreshAll();
@@ -114,6 +115,7 @@ async function deleteQuestion(examId, qId) {
     try {
       await window.BrightAPI.deleteQuestion(qId, examId);
       exam.questions = exam.questions.filter(q=>q.id!==qId);
+      exam.questionCount = exam.questions.length;
       saveSharedData(data);
       addAuditEntry('QUESTION_DELETED', qId);
       showToast('Question deleted.','success');

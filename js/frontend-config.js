@@ -3,8 +3,9 @@
 (function configureBrightAcademyFrontend() {
   const isLocalFrontend = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
   const localApiHost = window.location.hostname === 'localhost' ? 'localhost' : '127.0.0.1';
+  const isFilePreview = window.location.protocol === 'file:';
 
   window.BRIGHT_CONFIG = {
-    apiBase: isLocalFrontend ? `http://${localApiHost}:4000/api` : 'https://bright-academy-exam-backend.onrender.com/api'
+    apiBase: isLocalFrontend || isFilePreview ? `http://${localApiHost}:4000/api` : 'https://bright-academy-exam-backend.onrender.com/api'
   };
 })();

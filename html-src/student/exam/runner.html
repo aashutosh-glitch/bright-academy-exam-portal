@@ -35,22 +35,22 @@
         <div class="question-image-wrap is-hidden" id="questionImageWrap"></div>
         <div class="question-type-hint is-hidden" id="questionTypeHint"></div>
         <div class="options-list" id="optionsList"></div>
-        <div class="exam-nav-btns">
-          <button class="btn btn-outline" id="prevBtn" onclick="prevQuestion()">← Previous</button>
-          <button class="btn btn-primary" id="nextBtn" onclick="nextQuestion()">Next →</button>
-          <button class="btn btn-outline exam-navigator-btn" type="button" onclick="openQuestionNavigator()">
-            <span>⌖</span> Navigator
-          </button>
-          <button class="btn btn-outline question-flag-btn" id="questionFlagBtn" type="button" onclick="toggleCurrentQuestionFlag()" aria-pressed="false">
-            <span class="question-flag-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M6 21V4m1 1h11l-2.5 4L18 13H7"/></svg></span>
-            <span class="question-flag-label">Flag</span>
-          </button>
-        </div>
       </div>
     </div>
 
     <div class="exam-footer">
       <div class="exam-footer-status"><span><span id="answeredCount">0</span> of <span id="totalCount">0</span> answered</span><span class="autosave-note">Auto-saved <span id="lastSaved">—</span></span></div>
+      <div class="exam-nav-btns" aria-label="Exam question navigation">
+        <button class="btn btn-outline" id="prevBtn" onclick="prevQuestion()">← Previous</button>
+        <button class="btn btn-primary" id="nextBtn" onclick="nextQuestion()">Next →</button>
+        <button class="btn btn-outline exam-navigator-btn" type="button" onclick="openQuestionNavigator()">
+          <span>⌖</span> Navigator
+        </button>
+        <button class="btn btn-outline question-flag-btn" id="questionFlagBtn" type="button" onclick="toggleCurrentQuestionFlag()" aria-pressed="false">
+          <span class="question-flag-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M6 21V4m1 1h11l-2.5 4L18 13H7"/></svg></span>
+          <span class="question-flag-label">Flag</span>
+        </button>
+      </div>
       <button class="btn btn-primary btn-lg" onclick="confirmSubmit()">Submit Exam</button>
     </div>
   </div>

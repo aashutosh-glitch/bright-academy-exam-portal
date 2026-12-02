@@ -80,6 +80,17 @@ window.BrightAPI = {
     return { exams: (result.exams || []).map(normalizeExam) };
   },
 
+  async listQuestions(examId) {
+    await requireBackendAuth();
+    const result = await apiRequest(`/exams/${examId}/questions`);
+    return { questions: (result.questions || []).map(normalizeQuestion) };
+  },
+
+  async filePaper(id, folderId) {
+    await requireBackendAuth();
+    return apiRequest(`/exams/${id}`, { method: 'PATCH', body: { folderId } });
+  },
+
   async saveExam(exam) {
     await requireBackendAuth();
     const path = exam.id ? `/exams/${exam.id}` : '/exams';
@@ -104,6 +115,26 @@ window.BrightAPI = {
     await requireBackendAuth();
     const result = await apiRequest('/groups');
     return { groups: result.groups || [] };
+  },
+
+  async listExamFolders() {
+    await requireBackendAuth();
+    const result = await apiRequest('/exam-folders');
+    return { folders: result.folders || [] };
+  },
+
+  async saveExamFolder(folder) {
+    await requireBackendAuth();
+    const result = await apiRequest(folder.id ? `/exam-folders/${folder.id}` : '/exam-folders', {
+      method: folder.id ? 'PATCH' : 'POST', body: { name: folder.name }
+    });
+    return { folder: result.folder };
+  },
+
+  async deleteExamFolder(id) {
+    await requireBackendAuth();
+    await apiRequest(`/exam-folders/${id}`, { method: 'DELETE' });
+    return { ok: true };
   },
 
   async saveGroup(group) {
@@ -280,6 +311,12 @@ window.BrightAPI = {
       return { attempts: (result.attempts || []).map(normalizeStaffAttempt) };
     }
     return { attempts: [] };
+  },
+
+  async getExamAttempt(examId, attemptId) {
+    if (!await apiAuthenticated()) throw new Error('Backend login is required.');
+    const result = await apiRequest(`/exams/${examId}/attempts/${attemptId}`);
+    return { attempt: normalizeStaffAttempt(result.attempt) };
   },
 
   async listUsers(params={}) {

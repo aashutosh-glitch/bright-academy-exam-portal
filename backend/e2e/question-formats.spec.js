@@ -55,11 +55,15 @@ test('teacher creates five-choice and three-category questions for a student exa
   const exams = (await createdExam.json()).exams || [];
   const exam = exams.find(item => item.title === paperTitle);
   expect(exam).toBeTruthy();
-  expect(exam.questions).toHaveLength(2);
-  expect(Object.keys(exam.questions[0].options)).toHaveLength(5);
-  expect(exam.questions[0].correctKeys).toEqual(['E']);
-  expect(exam.questions[1].options.columns.map(column => column.label)).toEqual(['Subsidiary', 'Associate', 'Investment']);
-  expect(exam.questions[1].correctKeys).toHaveLength(2);
+  expect(exam.questionCount).toBe(2);
+  expect(exam.questions).toBeUndefined();
+  const questionResponse = await page.request.get(`${apiBaseURL}/api/exams/${exam.id}/questions`);
+  const questions = (await questionResponse.json()).questions;
+  expect(questions).toHaveLength(2);
+  expect(Object.keys(questions[0].options)).toHaveLength(5);
+  expect(questions[0].correctKeys).toEqual(['E']);
+  expect(questions[1].options.columns.map(column => column.label)).toEqual(['Subsidiary', 'Associate', 'Investment']);
+  expect(questions[1].correctKeys).toHaveLength(2);
 
   const studentPage = await browser.newPage();
   try {
@@ -69,8 +73,8 @@ test('teacher creates five-choice and three-category questions for a student exa
     expect(studentExamResponse.ok()).toBeTruthy();
     const studentExam = (await studentExamResponse.json()).exams.find(item => item.title === paperTitle);
     expect(studentExam).toBeTruthy();
-    expect(studentExam.questions[0].correctKeys).toBeUndefined();
-    expect(studentExam.questions[1].correctKeys).toBeUndefined();
+    expect(studentExam.questionCount).toBe(2);
+    expect(studentExam.questions).toBeUndefined();
 
     await studentPage.locator('#dashExamList').getByRole('button', { name: 'Enter exam' }).last().click();
     await expect(studentPage.locator('#preExamModal')).toBeVisible();

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/v3';
 import { randomInt } from 'node:crypto';
 import { env } from '../config/env.js';
 import { redis } from '../db/redis.js';

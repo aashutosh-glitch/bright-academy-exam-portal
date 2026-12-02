@@ -205,11 +205,26 @@
     align-items: flex-start;
     flex-direction: column;
     gap: 2px;
+    grid-column: 1;
+    grid-row: 1;
   }
 
   .exam-footer {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
     gap: 8px;
-    padding: 10px 14px max(10px, env(safe-area-inset-bottom));
+    padding: 10px max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  }
+
+  .exam-footer .exam-nav-btns {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+  }
+
+  .exam-footer > .btn-lg {
+    grid-column: 2;
+    grid-row: 1;
   }
 
   .exam-footer .btn-lg {

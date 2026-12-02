@@ -1,3 +1,5 @@
+import { questionPoints } from './questionPoints.js';
+
 export function studentQuestionShape(question) {
   const source = question.options || {};
   const options = {};
@@ -15,12 +17,12 @@ export function studentQuestionShape(question) {
 
   if (Array.isArray(source.__contentTables)) {
     options.__contentTables = source.__contentTables.map(table => ({
-      id: table.id,
-      caption: table.caption,
       columns: table.columns,
       rows: table.rows,
-      rowStyles: table.rowStyles,
-      cellStyles: table.cellStyles,
+      ...(table.id !== undefined ? { id: table.id } : {}),
+      ...(table.caption !== undefined ? { caption: table.caption } : {}),
+      ...(table.rowStyles !== undefined ? { rowStyles: table.rowStyles } : {}),
+      ...(table.cellStyles !== undefined ? { cellStyles: table.cellStyles } : {}),
       answerCells: (Array.isArray(table.answerCells) ? table.answerCells : []).map(({ row, column, type, choices }) => ({
         row,
         column,
@@ -35,7 +37,7 @@ export function studentQuestionShape(question) {
     type: question.type,
     text: question.text,
     options,
-    points: question.points,
+    points: questionPoints(question),
     sortOrder: question.sortOrder,
     imageData: question.imageData
   };

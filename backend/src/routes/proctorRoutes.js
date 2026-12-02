@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
@@ -11,18 +11,18 @@ const eventSchema = z.object({
   type: z.string().min(2).max(80),
   reason: z.string().min(2).max(500),
   severity: z.enum(['INFO', 'WARNING', 'HIGH', 'CRITICAL']).default('WARNING'),
-  metadata: z.record(z.string(), z.any()).optional()
+  metadata: z.record(z.any()).optional()
 });
 
 const heartbeatSchema = z.object({
   status: z.string().min(2).max(80).optional(),
-  metadata: z.record(z.string(), z.any()).optional()
+  metadata: z.record(z.any()).optional()
 });
 
 function proctorAttemptShape(attempt) {
   const metadata = attempt.proctorEvents[0]?.metadata || {};
   const answered = attempt.answers.filter(answer => answer.selected.length > 0).length;
-  const total = attempt.exam.questions.length;
+  const total = attempt.exam._count.questions;
   const now = Date.now();
   return {
     key: `${attempt.examId}:${attempt.userId}`,
@@ -83,10 +83,14 @@ async function loadActiveAttempts(where={}) {
       status: { in: ['STARTED', 'IN_PROGRESS'] }
     },
     include: {
-      exam: { include: { questions: { select: { id: true } } } },
+      exam: { select: { id: true, title: true, subjectName: true, timerEnabled: true, _count: { select: { questions: true } } } },
       user: { select: { id: true, name: true, email: true } },
-      answers: true,
-      proctorEvents: { orderBy: { createdAt: 'desc' }, take: 8 }
+      answers: { select: { selected: true } },
+      proctorEvents: {
+        select: { id: true, type: true, reason: true, severity: true, createdAt: true, metadata: true },
+        orderBy: { createdAt: 'desc' },
+        take: 5
+      }
     },
     orderBy: { lastHeartbeatAt: 'desc' }
   });
