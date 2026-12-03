@@ -1,3 +1,21 @@
+/**
+ * @typedef {{id: string, title: string, subject: string, timerEnabled: boolean, start: number, end: number, questionCount: number}} ExamMetadata
+ * @typedef {ExamMetadata & {questionsLoaded: false, questions?: undefined}} ExamSummary
+ * @typedef {ExamMetadata & {questionsLoaded: true, questions: Array<ReturnType<typeof normalizeQuestion>>}} ExamPaper
+ * @typedef {Record<string, string | string[]>} ExamAnswers
+ * @typedef {{ok: true, savedAt: string}} SaveAck
+ * @typedef {NonNullable<ReturnType<typeof normalizeAttempt>>} BrowserAttempt
+ * @typedef {{attempt: BrowserAttempt}} SubmissionResult
+ */
+
+class AnswerSaveError extends Error {
+  /** @param {unknown} cause */
+  constructor(cause) {
+    super(cause instanceof Error ? cause.message : 'Could not save answers.', { cause });
+    this.name = 'AnswerSaveError';
+  }
+}
+
 window.BrightAPI = {
   async isReady() {
     return apiAuthenticated();
@@ -74,6 +92,7 @@ window.BrightAPI = {
     return { user: normalizeUser(result.user) };
   },
 
+  /** @returns {Promise<{exams: ExamSummary[]}>} */
   async listExams() {
     await requireBackendAuth();
     const result = await apiRequest('/exams');
@@ -246,6 +265,7 @@ window.BrightAPI = {
     return { attempts: [] };
   },
 
+  /** @param {string} examId @returns {Promise<{exam: ExamPaper, attempt: BrowserAttempt}>} */
   async startAttempt(examId) {
     if (!await apiAuthenticated()) throw new Error('Backend login is required to start this exam.');
     const result = await apiRequest(`/exams/${examId}/start`, { method: 'POST' });
@@ -260,19 +280,29 @@ window.BrightAPI = {
     return { exam, attempt: normalizeAttempt(result.attempt) };
   },
 
+  /** @param {string} attemptId @param {ExamAnswers} answers @returns {Promise<SaveAck>} @throws {AnswerSaveError} */
   async saveAttemptAnswers(attemptId, answers) {
-    if (!await apiAuthenticated()) throw new Error('Backend login is required to save answers.');
-    const payload = answersPayload(answers);
-    if (!payload.length) return { ok: true, savedAt: new Date().toISOString() };
-    return apiRequest(`/attempts/${attemptId}/answers`, {
-      method: 'PATCH',
-      body: { answers: payload }
-    });
+    try {
+      const ack = await apiRequest(`/attempts/${attemptId}/answers`, {
+        method: 'PATCH',
+        body: { answers: answersPayload(answers) }
+      });
+      if (ack?.ok !== true || typeof ack.savedAt !== 'string' || !Number.isFinite(Date.parse(ack.savedAt))) {
+        throw new Error('The server did not acknowledge the answer save.');
+      }
+      return ack;
+    } catch (cause) {
+      throw new AnswerSaveError(cause);
+    }
   },
 
+  /** @param {string} attemptId @returns {Promise<SubmissionResult>} */
   async submitAttempt(attemptId) {
     if (!await apiAuthenticated()) throw new Error('Backend login is required to submit.');
     const result = await apiRequest(`/attempts/${attemptId}/submit`, { method: 'POST' });
+    if (result?.attempt?.id !== attemptId || !['SUBMITTED', 'AUTO_SUBMITTED'].includes(result.attempt.status)) {
+      throw new Error('The server did not confirm submission.');
+    }
     return { attempt: normalizeAttempt(result.attempt) };
   },
 

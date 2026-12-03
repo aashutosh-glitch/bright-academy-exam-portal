@@ -89,6 +89,8 @@ async function startExamAttempt(examId) {
     };
     activeAttempt = result.attempt;
     answers = activeAttempt.answers || {};
+    lastSavedAnswers = JSON.stringify(answers);
+    setSubmitBusy(false);
   } catch(e) {
     if (e.status === 403 && /submitted/i.test(e.message)) {
       await syncAttemptsFromApiIfReady();

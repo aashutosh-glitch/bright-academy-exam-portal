@@ -20,14 +20,13 @@ function startTimer() {
     else if (remaining < 300000) el.classList.add('warning');
     if (remaining <= 0) { clearInterval(timerInterval); autoSubmit(); }
   }
-  tick();
   timerInterval = setInterval(tick, 1000);
+  tick();
 }
 
 let lastSavedAnswers;
 
 function startAutoSave() {
-  lastSavedAnswers = undefined;
   autoSaveInterval = setInterval(() => {
     if (lastSavedAnswers !== JSON.stringify(answers)) saveAnswersToBackend();
     updateProctorSession();
@@ -39,33 +38,32 @@ function queueBackendSave() {
   saveDebounceTimer = setTimeout(() => saveAnswersToBackend(), 700);
 }
 
-async function saveAnswersToBackend() {
-  if (!activeAttempt) {
-    const now = new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-    document.getElementById('lastSaved').textContent = now;
-    return true;
-  }
-  if (saveInFlight) {
-    pendingBackendSave = true;
-    return false;
-  }
-  saveInFlight = true;
-  try {
-    const attemptId = activeAttempt.id;
-    const snapshot = JSON.stringify(answers);
-    const result = await window.BrightAPI.saveAttemptAnswers(attemptId, JSON.parse(snapshot));
-    if (activeAttempt?.id === attemptId) lastSavedAnswers = snapshot;
-    const stamp = result.savedAt ? new Date(result.savedAt) : new Date();
-    document.getElementById('lastSaved').textContent = stamp.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-    return true;
-  } catch(e) {
-    showToast(e.message || 'Could not auto-save answers.', 'error');
-    return false;
-  } finally {
-    saveInFlight = false;
-    if (pendingBackendSave) {
-      pendingBackendSave = false;
-      queueBackendSave();
+let pendingSave = null;
+
+async function flushFinalSave() {
+  if (!activeAttempt) return;
+  const attemptId = activeAttempt.id;
+  while (activeAttempt?.id === attemptId) {
+    if (pendingSave) {
+      await pendingSave;
+      continue;
     }
+    const snapshot = JSON.stringify(answers);
+    if (snapshot === lastSavedAnswers) return;
+    pendingSave = window.BrightAPI.saveAttemptAnswers(attemptId, JSON.parse(snapshot)).then(ack => {
+      if (activeAttempt?.id !== attemptId) return;
+      lastSavedAnswers = snapshot;
+      document.getElementById('lastSaved').textContent = new Date(ack.savedAt).toLocaleTimeString('en-GB');
+    }).finally(() => { pendingSave = null; });
+    await pendingSave;
+  }
+  throw new Error('The active exam changed during the save.');
+}
+
+async function saveAnswersToBackend() {
+  try {
+    await flushFinalSave();
+  } catch (error) {
+    showToast(error.message || 'Could not auto-save answers.', 'error');
   }
 }

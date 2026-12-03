@@ -19,17 +19,28 @@ function confirmSubmit() {
 }
 function closeSubmitModal() { document.getElementById('submitModal').style.display='none'; }
 
+let submitBusy = false;
+
+function setSubmitBusy(busy) {
+  submitBusy = busy;
+  document.getElementById('examModal').inert = busy;
+  document.getElementById('confirmSubmission').disabled = busy;
+}
+
+// The server owns the deadline and locks grading on finalization. Before cutoff,
+// submit only acknowledged answers. A failed request can retry the same attempt.
+// See backend/test/submission.test.js for in-flight edits and rollback.
 async function finalSubmit() {
   closeSubmitModal();
   await doSubmit();
 }
 async function autoSubmit() {
-  stopProctor('auto_submitting');
-  clearInterval(timerInterval); clearInterval(autoSaveInterval);
   await doSubmit();
 }
 
 async function doSubmit() {
+  if (submitBusy) return;
+  setSubmitBusy(true);
   stopProctor('submitted');
   clearInterval(timerInterval); clearInterval(autoSaveInterval);
   clearTimeout(saveDebounceTimer);
@@ -39,16 +50,25 @@ async function doSubmit() {
   let submittedAt = new Date().toISOString();
 
   if (activeAttempt) {
-    await saveAnswersToBackend();
+    const deadlinePassed = () => activeExam.timerEnabled !== false && Date.now() >= activeAttempt.serverEndAt;
     try {
+      if (!deadlinePassed()) await flushFinalSave();
       const result = await window.BrightAPI.submitAttempt(activeAttempt.id);
       activeAttempt = { ...activeAttempt, ...result.attempt };
+      answers = activeAttempt.answers;
       score = activeAttempt.score || 0;
       hashHex = activeAttempt.hash || '';
       submittedAt = activeAttempt.submittedAt ? new Date(activeAttempt.submittedAt).toISOString() : submittedAt;
     } catch(e) {
-      showToast(e.message || 'Could not submit exam.', 'error');
-      initProctor();
+      if (deadlinePassed()) {
+        showToast('Time has expired. Refresh to check your submission status.', 'error');
+      } else {
+        setSubmitBusy(false);
+        initProctor();
+        startAutoSave();
+        startTimer();
+        showToast('Submission was not confirmed. Your answers are still here. Please retry.', 'error');
+      }
       return;
     }
   } else {

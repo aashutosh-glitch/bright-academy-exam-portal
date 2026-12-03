@@ -108,10 +108,9 @@ function questionPayload(question) {
 
 function answersPayload(answers={}) {
   return Object.entries(answers)
-    .filter(([, selected]) => Array.isArray(selected) || Boolean(selected))
     .map(([questionId, selected]) => ({
       questionId,
-      selected: Array.isArray(selected) ? selected : [selected]
+      selected: Array.isArray(selected) ? selected : selected ? [selected] : []
     }));
 }
 

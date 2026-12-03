@@ -14,7 +14,7 @@ test('idle autosave skips acknowledged answers and retries failed edits', async 
     showToast() {}, document: { getElementById: () => ({}) },
     window: { BrightAPI: { async saveAttemptAnswers() {
       if (++writes === 2) throw Error('offline');
-      return {};
+      return { ok: true, savedAt: new Date().toISOString() };
     } } }
   };
   runInNewContext(readFileSync(new URL('../../js/student/timer-autosave.js', import.meta.url), 'utf8'), state);
@@ -24,7 +24,7 @@ test('idle autosave skips acknowledged answers and retries failed edits', async 
   assert.equal(writes, 1);
   assert.equal(heartbeats, 120);
   state.answers.q = ['B'];
-  assert.equal(await state.saveAnswersToBackend(), false);
+  await state.saveAnswersToBackend();
   tick();
   await new Promise(resolve => setImmediate(resolve));
   tick();
