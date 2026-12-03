@@ -25,7 +25,12 @@ jobs:
           cache-dependency-path: backend/package-lock.json
 
       - name: Install
-        run: npm ci
+        shell: bash
+        run: |
+          if ! npm ci --no-audit 2>&1 | tee "$RUNNER_TEMP/npm-install.log"; then
+            grep -Eq 'EIDLETIMEOUT|ETIMEDOUT|ECONNRESET' "$RUNNER_TEMP/npm-install.log" || exit 1
+            npm ci --no-audit
+          fi
 
       - name: Generate Prisma client
         run: npm run prisma:generate
