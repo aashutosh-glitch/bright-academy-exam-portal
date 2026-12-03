@@ -106,11 +106,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 function renderStudentPortal() {
-  renderDashboardStats();
-  renderJoinedGroups();
-  renderDashExams();
-  renderUpcoming();
-  renderResultsPage();
+  const data = getSharedData() || {};
+  renderDashboardStats(data);
+  renderJoinedGroups(data.groups || []);
+  renderDashExams(data);
+  renderUpcoming(data);
+  renderResultsPage(data);
 }
 
 async function logout() {

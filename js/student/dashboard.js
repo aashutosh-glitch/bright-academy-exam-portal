@@ -15,10 +15,9 @@ async function joinExamGroup() {
   }
 }
 
-function renderJoinedGroups() {
+function renderJoinedGroups(groups = getMyGroups()) {
   const el = document.getElementById('joinedGroupList');
   if (!el) return;
-  const groups = getMyGroups();
   if (!groups.length) {
     el.innerHTML = '<span class="joined-group-empty">No secure groups joined yet.</span>';
     const enrolled = document.querySelector('.stat-card-block .stat-card-value');
@@ -35,19 +34,17 @@ function renderJoinedGroups() {
   if (enrolled) enrolled.textContent = groups.filter(group => group.enrollmentStatus !== 'PENDING').length;
 }
 
-function renderDashExams() {
+function renderDashExams({ exams = [], submissions = {} } = getSharedData() || {}) {
   const el = document.getElementById('dashExamList');
-  const upcoming = getExams().filter(e => examIsVisible(e)).slice(0,3);
+  const upcoming = exams.filter(e => examIsVisible(e)).slice(0,3);
   if (!upcoming.length) { el.innerHTML = '<div class="empty-state"><p>No upcoming exams.</p></div>'; return; }
-  const submissions = getSubmissions();
   el.innerHTML = upcoming.map(exam => examCardHTML(exam, submissions)).join('');
 }
 
-function renderUpcoming() {
-  const submissions = getSubmissions();
+function renderUpcoming({ exams = [], submissions = {} } = getSharedData() || {}) {
   const active = [];
   const past = [];
-  for (const exam of getExams()) {
+  for (const exam of exams) {
     const submission = submissions[exam.id]?.[session.userId];
     if (submission || exam.missed) {
       past.push({ exam, time: Date.parse(submission?.submittedAt) || exam.end });
@@ -62,14 +59,14 @@ function renderUpcoming() {
     || '<p class="exam-list-empty">No completed or missed exams yet.</p>';
 }
 
-function renderDashboardStats() {
-  const subs = getSubmissions();
+function renderDashboardStats({ exams = [], submissions = {} } = getSharedData() || {}) {
+  const subs = submissions;
   const mySubs = Object.values(subs).map(examSubs => examSubs[session.userId]).filter(Boolean);
   const scoredSubs = mySubs.filter(sub => typeof sub.score === 'number');
   const avg = scoredSubs.length
     ? (scoredSubs.reduce((sum, sub) => sum + sub.score, 0) / scoredSubs.length).toFixed(0)+'%'
     : '—';
-  const reviewCount = getExams().filter(exam => isReviewAvailable(exam) && subs[exam.id] && subs[exam.id][session.userId]).length;
+  const reviewCount = exams.filter(exam => isReviewAvailable(exam) && subs[exam.id] && subs[exam.id][session.userId]).length;
 
   document.getElementById('dashCompleted').textContent = mySubs.length;
   document.getElementById('dashAvg').textContent = avg;

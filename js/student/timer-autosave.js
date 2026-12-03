@@ -24,9 +24,12 @@ function startTimer() {
   timerInterval = setInterval(tick, 1000);
 }
 
+let lastSavedAnswers;
+
 function startAutoSave() {
+  lastSavedAnswers = undefined;
   autoSaveInterval = setInterval(() => {
-    saveAnswersToBackend();
+    if (lastSavedAnswers !== JSON.stringify(answers)) saveAnswersToBackend();
     updateProctorSession();
   }, 30000);
 }
@@ -48,7 +51,10 @@ async function saveAnswersToBackend() {
   }
   saveInFlight = true;
   try {
-    const result = await window.BrightAPI.saveAttemptAnswers(activeAttempt.id, answers);
+    const attemptId = activeAttempt.id;
+    const snapshot = JSON.stringify(answers);
+    const result = await window.BrightAPI.saveAttemptAnswers(attemptId, JSON.parse(snapshot));
+    if (activeAttempt?.id === attemptId) lastSavedAnswers = snapshot;
     const stamp = result.savedAt ? new Date(result.savedAt) : new Date();
     document.getElementById('lastSaved').textContent = stamp.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
     return true;

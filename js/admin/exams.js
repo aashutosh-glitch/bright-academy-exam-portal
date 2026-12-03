@@ -127,11 +127,9 @@ function syncFolderRows() {
 
 function togglePaperFolder(tile) {
   const open = tile.getAttribute('aria-expanded') === 'false';
-  for (const button of document.querySelectorAll('#examFolderList .folder-tile')) {
-    const selected = open && button === tile;
-    button.setAttribute('aria-expanded', String(selected));
-    document.getElementById(button.getAttribute('aria-controls')).hidden = !selected;
-  }
+  const folderId = tile.dataset.folder;
+  renderExamFolderManager(getData(), open ? folderId : null);
+  document.querySelector(`#examFolderList .folder-tile[data-folder="${CSS.escape(folderId)}"]`)?.focus({ preventScroll: true });
   syncFolderRows();
 }
 
@@ -144,7 +142,7 @@ function paperReviewButton(exam) {
   return `<button type="button" class="btn btn-sm paper-review-button review-${state}" title="Change student review settings" onclick="openReviewControl('${escapeAttr(exam.id)}')">Review ${state}</button>`;
 }
 
-function renderExamFolderManager(data = getData()) {
+function renderExamFolderManager(data = getData(), openFolder) {
   const list = document.getElementById('examFolderList');
   if (!list) return;
   const exams = data.exams || [];
@@ -155,16 +153,18 @@ function renderExamFolderManager(data = getData()) {
     if (!papersByFolder.has(folderId)) papersByFolder.set(folderId, []);
     papersByFolder.get(folderId).push(exam);
   }
-  const unfiledOptions = (papersByFolder.get('') || [])
+  if (openFolder === undefined) openFolder = list.querySelector('.folder-tile[aria-expanded="true"]')?.dataset.folder;
+  const unfiledOptions = (openFolder ? papersByFolder.get('') || [] : [])
     .map(exam => `<option value="${escapeAttr(exam.id)}">${escapeHTML(exam.title)}</option>`).join('');
-  const expanded = new Set(Array.from(list.querySelectorAll('.folder-tile[aria-expanded="true"]'), item => item.dataset.folder));
   list.innerHTML = [{ id: '', name: 'Unfiled' }, ...folders].map(folder => {
     const id = escapeAttr(folder.id);
     const papers = papersByFolder.get(folder.id) || [];
+    const open = openFolder === folder.id;
+    const tile = `<button type="button" class="folder-tile exam-folder-shortcut" data-folder="${id}" aria-controls="papers-${id}" aria-expanded="${open}" onclick="togglePaperFolder(this)"><strong>${escapeHTML(folder.name)}</strong><small>${papers.length} ${papers.length === 1 ? 'paper' : 'papers'}</small></button>`;
+    const panel = `<div id="papers-${id}" class="paper-folder-body folder-panel" data-folder="${id}" ${open ? '' : 'hidden'}>`;
+    if (!open) return tile + panel + '</div>';
     const filtered = papers.filter(paper => matchesPaperFilters(folder.id, paper)).sort(newestPaper);
-    const open = expanded.has(folder.id);
-    return `<button type="button" class="folder-tile exam-folder-shortcut" data-folder="${id}" aria-controls="papers-${id}" aria-expanded="${open}" onclick="togglePaperFolder(this)"><strong>${escapeHTML(folder.name)}</strong><small>${papers.length} ${papers.length === 1 ? 'paper' : 'papers'}</small></button>
-      <div id="papers-${id}" class="paper-folder-body folder-panel" data-folder="${id}" ${open ? '' : 'hidden'}>
+    return `${tile}${panel}
         ${paperTabs(folder.id, papers)}
         ${filtered.map(exam => `<div class="paper-folder-row filed-paper" data-paper-id="${escapeAttr(exam.id)}"><div class="paper-title-review">${paperGrip(exam)}${paperReviewButton(exam)}</div><button class="btn btn-outline btn-sm" onclick="addQuestionsForExam('${escapeAttr(exam.id)}')">Add questions</button><button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${escapeAttr(exam.id)}')">View questions</button>${id ? `<button class="btn btn-ghost btn-sm" onclick="filePaper('${escapeAttr(exam.id)}', null)">Unfile</button>` : ''}</div>`).join('') || (papers.length ? '<p class="muted-note">No papers with this status.</p>' : '<p class="muted-note">Add a paper to start organizing its questions.</p>')}
         <div class="paper-folder-row"><button class="btn btn-primary btn-sm" onclick="openExamModal(); document.getElementById('newExamFolder').value='${id}'">New paper</button>

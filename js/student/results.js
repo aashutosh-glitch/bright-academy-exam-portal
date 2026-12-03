@@ -4,14 +4,13 @@ function dashboardScoreText(score, exam) {
   return `${marks}/${examTotalMarks(exam)} (${Number(score || 0).toFixed(1)}%)`;
 }
 
-function renderResultsPage() {
+function renderResultsPage({ exams = [], submissions = {} } = getSharedData() || {}) {
   const tbody = document.getElementById('resultsTableBody');
   if (!tbody) return;
-  const subs = getSubmissions();
+  const subs = submissions;
   const myKey = session.userId;
-  const allExams = getExams();
   const myResults = [];
-  allExams.forEach(exam => {
+  exams.forEach(exam => {
     if (subs[exam.id] && subs[exam.id][myKey]) {
       myResults.push({ exam, sub: subs[exam.id][myKey] });
     } else if (exam.missed) {

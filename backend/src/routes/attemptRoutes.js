@@ -297,7 +297,13 @@ export async function registerAttemptRoutes(app, opts={}) {
     const body = validate(answerSaveSchema, request.body);
     const attempt = await prisma.examAttempt.findUnique({
       where: { id: request.params.attemptId },
-      include: { exam: { include: { questions: true } } }
+      include: { exam: { select: {
+        timerEnabled: true,
+        questions: {
+          where: { id: { in: body.answers.map(answer => answer.questionId) } },
+          select: { id: true, type: true, options: true }
+        }
+      } } }
     });
     if (!attempt || attempt.userId !== request.auth.user.id) throw notFound('Attempt not found');
     if (!['STARTED', 'IN_PROGRESS'].includes(attempt.status)) throw forbidden('Attempt is locked');
@@ -329,10 +335,7 @@ export async function registerAttemptRoutes(app, opts={}) {
     assertStudent(request);
     const attempt = await prisma.examAttempt.findUnique({
       where: { id: request.params.attemptId },
-      include: {
-        answers: true,
-        exam: { include: { questions: true } }
-      }
+      include: { exam: { select: { timerEnabled: true } } }
     });
     if (!attempt || attempt.userId !== request.auth.user.id) throw notFound('Attempt not found');
     const now = new Date();
