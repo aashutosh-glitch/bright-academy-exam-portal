@@ -14,8 +14,8 @@ PAGES = {
     "index.html": [
         "login/document.html",
         "login/brand-panel.html",
-        "login/authentication.html",
-        "login/verification-shell.html",
+        "login/sign-in.html",
+        "login/create-account.html",
         "login/scripts.html",
     ],
     "admin.html": [
@@ -29,6 +29,7 @@ PAGES = {
         "admin/pages/grades.html",
         "admin/pages/audit.html",
         "admin/pages/branding.html",
+        "shared/portal-end.html",
         "admin/modals/profile.html",
         "admin/modals/exam-editor.html",
         "admin/modals/access-groups.html",
@@ -40,10 +41,15 @@ PAGES = {
     ],
     "student.html": [
         "student/document.html",
-        "student/portal.html",
+        "student/shell.html",
+        "student/pages/dashboard.html",
+        "student/pages/exams.html",
+        "student/pages/results.html",
+        "shared/portal-end.html",
         "student/exam/runner.html",
         "student/exam/instructions.html",
         "student/exam/dialogs.html",
+        "student/profile.html",
         "student/review.html",
         "student/scripts.html",
     ],
@@ -83,13 +89,12 @@ def main():
     for output, parts in PAGES.items():
         rendered = assemble(parts)
         destination = ROOT / output
-        if args.check:
-            if not destination.exists() or destination.read_text() != rendered:
-                stale.append(output)
-            else:
-                print(f"OK {output}")
+        if destination.exists() and destination.read_bytes() == rendered.encode("utf-8"):
+            print(f"OK {output}")
+        elif args.check:
+            stale.append(output)
         else:
-            destination.write_text(rendered)
+            destination.write_text(rendered, encoding="utf-8")
             print(f"Built {output}")
 
     if stale:

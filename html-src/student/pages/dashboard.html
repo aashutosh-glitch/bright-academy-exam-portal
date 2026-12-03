@@ -1,0 +1,33 @@
+    <!-- DASHBOARD -->
+    <div id="page-dashboard">
+      <div class="page-header">
+        <div><div class="page-title">Dashboard</div><p class="muted-note" id="welcomeLine">Welcome back</p></div>
+      </div>
+      <div class="page-body">
+        <div class="stats-grid">
+          <div class="stat-card-block stat-accent-red"><div class="stat-card-label">Enrolled</div><div class="stat-card-value">3</div><div class="stat-card-sub">This semester</div></div>
+          <div class="stat-card-block stat-accent-green"><div class="stat-card-label">Completed</div><div class="stat-card-value" id="dashCompleted">0</div><div class="stat-card-sub">Submitted</div></div>
+          <div class="stat-card-block stat-accent-amber"><div class="stat-card-label">Avg Score</div><div class="stat-card-value" id="dashAvg">—</div><div class="stat-card-sub">Across graded</div></div>
+          <div class="stat-card-block stat-accent-grey"><div class="stat-card-label">Reviews</div><div class="stat-card-value" id="dashReviews">0</div><div class="stat-card-sub">Available to review</div></div>
+        </div>
+        <div class="join-group-card">
+          <div>
+            <div class="section-title">Join exam group</div>
+            <p class="muted-note">Enter the code shared by your teacher. Access works only when your Gmail is on the allowed list.</p>
+          </div>
+          <div class="join-group-form">
+            <label class="input-label" for="studentAccessCode">Access code</label>
+            <input class="input-field" id="studentAccessCode" placeholder="Access code">
+            <button class="btn btn-primary btn-sm" onclick="joinExamGroup()">Join</button>
+          </div>
+          <div class="joined-group-list" id="joinedGroupList"></div>
+        </div>
+        <div class="card card-spaced">
+          <div class="card-section-head-row">
+            <div class="section-title">Your exams</div>
+          </div>
+          <div id="dashExamList" class="dashboard-exam-list"></div>
+        </div>
+      </div>
+    </div>
+

@@ -1,4 +1,4 @@
-"""Regression tests for stylesheet discovery in the static HTML build."""
+"""Regression tests for the static HTML build."""
 
 from pathlib import Path
 import runpy
@@ -7,7 +7,19 @@ import unittest
 from unittest.mock import patch
 
 
-stylesheet_links = runpy.run_path(str(Path(__file__).with_name("build-html.py")))["stylesheet_links"]
+build = runpy.run_path(str(Path(__file__).with_name("build-html.py")))
+stylesheet_links = build["stylesheet_links"]
+
+
+class PageManifestTest(unittest.TestCase):
+    def test_all_fragments_are_used_and_each_page_includes_a_fragment_once(self):
+        sources = build["SOURCES"]
+        fragments = {path.relative_to(sources).as_posix() for path in sources.rglob("*.html")}
+        included = set()
+        for page, parts in build["PAGES"].items():
+            self.assertEqual(len(parts), len(set(parts)), page)
+            included.update(parts)
+        self.assertEqual(included, fragments)
 
 
 class StylesheetLinksTest(unittest.TestCase):
