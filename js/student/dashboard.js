@@ -1,22 +1,4 @@
 // ===================== DASHBOARD =====================
-function getExams() { return (getSharedData()||{}).exams||[]; }
-function getSubmissions() { return (getSharedData()||{}).submissions||{}; }
-function getMyGroups() { return (getSharedData()||{}).groups||[]; }
-
-async function syncMyGroupsFromApiIfReady() {
-  try {
-    if (!await window.BrightAPI.isReady()) return false;
-    const result = await window.BrightAPI.listMyGroups();
-    const data = getSharedData() || {};
-    data.groups = result.groups || [];
-    saveSharedData(data);
-    return true;
-  } catch(e) {
-    showToast(e.message || 'Could not load exam groups.', 'error');
-    return false;
-  }
-}
-
 async function joinExamGroup() {
   const input = document.getElementById('studentAccessCode');
   const accessCode = input?.value.trim();
@@ -53,65 +35,12 @@ function renderJoinedGroups() {
   if (enrolled) enrolled.textContent = groups.filter(group => group.enrollmentStatus !== 'PENDING').length;
 }
 
-async function syncExamsFromApiIfReady() {
-  try {
-    if (!await window.BrightAPI.isReady()) return false;
-    const result = await window.BrightAPI.listExams();
-    const data = getSharedData() || {};
-    data.exams = result.exams || [];
-    saveSharedData(data);
-    return true;
-  } catch(e) {
-    showToast(e.message || 'Could not load exams from backend.', 'error');
-    return false;
-  }
-}
-
-async function syncAttemptsFromApiIfReady() {
-  try {
-    if (!await window.BrightAPI.isReady()) return false;
-    const result = await window.BrightAPI.listMyAttempts();
-    const attempts = result.attempts || [];
-    const data = getSharedData() || {};
-    if (!data.submissions) data.submissions = {};
-    if (!data.exams) data.exams = [];
-    data.activeAttempts = Object.fromEntries(attempts.filter(attempt => ['started', 'in_progress'].includes(attempt.status)).map(attempt => [attempt.examId, attempt]));
-
-    attempts.forEach(attempt => {
-      if (!attempt.examId || !['submitted', 'auto_submitted'].includes(attempt.status)) return;
-      if (attempt.exam && !data.exams.some(exam => exam.id === attempt.exam.id)) {
-        data.exams.push({
-          ...attempt.exam,
-          questions: attempt.exam.questions || [],
-          questionCount: attempt.exam.questionCount || (attempt.exam.questions || []).length
-        });
-      }
-      if (!data.submissions[attempt.examId]) data.submissions[attempt.examId] = {};
-      data.submissions[attempt.examId][session.userId] = {
-        id: attempt.id,
-        userId: session.userId,
-        examId: attempt.examId,
-        answers: attempt.answers || {},
-        submittedAt: attempt.submittedAt ? new Date(attempt.submittedAt).toISOString() : new Date().toISOString(),
-        violations: attempt.violations || 0,
-        score: attempt.score,
-        hash: attempt.hash || '',
-        studentName: session.name
-      };
-    });
-    saveSharedData(data);
-    return true;
-  } catch(e) {
-    showToast(e.message || 'Could not load attempts from backend.', 'error');
-    return false;
-  }
-}
-
 function renderDashExams() {
   const el = document.getElementById('dashExamList');
   const upcoming = getExams().filter(e => examIsVisible(e)).slice(0,3);
   if (!upcoming.length) { el.innerHTML = '<div class="empty-state"><p>No upcoming exams.</p></div>'; return; }
-  el.innerHTML = upcoming.map(e => examCardHTML(e)).join('');
+  const submissions = getSubmissions();
+  el.innerHTML = upcoming.map(exam => examCardHTML(exam, submissions)).join('');
 }
 
 function renderUpcoming() {
@@ -147,60 +76,7 @@ function renderDashboardStats() {
   document.getElementById('dashReviews').textContent = reviewCount;
 }
 
-function dashboardTotalMarks(exam) {
-  return Number(exam?.totalMarks || 100);
-}
-
-function dashboardPassPercent(exam) {
-  const total = dashboardTotalMarks(exam);
-  return total ? (Number(exam?.passMarks || 40) / total) * 100 : 40;
-}
-
-function dashboardScoreText(score, exam) {
-  if (score === null || score === undefined) return '—';
-  const marks = ((Number(score || 0) / 100) * dashboardTotalMarks(exam)).toFixed(1);
-  return `${marks}/${dashboardTotalMarks(exam)} (${Number(score || 0).toFixed(1)}%)`;
-}
-
-function renderResultsPage() {
-  const tbody = document.getElementById('resultsTableBody');
-  if (!tbody) return;
-  const subs = getSubmissions();
-  const myKey = session.userId;
-  const allExams = getExams();
-  const myResults = [];
-  allExams.forEach(exam => {
-    if (subs[exam.id] && subs[exam.id][myKey]) {
-      myResults.push({ exam, sub: subs[exam.id][myKey] });
-    } else if (exam.missed) {
-      myResults.push({ exam });
-    }
-  });
-  if (!myResults.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="table-empty-lg">No completed exams yet.</td></tr>';
-    return;
-  }
-  tbody.innerHTML = myResults.map(({ exam, sub }) => {
-    if (!sub) return `<tr><td><strong>${escapeHTML(exam.title)}</strong></td><td>${escapeHTML(exam.subject)}</td><td>—</td><td>—</td><td><span class="badge badge-amber">Missed</span></td><td>—</td></tr>`;
-    const resultLabel = Number(sub.score || 0) >= dashboardPassPercent(exam) ? 'Pass' : 'Fail';
-    const badgeCls = resultLabel === 'Pass' ? 'badge-green' : 'badge-red';
-    const canReview = isReviewAvailable(exam);
-    return `<tr>
-      <td><strong>${exam.title}</strong></td>
-      <td>${exam.subject}</td>
-      <td>${new Date(sub.submittedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</td>
-      <td><strong>${dashboardScoreText(sub.score, exam)}</strong></td>
-      <td><span class="badge ${badgeCls} badge-dot">${resultLabel}</span></td>
-      <td>
-        ${canReview
-          ? `<button class="btn btn-outline btn-sm" onclick="openReview('${exam.id}')">Review paper</button>`
-          : `<span class="review-unavailable">Review pending</span>`}
-      </td>
-    </tr>`;
-  }).join('');
-}
-
-function examCardHTML(exam, subs = getSubmissions()) {
+function examCardHTML(exam, subs) {
   const now = Date.now();
   const questions = Array.isArray(exam.questions) ? exam.questions : [];
   const questionCount = questions.length || Number(exam.questionCount || 0);
@@ -221,7 +97,7 @@ function examCardHTML(exam, subs = getSubmissions()) {
   } else if ((live || untimed) && questionCount > 0) {
     actionBtn = `<button class="btn btn-primary btn-sm" onclick="startExam('${exam.id}')">Enter exam</button>`;
   } else {
-    actionBtn = `<button class="btn btn-outline btn-sm" disabled>${live?'No questions':'Not yet open'}</button>`;
+    actionBtn = `<button class="btn btn-outline btn-sm" disabled>${live || untimed ? 'No questions' : 'Not yet open'}</button>`;
   }
 
   return `<div class="exam-card">

@@ -124,10 +124,6 @@ function adminReviewVideoHTML(value) {
   return `<a class="answer-video-link" href="${escapeHTML(value)}" target="_blank" rel="noopener">Open video explanation</a>`;
 }
 
-function answerOptionEntries(options={}) {
-  return Object.fromEntries(Object.entries(options || {}).filter(([key]) => !String(key).startsWith('__')));
-}
-
 function questionContentTablesHTML(question={}, answers=[]) {
   const tables = Array.isArray(question.options?.__contentTables) ? question.options.__contentTables : [];
   if (!tables.length) return '';

@@ -213,10 +213,6 @@ function reviewQuestionCardHTML(q, i, sub) {
     </div>`;
 }
 
-function answerOptionEntries(options={}) {
-  return Object.fromEntries(Object.entries(options || {}).filter(([key]) => !String(key).startsWith('__')));
-}
-
 function tableQuestionIsCorrect(question, answers) {
   const cells = (question.options?.__contentTables || []).flatMap(table => (table.answerCells || []).map(cell => ({ ...cell, tableId: table.id })));
   const responses = new Map(answers.map(item => {
@@ -349,14 +345,6 @@ function closeReview() {
   if (typeof stopReviewProctor === 'function') stopReviewProctor();
   window.reviewState = { exam: null, sub: null, questions: [], index: 0 };
   document.getElementById('reviewShell').style.display='none';
-}
-
-function escapeHTML(value) {
-  return String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-}
-
-function escapeAttr(value) {
-  return escapeHTML(value);
 }
 
 function reviewVideoHTML(url) {

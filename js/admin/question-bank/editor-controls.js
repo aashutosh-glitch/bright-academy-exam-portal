@@ -56,10 +56,6 @@ function questionReviewMediaTemplate(draftId, imageValue='', videoValue='') {
   </div>`;
 }
 
-function escapeAttr(value) {
-  return String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-}
-
 function handleQuestionImageDrop(event, draftId, field) {
   event.preventDefault();
   event.currentTarget.classList.remove('drag-over');

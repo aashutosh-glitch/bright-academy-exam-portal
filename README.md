@@ -9,6 +9,7 @@ Secure examination portal with a static frontend and a Node/Fastify backend.
 - `scripts/build-html.py`: assembles the source fragments into the root pages
 - `js/frontend-config.js`: frontend API URL configuration
 - `js/api/`: frontend API bridge, CSRF handling, payload builders, and response normalizers
+- `js/shared/portal-format.js` contains the text and question-option formatters used by both portals.
 - `js/login/`: sign-in, account creation, login UI, and auto-redirect logic
 - `js/admin/`: dashboard, exams, proctoring, grade reports, audit, branding, profile, and UI logic
 - `js/admin/attempt-review.js`: detailed review of a student's submitted attempt
@@ -16,7 +17,7 @@ Secure examination portal with a static frontend and a Node/Fastify backend.
 - `js/admin/users/`: registry, student sections, user management, and bulk import
 - `js/student/`: dashboard, profile, proctoring, grading, submission, and review logic
 - `js/student/exam/`: shared exam state, pre-exam entry flow, and active question runner
-- `js/student/`: student dashboard, exam runner, autosave, proctoring, submission, and review logic
+- `js/student/data.js` synchronizes exams, memberships and attempts. `js/student/results.js` renders the results page.
 - `css/common/shared.css`: shared CSS index file
 - `css/common/foundation/`: design tokens, reset, and base typography
 - `css/common/components/`: reusable buttons, forms, tables, modals, profile, and feedback styles

@@ -113,7 +113,7 @@ function attemptResultShape(attempt) {
       startAt: attempt.exam.startAt,
       endAt: attempt.exam.endAt,
       reviewEnabled: attempt.exam.reviewEnabled,
-      questionCount: attempt.exam.questions.length
+      questionCount: attempt.exam._count.questions
     }
   };
 }
@@ -182,7 +182,7 @@ export async function registerAttemptRoutes(app, opts={}) {
       where: { userId: request.auth.user.id },
       include: {
         answers: true,
-        exam: { include: { questions: true } }
+        exam: { include: { _count: { select: { questions: true } } } }
       },
       orderBy: { updatedAt: 'desc' }
     });

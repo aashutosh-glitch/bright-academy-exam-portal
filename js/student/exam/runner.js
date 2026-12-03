@@ -153,10 +153,6 @@ function normalizeStudentQuestionType(type) {
   return value === 'true-false' ? 'true_false' : value;
 }
 
-function answerOptionEntries(options={}) {
-  return Object.fromEntries(Object.entries(options || {}).filter(([key]) => !String(key).startsWith('__')));
-}
-
 function questionContentTables(question={}) {
   return Array.isArray(question.options?.__contentTables) ? question.options.__contentTables : [];
 }

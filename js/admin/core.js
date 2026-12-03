@@ -139,18 +139,6 @@ function initFormEnterFlow() {
 function goDashboard() {
   showPage('dashboard', document.querySelector('.nav-item'));
 }
-function escapeHTML(value) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-}
-
-function formatQuestionText(value) {
-  return escapeHTML(value).replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
-}
-
-function escapeAttr(value) {
-  return escapeHTML(value);
-}
-
 function getData() { return getSharedData() || {}; }
 function getExams() { return getData().exams || []; }
 function getExamFolders() { return getData().examFolders || []; }

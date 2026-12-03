@@ -104,10 +104,6 @@ function questionContentTables(questionOrOptions={}) {
     .filter(table => table.columns.length && table.rows.length);
 }
 
-function answerOptionEntries(options={}) {
-  return Object.fromEntries(Object.entries(options || {}).filter(([key]) => !String(key).startsWith('__')));
-}
-
 function attachContentTables(options={}, tables=[]) {
   const cleanOptions = answerOptionEntries(options);
   return tables.length ? { ...cleanOptions, __contentTables: tables } : cleanOptions;

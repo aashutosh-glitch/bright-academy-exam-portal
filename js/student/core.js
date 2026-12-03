@@ -136,14 +136,3 @@ async function showPage(id, el) {
 function goDashboard() {
   showPage('dashboard', document.querySelector('.nav-item'));
 }
-function escapeAttr(value) {
-  return String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-}
-function escapeHTML(value) {
-  return escapeAttr(value);
-}
-
-function formatQuestionText(value) {
-  return escapeHTML(value).replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
-}
-
