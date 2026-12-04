@@ -214,7 +214,9 @@ async function resetManagedPassword(id) {
   }, { busyText: 'Resetting...' });
 }
 
-async function forceLogout(id,name) {
+async function forceLogout(id) {
+  const name = userById(id)?.name;
+  if (!name) return;
   return runAdminActionOnce(`user:logout:${id}`, async () => {
     if(!confirm(`Force logout ${name}?`)) return;
     try {

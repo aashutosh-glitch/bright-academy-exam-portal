@@ -48,6 +48,7 @@ Edit `.env.production`:
 - Set `REDIS_URL` to the production Redis URL.
 - Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` for Gmail SMTP. Create an app password on the sender Google account; do not use its normal password or commit the app password.
 - Set seed passwords only for initial bootstrap, then rotate them.
+- Provision the initial administrator with the deployment seed. Public teacher requests always require approval by an existing administrator.
 
 For `deploy/docker-compose.production.yml`, export database container secrets before starting:
 
@@ -82,13 +83,15 @@ Proxy rules:
 - `/api/*` -> backend `http://127.0.0.1:4000`
 - `/health` -> backend `http://127.0.0.1:4000/health`
 - `/ws/proctor` -> backend WebSocket endpoint
-- static frontend files -> document root containing `index.html`, `admin.html`, `student.html`
+- static frontend files -> a separate document root with only the three portal HTML pages, `css/`, `js/`, public logos and `robots.txt`
 
 Required proxy headers:
 
 - `Host`
 - `X-Forwarded-For`
 - `X-Forwarded-Proto`
+
+Set `TRUSTED_PROXIES` to the IP addresses or narrow CIDRs of the controlled proxies that can reach the API. The public edge must replace client-supplied forwarding headers before adding its own. Omit `TRUSTED_PROXIES` when clients connect directly to the API.
 
 ## 6. Routine Deploy
 

@@ -40,6 +40,7 @@ export const env = {
   redisUrl: required('REDIS_URL', 'redis://localhost:6379'),
   frontendOrigin: frontendOrigins[0],
   frontendOrigins,
+  trustedProxies: (process.env.TRUSTED_PROXIES || '').split(',').map(value => value.trim()).filter(Boolean),
   sessionCookieName: required('SESSION_COOKIE_NAME', 'ba_session'),
   sessionSecret,
   sessionTtlSeconds: numberEnv('SESSION_TTL_SECONDS', '28800'),

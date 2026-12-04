@@ -42,7 +42,7 @@ python3 scripts/build-html.py --check
 The root HTML pages remain the files served locally and in production.
 
 ```bash
-python3 -m http.server 8790
+PORT=8790 node server.js
 ```
 
 Open:

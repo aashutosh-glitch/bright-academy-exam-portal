@@ -70,20 +70,7 @@ export async function registerAuthRoutes(app, opts={}) {
     return { sections };
   });
 
-  app.get(`${opts.prefix}/bootstrap-status`, async () => {
-    const activeAdminCount = await prisma.user.count({
-      where: {
-        role: { in: ['ADMIN', 'SUPER_ADMIN'] },
-        status: 'ACTIVE'
-      }
-    });
-    return {
-      initialAdminRequired: activeAdminCount === 0,
-      activeAdminCount
-    };
-  });
-
-  app.post(`${opts.prefix}/register`, { config: { rateLimit: authRateLimit } }, async (request, reply) => {
+  app.post(`${opts.prefix}/register`, { config: { rateLimit: authRateLimit } }, async (request) => {
     const body = validate(registerSchema, request.body);
     try { assertStrongPassword(body.password); } catch (error) { throw badRequest(error.message); }
     const email = assertGmailEmail(body.email);
@@ -98,49 +85,35 @@ export async function registerAuthRoutes(app, opts={}) {
     }
     const passwordHash = await hashPassword(body.password);
 
-    const registration = await prisma.$transaction(async tx => {
-      if (isTeacherRequest) await tx.$queryRaw`SELECT 1 WHERE pg_advisory_xact_lock(485021, 1) IS NULL`;
-      const activeAdminCount = isTeacherRequest
-        ? await tx.user.count({
-          where: {
-            role: { in: ['ADMIN', 'SUPER_ADMIN'] },
-            status: 'ACTIVE'
-          }
-        })
-        : 0;
-      const shouldBootstrapAdmin = isTeacherRequest && activeAdminCount === 0;
-      const createdUser = await tx.user.create({
-        data: {
-          email,
-          name: body.name,
-          role: shouldBootstrapAdmin ? 'ADMIN' : body.role,
-          status: shouldBootstrapAdmin ? 'ACTIVE' : 'PENDING',
-          passwordHash,
-          studentProfile: body.role === 'STUDENT' ? { create: {
-            studentSectionId: body.profile?.studentSectionId || null,
-            className: body.profile?.className,
-            section: body.profile?.section,
-            phone: body.profile?.phone,
-            guardian: body.profile?.guardian,
-            address: body.profile?.address
-          } } : undefined,
-          teacherProfile: isTeacherRequest ? { create: {
-            department: body.profile?.department,
-            phone: body.profile?.phone
-          } } : undefined
-        },
-        include: { studentProfile: { include: { studentSection: true } }, teacherProfile: true }
-      });
-      return { user: createdUser, bootstrapAdmin: shouldBootstrapAdmin };
+    const user = await prisma.user.create({
+      data: {
+        email,
+        name: body.name,
+        role: body.role,
+        status: 'PENDING',
+        passwordHash,
+        studentProfile: body.role === 'STUDENT' ? { create: {
+          studentSectionId: body.profile?.studentSectionId || null,
+          className: body.profile?.className,
+          section: body.profile?.section,
+          phone: body.profile?.phone,
+          guardian: body.profile?.guardian,
+          address: body.profile?.address
+        } } : undefined,
+        teacherProfile: isTeacherRequest ? { create: {
+          department: body.profile?.department,
+          phone: body.profile?.phone
+        } } : undefined
+      },
+      include: { studentProfile: { include: { studentSection: true } }, teacherProfile: true }
     }).catch(error => {
       if (error.code === 'P2002') throw badRequest('Email is already registered');
       throw error;
     });
-    const { user, bootstrapAdmin } = registration;
 
     await audit({
       actorId: user.id,
-      action: bootstrapAdmin ? 'INITIAL_ADMIN_CREATED' : isTeacherRequest ? 'TEACHER_REQUESTED' : 'USER_REGISTERED',
+      action: isTeacherRequest ? 'TEACHER_REQUESTED' : 'USER_REGISTERED',
       entityType: 'User',
       entityId: user.id,
       request
@@ -153,19 +126,10 @@ export async function registerAuthRoutes(app, opts={}) {
         message: 'A verification code was sent to your Gmail address. It expires in 10 minutes.'
       };
     }
-    if (isTeacherRequest && !bootstrapAdmin) {
-      return {
-        pending: true,
-        message: 'Teacher account request submitted. An administrator must approve it before sign in.',
-        user: publicUser(user)
-      };
-    }
-    const session = await createSession({ userId: user.id, request });
-    setSessionCookie(reply, session.rawToken, session.expiresAt);
     return {
-      user: publicUser(user),
-      bootstrapAdmin,
-      message: bootstrapAdmin ? 'Initial administrator account created.' : undefined
+      pending: true,
+      message: 'Teacher account request submitted. An administrator must approve it before sign in.',
+      user: publicUser(user)
     };
   });
 

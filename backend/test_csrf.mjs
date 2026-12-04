@@ -25,7 +25,6 @@ const CSRF_EXEMPT_PATHS = new Set([
   '/api/auth/register',
   '/api/auth/csrf',
   '/api/auth/logout',
-  '/api/auth/bootstrap-status',
   '/api/auth/student-sections',
   '/api/branding',
   '/api/health'

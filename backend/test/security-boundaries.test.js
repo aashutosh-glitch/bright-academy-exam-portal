@@ -84,3 +84,82 @@ test('email changes bind mailbox proof to the session and destination before upd
   await assert.rejects(save({ ...request, auth: { user, session: { id: 'other' } } }));
   assert.equal((await save(request)).user.email, 'new@gmail.com');
 });
+
+test('public teacher signup always creates a pending teacher, including on an empty installation', async t => {
+  const { registerAuthRoutes } = await import('../src/routes/authRoutes.js');
+  let register;
+  await registerAuthRoutes({ get() {}, post(path, options, fn) {
+    if (path === '/auth/register') register = fn;
+  } }, { prefix: '/auth' });
+  const create = async ({ data }) => {
+    assert.equal(data.role, 'TEACHER');
+    assert.equal(data.status, 'PENDING');
+    return { ...data, id: 'new-teacher' };
+  };
+  mockQuery(t, prisma.user, 'findUnique', async () => null);
+  mockQuery(t, prisma.user, 'create', create);
+  mockQuery(t, prisma, '$transaction', async callback => callback({
+    $queryRaw: async () => [],
+    user: { count: async () => 0, create }
+  }));
+  mockQuery(t, prisma.auditLog, 'create', async () => ({}));
+  const result = await register({ body: {
+    role: 'TEACHER', name: 'New Teacher', email: 'newteacher@gmail.com', password: 'Teacher-Signup-42!'
+  } });
+  assert.equal(result.pending, true);
+  assert.equal(result.user.role, 'TEACHER');
+});
+
+test('student review waits for a timed exam to end and stays available for practice exams', async t => {
+  const { registerReviewRoutes } = await import('../src/routes/reviewRoutes.js');
+  let review;
+  await registerReviewRoutes({ get(path, options, fn) { review = fn; }, patch() {} }, { prefix: '/api' });
+  const exam = { id: 'q', reviewEnabled: true, timerEnabled: true, endAt: new Date(Date.now() + 60000), questions: [] };
+  mockQuery(t, prisma.exam, 'findUnique', async () => exam);
+  mockQuery(t, prisma.examAttempt, 'findMany', async () => []);
+  mockQuery(t, prisma.examAttempt, 'findUnique', async () => ({ status: 'SUBMITTED' }));
+  const request = { auth: { user: { id: 's', role: 'STUDENT' } }, params: { examId: exam.id } };
+  await assert.rejects(review(request), /exam closes/);
+  exam.endAt = new Date(0);
+  assert.equal((await review(request)).exam.id, exam.id);
+  exam.timerEnabled = false;
+  exam.endAt = new Date(Date.now() + 60000);
+  assert.equal((await review(request)).exam.id, exam.id);
+});
+
+test('an attempt that finishes during resume stays locked', async t => {
+  const { registerAttemptRoutes } = await import('../src/routes/attemptRoutes.js');
+  let resume;
+  await registerAttemptRoutes({ get() {}, patch() {}, post(path, options, fn) {
+    if (path === '/api/exams/:examId/start') resume = fn;
+  } }, { prefix: '/api' });
+  mockQuery(t, prisma.exam, 'findUnique', async () => ({
+    id: 'e', status: 'PUBLISHED', timerEnabled: true, startAt: new Date(0),
+    endAt: new Date(Date.now() + 60000), questions: [{ id: 'q' }]
+  }));
+  mockQuery(t, prisma.examAttempt, 'findUnique', async () => ({
+    id: 'a', status: 'IN_PROGRESS', serverEndAt: new Date(Date.now() + 60000)
+  }));
+  mockQuery(t, prisma.examAttempt, 'update', async ({ where }) => {
+    assert.deepEqual(where.status.in, ['STARTED', 'IN_PROGRESS']);
+    assert.ok(where.serverEndAt.gt instanceof Date);
+    throw Object.assign(new Error(), { code: 'P2025' });
+  });
+  await assert.rejects(resume({ auth: { user: { id: 's', role: 'STUDENT' } }, params: { examId: 'e' } }), /Attempt is locked/);
+});
+
+test('exam edits require permission to assign an access group', async t => {
+  const { registerExamRoutes } = await import('../src/routes/examRoutes.js');
+  let update;
+  await registerExamRoutes({ get() {}, post() {}, delete() {}, patch(path, options, fn) { update = fn; } }, { prefix: '/exams' });
+  const startAt = new Date();
+  const endAt = new Date(startAt.getTime() + 3600000);
+  mockQuery(t, prisma.exam, 'findUnique', async () => ({
+    id: 'e', createdById: 'teacher', startAt, endAt, timerEnabled: false, totalMarks: 100, passMarks: 40
+  }));
+  mockQuery(t, prisma.examGroup, 'findUnique', async () => ({ id: 'g', createdById: 'other-teacher' }));
+  mockQuery(t, prisma.exam, 'update', () => { assert.fail('Unauthorized exam was updated'); });
+  await assert.rejects(update({
+    auth: { user: { id: 'teacher', role: 'TEACHER' } }, params: { id: 'e' }, body: { groupId: 'g' }
+  }), /Insufficient permissions/);
+});

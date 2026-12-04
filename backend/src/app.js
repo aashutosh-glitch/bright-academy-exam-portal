@@ -37,7 +37,7 @@ export async function buildApp() { console.log("DEBUG: buildApp started");
       redact: ['req.headers.authorization', 'req.headers.cookie', 'req.cookies.*', 'req.body.password', 'req.body.mfaCode', 'req.body.currentPassword', 'req.body.newPassword']
     },
     bodyLimit: env.maxRequestBodyBytes,
-    trustProxy: env.nodeEnv === 'production',
+    trustProxy: env.trustedProxies.length > 0 && env.trustedProxies,
     genReqId: () => crypto.randomUUID()
   });
 

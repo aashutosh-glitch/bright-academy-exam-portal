@@ -9,7 +9,9 @@ const path = require('path');
 const zlib = require('zlib');
 
 const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || '127.0.0.1';
 const ROOT = __dirname;
+const PAGES = new Set(['index.html', 'admin.html', 'student.html', 'logo.png', 'logo 2.png', 'robots.txt']);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -22,41 +24,41 @@ const MIME = {
   '.svg':  'image/svg+xml',
 };
 
-const server = http.createServer((req, res) => {
-  // Strip query strings
-  let urlPath = req.url.split('?')[0];
+function publicFile(requestUrl) {
+  if (!requestUrl.startsWith('/')) return null;
+  let file;
+  try {
+    file = decodeURIComponent(requestUrl.split('?')[0]).slice(1) || 'index.html';
+  } catch {
+    return null;
+  }
+  if (PAGES.has(file) || /^(?:css\/(?:[\w-]+\/)*[\w-]+\.css|js\/(?:[\w-]+\/)*[\w-][\w.-]*\.js)$/.test(file)) return file;
+  return null;
+}
 
-  // Default to index.html
-  if (urlPath === '/' || urlPath === '') urlPath = '/index.html';
-
-  const filePath = path.join(ROOT, urlPath);
+const server = http.createServer(async (req, res) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { Allow: 'GET, HEAD' });
+    return res.end();
+  }
+  const file = publicFile(req.url);
+  const filePath = file && path.join(ROOT, file);
+  if (!filePath || await fs.promises.realpath(filePath).catch(() => null) !== filePath) {
+    res.writeHead(404);
+    return res.end('Not found');
+  }
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME[ext] || 'application/octet-stream';
 
-  // Security: prevent path traversal
-  if (!filePath.startsWith(ROOT)) {
-    res.writeHead(403);
-    return res.end('Forbidden');
-  }
-
   fs.readFile(filePath, (err, data) => {
     if (err) {
-      // If file not found, serve index.html (SPA fallback)
-      if (err.code === 'ENOENT') {
-        fs.readFile(path.join(ROOT, 'index.html'), (e2, d2) => {
-          if (e2) { res.writeHead(500); return res.end('Server error'); }
-          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-          res.end(d2);
-        });
-      } else {
-        res.writeHead(500);
-        res.end('Server error');
-      }
-      return;
+      res.writeHead(err.code === 'ENOENT' ? 404 : 500);
+      return res.end(err.code === 'ENOENT' ? 'Not found' : 'Server error');
     }
 
     const headers = {
       'Content-Type': contentType,
+      'X-Content-Type-Options': 'nosniff',
       'Cache-Control': ext === '.html' ? 'no-cache' : (req.url.includes('?v=') ? 'public, max-age=31536000, immutable' : 'no-cache'),
       'Vary': 'Accept-Encoding',
     };
@@ -73,12 +75,14 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT, () => {
+module.exports = { publicFile };
+
+if (require.main === module) server.listen(PORT, HOST, () => {
   console.log('');
   console.log('  ╔══════════════════════════════════════╗');
   console.log('  ║   CES — College Examination System   ║');
   console.log('  ╠══════════════════════════════════════╣');
-  console.log(`  ║   Running at: http://localhost:${PORT}   ║`);
+  console.log(`  ║   Running at: http://${HOST}:${PORT}   ║`);
   console.log('  ║                                      ║');
   console.log('  ║   Student  → select "Student"        ║');
   console.log('  ║   Admin    → select "Examiner/Admin" ║');

@@ -514,7 +514,7 @@ function matrixAnswerTemplate(draftId, question={}) {
       <button class="btn btn-outline btn-sm" type="button" onclick="addMatrixRow('${draftId}')">+ Row</button>
     </div>
     <div class="advanced-grid matrix-column-editor" id="matrixColumns_${draftId}">
-      ${columns.map((column, index) => `<div class="matrix-column-item"><label class="input-label" for="matrixCol_${draftId}_${escapeAttr(column.id || `c${index + 1}`)}">Column ${index + 1}</label><div class="matrix-column-control"><input class="input-field matrix-column-input" id="matrixCol_${draftId}_${escapeAttr(column.id || `c${index + 1}`)}" data-column-id="${escapeAttr(column.id || `c${index + 1}`)}" value="${escapeAttr(column.label || '')}">${columns.length > 2 ? `<button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="removeMatrixColumn('${draftId}','${escapeAttr(column.id || `c${index + 1}`)}')" aria-label="Remove column ${index + 1}">Remove</button>` : ''}</div></div>`).join('')}
+      ${columns.map((column, index) => `<div class="matrix-column-item"><label class="input-label" for="matrixCol_${draftId}_${escapeAttr(column.id || `c${index + 1}`)}">Column ${index + 1}</label><div class="matrix-column-control"><input class="input-field matrix-column-input" id="matrixCol_${draftId}_${escapeAttr(column.id || `c${index + 1}`)}" data-column-id="${escapeAttr(column.id || `c${index + 1}`)}" value="${escapeAttr(column.label || '')}">${columns.length > 2 ? `<button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="removeMatrixColumn('${draftId}', this.parentElement.querySelector('input').dataset.columnId)" aria-label="Remove column ${index + 1}">Remove</button>` : ''}</div></div>`).join('')}
     </div>
     <button class="btn btn-outline btn-sm matrix-add-column" type="button" onclick="addMatrixColumn('${draftId}')">+ Column</button>
     <div class="matrix-row-editor" id="matrixRows_${draftId}">
@@ -528,18 +528,18 @@ function matrixRowTemplate(draftId, row, index, columns, selectedColumnId) {
   return `<div class="matrix-row-item" data-row-id="${escapeAttr(rowId)}">
     <div class="input-group matrix-row-text">
       <label class="input-label">Statement ${index + 1}</label>
-      <input class="input-field" id="matrixRowText_${draftId}_${rowId}" value="${escapeAttr(row.text || '')}" placeholder="Write statement or row label">
+      <input class="input-field" id="matrixRowText_${draftId}_${escapeAttr(rowId)}" value="${escapeAttr(row.text || '')}" placeholder="Write statement or row label">
     </div>
     <div class="matrix-row-correct">
       ${(columns || []).map((column, colIndex) => {
         const columnId = column.id || `c${colIndex + 1}`;
         return `<label class="checkbox-group">
-          <input type="radio" name="matrixCorrect_${draftId}_${rowId}" value="${escapeAttr(columnId)}" ${selectedColumnId === columnId ? 'checked' : ''}>
+          <input type="radio" name="matrixCorrect_${draftId}_${escapeAttr(rowId)}" value="${escapeAttr(columnId)}" ${selectedColumnId === columnId ? 'checked' : ''}>
           ${escapeHTML(column.label || `Column ${colIndex + 1}`)}
         </label>`;
       }).join('')}
     </div>
-    <button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="removeMatrixRow('${draftId}','${rowId}')">Remove</button>
+    <button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="removeMatrixRow('${draftId}', this.closest('[data-row-id]').dataset.rowId)">Remove</button>
   </div>`;
 }
 
@@ -565,31 +565,31 @@ function scenarioPartTemplate(draftId, part, index) {
   return `<div class="scenario-part-item" data-part-id="${escapeAttr(partId)}">
     <div class="scenario-part-head">
       <strong>Part ${index + 1}</strong>
-      <button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="removeScenarioPart('${draftId}','${partId}')">Remove</button>
+      <button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="removeScenarioPart('${draftId}', this.closest('[data-part-id]').dataset.partId)">Remove</button>
     </div>
     <div class="input-group">
       <label class="input-label">Prompt *</label>
-      <input class="input-field" id="scenarioPrompt_${draftId}_${partId}" value="${escapeAttr(part.prompt || '')}" placeholder="Example: Enter closing inventory value">
+      <input class="input-field" id="scenarioPrompt_${draftId}_${escapeAttr(partId)}" value="${escapeAttr(part.prompt || '')}" placeholder="Example: Enter closing inventory value">
     </div>
     <div class="advanced-grid four">
       <div class="input-group">
         <label class="input-label">Response</label>
-        <select class="input-field" id="scenarioType_${draftId}_${partId}" onchange="toggleScenarioPartAnswer('${draftId}','${partId}')">
+        <select class="input-field" id="scenarioType_${draftId}_${escapeAttr(partId)}" onchange="toggleScenarioPartAnswer('${draftId}', this.closest('[data-part-id]').dataset.partId)">
           <option value="NUMERIC" ${responseType === 'NUMERIC' ? 'selected' : ''}>Numeric</option>
           <option value="WRITTEN" ${responseType === 'WRITTEN' ? 'selected' : ''}>Written</option>
         </select>
       </div>
       <div class="input-group">
         <label class="input-label">Marks</label>
-        <input class="input-field" id="scenarioPoints_${draftId}_${partId}" type="number" min="1" max="100" value="${Number(part.points || 1)}">
+        <input class="input-field" id="scenarioPoints_${draftId}_${escapeAttr(partId)}" type="number" min="1" max="100" value="${Number(part.points || 1)}">
       </div>
-      <div class="input-group scenario-answer-field" id="scenarioAnswerWrap_${draftId}_${partId}">
+      <div class="input-group scenario-answer-field" id="scenarioAnswerWrap_${draftId}_${escapeAttr(partId)}">
         <label class="input-label">Answer</label>
-        <input class="input-field" id="scenarioAnswer_${draftId}_${partId}" type="number" step="any" value="${escapeAttr(part.answer || '')}">
+        <input class="input-field" id="scenarioAnswer_${draftId}_${escapeAttr(partId)}" type="number" step="any" value="${escapeAttr(part.answer || '')}">
       </div>
-      <div class="input-group scenario-answer-field" id="scenarioToleranceWrap_${draftId}_${partId}">
+      <div class="input-group scenario-answer-field" id="scenarioToleranceWrap_${draftId}_${escapeAttr(partId)}">
         <label class="input-label">Tolerance</label>
-        <input class="input-field" id="scenarioTolerance_${draftId}_${partId}" type="number" min="0" step="any" value="${escapeAttr(part.tolerance || 0)}">
+        <input class="input-field" id="scenarioTolerance_${draftId}_${escapeAttr(partId)}" type="number" min="0" step="any" value="${escapeAttr(part.tolerance || 0)}">
       </div>
     </div>
   </div>`;
@@ -615,14 +615,14 @@ function questionDraftTemplate(draftId, number, question={}) {
   while (optionKeys.length < 2) optionKeys.push(contentTableColumnLabel(optionKeys.length));
   const optionRows = optionKeys.map(key => `
     <div class="option-row" data-option-key="${escapeAttr(key)}">
-      <span class="opt-key">${key}</span>
-      <input class="input-field question-option-input" id="opt_${draftId}_${key}" aria-label="Option ${key}" placeholder="Option ${key} text" value="${escapeHTML(options[key] || '')}">
-      ${optionKeys.length > 2 ? `<button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="removeQuestionOption('${draftId}','${escapeAttr(key)}')" aria-label="Remove option ${escapeAttr(key)}">Remove</button>` : ''}
+      <span class="opt-key">${escapeAttr(key)}</span>
+      <input class="input-field question-option-input" id="opt_${draftId}_${escapeAttr(key)}" aria-label="Option ${escapeAttr(key)}" placeholder="Option ${escapeAttr(key)} text" value="${escapeHTML(options[key] || '')}">
+      ${optionKeys.length > 2 ? `<button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="removeQuestionOption('${draftId}', this.closest('[data-option-key]').dataset.optionKey)" aria-label="Remove option ${escapeAttr(key)}">Remove</button>` : ''}
     </div>
   `).join('');
   const multiChecks = optionKeys.map(key => `
     <label class="checkbox-group">
-      <input type="checkbox" id="ck_${draftId}_${key}" value="${key}" ${correctKeys.includes(key) ? 'checked' : ''}> Option ${key}
+      <input type="checkbox" id="ck_${draftId}_${escapeAttr(key)}" value="${escapeAttr(key)}" ${correctKeys.includes(key) ? 'checked' : ''}> Option ${escapeAttr(key)}
     </label>
   `).join('');
 

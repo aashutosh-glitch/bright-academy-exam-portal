@@ -176,7 +176,7 @@ function renderAccessGroups() {
         </div>
         <div class="access-code-row">
           <span>${isInviteOnly ? 'Invite-only access' : code}</span>
-          ${isInviteOnly ? '<small>No student code required</small>' : `<button class="btn btn-ghost btn-sm" onclick="copyAccessCode('${escapeAttr(group.accessCode || '')}')">Copy</button>`}
+          ${isInviteOnly ? '<small>No student code required</small>' : `<button class="btn btn-ghost btn-sm" data-access-code="${escapeAttr(group.accessCode || '')}" onclick="copyAccessCode(this.dataset.accessCode)">Copy</button>`}
         </div>
         <div class="access-group-stats">
           <span><strong>${Number(group.examCount || group.exams?.length || 0)}</strong> exams</span>
@@ -305,7 +305,7 @@ function renderAccessStudentPicker() {
     const info = [profile.studentSectionName, profile.className, profile.section || profile.rollNumber].filter(Boolean).join(' · ') || 'Student account';
     return `
       <label class="access-student-item">
-        <input type="checkbox" class="access-student-check" value="${escapeAttr(email)}" ${accessStudentPickerSelected.has(email) ? 'checked' : ''} onchange="toggleAccessStudent('${escapeAttr(email)}', this.checked)">
+        <input type="checkbox" class="access-student-check" value="${escapeAttr(email)}" ${accessStudentPickerSelected.has(email) ? 'checked' : ''} onchange="toggleAccessStudent(this.value, this.checked)">
         <span class="access-student-avatar">${user.profileImageData ? `<img src="${escapeAttr(user.profileImageData)}" alt="">` : escapeHTML((user.name || 'S').split(' ').map(part => part[0]).join('').slice(0,2).toUpperCase())}</span>
         <span>
           <strong>${escapeHTML(user.name || user.email)}</strong>

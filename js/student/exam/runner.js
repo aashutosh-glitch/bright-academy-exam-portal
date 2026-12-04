@@ -2,6 +2,14 @@ function renderQuestionNav() {
   renderQuestionNavigatorRows();
 }
 
+function questionOptionHTML(key, text, selected, type) {
+  return `<div class="option-item${selected ? ' selected' : ''}" role="button" tabindex="0" aria-pressed="${selected}" data-option-key="${escapeAttr(key)}">
+    <div class="option-key">${escapeHTML(key)}</div>
+    <div class="option-text">${escapeHTML(text)}</div>
+    ${type === 'multi' ? `<div class="option-check-wrap" aria-hidden="true"><input type="checkbox" class="option-check" ${selected ? 'checked' : ''} tabindex="-1" readonly></div>` : ''}
+  </div>`;
+}
+
 function renderQuestion() {
   const q = activeExam.questions[currentQ];
   document.getElementById('questionNumber').textContent = `Question ${currentQ+1} of ${activeExam.questions.length}`;
@@ -11,7 +19,7 @@ function renderQuestion() {
   const imageWrap = document.getElementById('questionImageWrap');
   if (imageWrap) {
     imageWrap.innerHTML = q.imageData
-      ? `<img class="question-asset-image" src="${q.imageData}" alt="Question attachment">`
+      ? `<img class="question-asset-image" src="${escapeAttr(q.imageData)}" alt="Question attachment">`
       : '';
     imageWrap.style.display = q.imageData ? 'block' : 'none';
   }
@@ -76,16 +84,24 @@ function renderQuestion() {
     const options = qType === 'true_false'
       ? { TRUE: 'True', FALSE: 'False' }
       : answerOptionEntries(q.options || {});
-    opts.innerHTML = Object.entries(options).map(([key, text]) => {
-    const isSelected = qType === 'multi'
-      ? (currentAns.includes(key))
-      : (currentAns === key);
-    return `<div class="option-item ${isSelected?'selected':''}" onclick="selectAnswer('${q.id}','${key}',this,'${qType}')">
-      <div class="option-key">${key}</div>
-      <div class="option-text">${text}</div>
-      ${qType==='multi' ? `<div class="option-check-wrap"><input type="checkbox" class="option-check" ${isSelected?'checked':''} readonly onclick="return false"></div>` : ''}
-    </div>`;
-    }).join('');
+    opts.innerHTML = Object.entries(options).map(([key, text]) =>
+      questionOptionHTML(key, text, qType === 'multi' ? currentAns.includes(key) : currentAns === key, qType)
+    ).join('');
+  }
+  opts.querySelectorAll('[data-option-key]').forEach((option, index) => {
+    option.onclick = () => selectAnswer(q.id, option.dataset.optionKey, qType);
+    option.onkeydown = event => {
+      if (!['Enter', ' '].includes(event.key)) return;
+      event.preventDefault();
+      option.click();
+      opts.children[index]?.focus();
+    };
+  });
+  for (const input of opts.querySelectorAll('[data-matrix-row]')) {
+    input.onchange = () => selectMatrixAnswer(q.id, input.dataset.matrixRow, input.value);
+  }
+  for (const input of opts.querySelectorAll('[data-scenario-part]')) {
+    input.oninput = () => writeScenarioAnswer(q.id, input.dataset.scenarioPart, input.value);
   }
 
   document.getElementById('prevBtn').disabled = currentQ === 0;
@@ -126,8 +142,7 @@ function answerComplete(qId) {
   return Array.isArray(ans) ? ans.length > 0 : Boolean(ans);
 }
 
-function selectAnswer(qId, key, el, type) {
-  const q = activeExam.questions.find(q => q.id === qId);
+function selectAnswer(qId, key, type) {
   if (type === 'multi') {
     if (!answers[qId]) answers[qId] = [];
     const idx = answers[qId].indexOf(key);
@@ -198,9 +213,9 @@ function contentTableCellHTML(question, table, tableIndex, rowIndex, columnIndex
   const prompt = Array.isArray(row) ? row[columnIndex] || '' : '';
   const label = escapeHTML(prompt || columns[columnIndex]);
   if (cell.type === 'select') {
-    return `<td class="${styleClass}"><div class="table-answer-cell-content">${prompt ? `<span class="table-answer-prompt">${escapeHTML(prompt)}</span>` : ''}<label class="sr-only" for="${id}">Answer for ${label}</label><select id="${id}" class="table-answer-select" onchange="writeTableCellAnswer('${question.id}','${tableId}',${rowIndex},${columnIndex},this.value)"><option value="">Choose…</option>${(cell.choices || []).map(choice => `<option value="${escapeAttr(choice)}" ${value === choice ? 'selected' : ''}>${escapeHTML(choice)}</option>`).join('')}</select></div></td>`;
+    return `<td class="${styleClass}"><div class="table-answer-cell-content">${prompt ? `<span class="table-answer-prompt">${escapeHTML(prompt)}</span>` : ''}<label class="sr-only" for="${id}">Answer for ${label}</label><select id="${id}" class="table-answer-select" data-table-id="${escapeAttr(tableId)}" data-row="${rowIndex}" data-column="${columnIndex}"><option value="">Choose…</option>${(cell.choices || []).map(choice => `<option value="${escapeAttr(choice)}" ${value === choice ? 'selected' : ''}>${escapeHTML(choice)}</option>`).join('')}</select></div></td>`;
   }
-  return `<td class="${styleClass}"><div class="table-answer-cell-content">${prompt ? `<span class="table-answer-prompt">${escapeHTML(prompt)}</span>` : ''}<label class="sr-only" for="${id}">Number answer for ${label}</label><input id="${id}" class="table-answer-number" type="number" step="any" value="${escapeAttr(value)}" oninput="writeTableCellAnswer('${question.id}','${tableId}',${rowIndex},${columnIndex},this.value)"></div></td>`;
+  return `<td class="${styleClass}"><div class="table-answer-cell-content">${prompt ? `<span class="table-answer-prompt">${escapeHTML(prompt)}</span>` : ''}<label class="sr-only" for="${id}">Number answer for ${label}</label><input id="${id}" class="table-answer-number" type="number" step="any" value="${escapeAttr(value)}" data-table-id="${escapeAttr(tableId)}" data-row="${rowIndex}" data-column="${columnIndex}"></div></td>`;
 }
 
 function writeTableCellAnswer(questionId, tableId, row, column, value) {
@@ -225,6 +240,11 @@ function renderQuestionContentTables(question={}) {
   }
   const html = questionContentTablesHTML(question);
   wrap.innerHTML = html;
+  for (const input of wrap.querySelectorAll('[data-table-id]')) {
+    const save = () => writeTableCellAnswer(question.id, input.dataset.tableId, input.dataset.row, input.dataset.column, input.value);
+    if (input.tagName === 'SELECT') input.onchange = save;
+    else input.oninput = save;
+  }
   wrap.style.display = html ? 'block' : 'none';
 }
 
@@ -246,7 +266,7 @@ function matrixQuestionHTML(question, selected=[]) {
           ${columns.map(column => {
             const checked = selectedByRow.get(row.id) === column.id;
             return `<td><label class="matrix-radio-cell">
-              <input type="radio" name="matrix_${question.id}_${row.id}" value="${escapeAttr(column.id)}" ${checked ? 'checked' : ''} onchange="selectMatrixAnswer('${question.id}','${row.id}','${column.id}')">
+              <input type="radio" name="matrix_${question.id}_${escapeAttr(row.id)}" value="${escapeAttr(column.id)}" ${checked ? 'checked' : ''} data-matrix-row="${escapeAttr(row.id)}">
             </label></td>`;
           }).join('')}
         </tr>`).join('')}
@@ -267,10 +287,10 @@ function scenarioQuestionHTML(question, selected=[]) {
       const value = values.get(part.id) || '';
       return `<div class="scenario-answer-part">
         <div class="scenario-answer-meta">Part ${index + 1} · ${Number(part.points || 1)} mark${Number(part.points || 1)!==1?'s':''}</div>
-        <label class="written-answer-label" for="scenario_${question.id}_${part.id}">${escapeHTML(part.prompt)}</label>
+        <label class="written-answer-label" for="scenario_${question.id}_${escapeAttr(part.id)}">${escapeHTML(part.prompt)}</label>
         ${type === 'WRITTEN'
-          ? `<textarea id="scenario_${question.id}_${part.id}" class="written-answer-input" rows="5" maxlength="8000" oninput="writeScenarioAnswer('${question.id}','${part.id}',this.value)">${escapeHTML(value)}</textarea>`
-          : `<input id="scenario_${question.id}_${part.id}" class="numeric-answer-input" type="number" step="any" value="${escapeAttr(value)}" placeholder="Enter number" oninput="writeScenarioAnswer('${question.id}','${part.id}',this.value)">`}
+          ? `<textarea id="scenario_${question.id}_${escapeAttr(part.id)}" class="written-answer-input" rows="5" maxlength="8000" data-scenario-part="${escapeAttr(part.id)}">${escapeHTML(value)}</textarea>`
+          : `<input id="scenario_${question.id}_${escapeAttr(part.id)}" class="numeric-answer-input" type="number" step="any" value="${escapeAttr(value)}" placeholder="Enter number" data-scenario-part="${escapeAttr(part.id)}">`}
       </div>`;
     }).join('')}
   </div>`;

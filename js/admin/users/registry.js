@@ -27,7 +27,7 @@ async function renderStudents() {
       : '';
     const isCurrentUser = u.id === session?.id || u.id === session?.userId;
     const logoutAction = isActive
-      ? `<button class="btn btn-ghost btn-sm force-logout-btn" onclick="forceLogout('${u.id}','${escapeHTML(u.name)}')">Logout</button>`
+      ? `<button class="btn btn-ghost btn-sm force-logout-btn" data-logout-user="${escapeAttr(u.id)}">Logout</button>`
       : `<button class="btn btn-ghost btn-sm" disabled title="Only active sessions can be force logged out">Logout</button>`;
     const statusActionLabel = isActive ? 'Disable' : 'Enable';
     const statusAction = isCurrentUser && isActive
@@ -60,6 +60,9 @@ async function renderStudents() {
     </td>
   </tr>`;
   }).join('');
+  for (const button of tbody.querySelectorAll('[data-logout-user]')) {
+    button.onclick = () => forceLogout(button.dataset.logoutUser);
+  }
 }
 function filterStudents(v) { studentSearch=v.toLowerCase(); renderStudents(); }
 

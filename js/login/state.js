@@ -2,7 +2,6 @@
 
 let selectedRole = 'student';
 let createRole = 'student';
-let initialAdminRequired = false;
 let publicStudentSections = [];
 
 function selectRole(role, btn) {
@@ -26,7 +25,6 @@ function refreshCreateRoleCopy() {
   const sectionLabel = document.getElementById('createSectionLabel');
   const help = document.getElementById('teacherRequestHelp');
   const submit = document.querySelector('#createCard .real-login-btn');
-  const teacherRoleBtn = document.querySelector('[data-create-role="teacher"]');
   if (createRole === 'teacher') {
     if (classLabel) classLabel.textContent = 'Department / Subject';
     if (classField) classField.placeholder = 'Accounting';
@@ -40,14 +38,11 @@ function refreshCreateRoleCopy() {
       sectionSelect.classList.add('is-hidden');
       sectionSelect.disabled = true;
     }
-    if (teacherRoleBtn) teacherRoleBtn.textContent = initialAdminRequired ? 'Initial admin' : 'Teacher request';
     if (help) {
-      help.textContent = initialAdminRequired
-        ? 'No active admin exists yet. This teacher account will become the initial admin immediately.'
-        : 'Teacher accounts are reviewed by an admin before access is opened.';
+      help.textContent = 'Teacher accounts are reviewed by an admin before access is opened.';
       help.style.display = 'block';
     }
-    if (submit) submit.textContent = initialAdminRequired ? 'Create Admin Account' : 'Request Teacher Access';
+    if (submit) submit.textContent = 'Request Teacher Access';
     return;
   }
   if (classLabel) classLabel.textContent = 'Class / Grade';
@@ -62,7 +57,6 @@ function refreshCreateRoleCopy() {
     sectionSelect.disabled = false;
   }
   if (help) help.style.display = 'none';
-  if (teacherRoleBtn) teacherRoleBtn.textContent = initialAdminRequired ? 'Initial admin' : 'Teacher request';
   if (submit) submit.textContent = 'Create ID';
 }
 
@@ -72,17 +66,6 @@ function redirectForRole(role) {
 
 function continueWithGoogleAccount() {
   showToast('Google one-tap needs Google OAuth keys before it can be activated. For now, use your Gmail address and password here.', 'warning');
-}
-
-async function loadBootstrapStatus() {
-  try {
-    const status = await window.BrightAPI.bootstrapStatus();
-    initialAdminRequired = Boolean(status.initialAdminRequired);
-    refreshCreateRoleCopy();
-  } catch(e) {
-    initialAdminRequired = false;
-    refreshCreateRoleCopy();
-  }
 }
 
 function renderCreateSectionOptions() {
@@ -105,6 +88,5 @@ async function loadPublicStudentSections() {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  loadBootstrapStatus();
   loadPublicStudentSections();
 });

@@ -40,7 +40,8 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `python3 -m http.server ${frontendPort} --bind 127.0.0.1 --directory ..`,
+      command: 'node ../server.js',
+      env: { HOST: new URL(baseURL).hostname.replace(/^\[|\]$/g, ''), PORT: frontendPort },
       url: `${baseURL}/index.html`,
       reuseExistingServer: false,
       timeout: 10_000

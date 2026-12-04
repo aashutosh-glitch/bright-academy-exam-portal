@@ -42,9 +42,7 @@ async function createAccount() {
 
   createAccountInFlight = true;
   btn.disabled = true;
-  btn.textContent = role === 'teacher'
-    ? initialAdminRequired ? 'Creating admin...' : 'Requesting...'
-    : 'Creating...';
+  btn.textContent = role === 'teacher' ? 'Requesting...' : 'Creating...';
   try {
     const result = await window.BrightAPI.register({
       name,

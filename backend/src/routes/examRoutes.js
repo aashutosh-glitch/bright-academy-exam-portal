@@ -6,7 +6,7 @@ import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { badRequest, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
-import { assertTeacherOwnsExam } from '../utils/examAccess.js';
+import { assertGroupOwner, assertTeacherOwnsExam } from '../utils/examAccess.js';
 
 const examSchema = z.object({
   title: z.string().min(3).max(180),
@@ -107,7 +107,7 @@ export async function registerExamRoutes(app, opts={}) {
     assertReasonableMarks(body.totalMarks, body.passMarks);
     if (body.groupId) {
       const group = await prisma.examGroup.findUnique({ where: { id: body.groupId } });
-      if (!group) throw badRequest('Selected access group was not found');
+      assertGroupOwner(request.auth.user, group);
     }
     if (body.folderId) {
       const folder = await prisma.examFolder.findUnique({ where: { id: body.folderId } });
@@ -166,9 +166,9 @@ export async function registerExamRoutes(app, opts={}) {
       : body.endAt ? new Date(body.endAt) : existing.endAt;
     assertReasonableExamDates(startAt, endAt);
     assertReasonableMarks(body.totalMarks ?? existing.totalMarks, body.passMarks ?? existing.passMarks);
-    if (body.groupId) {
+    if (body.groupId && body.groupId !== existing.groupId) {
       const group = await prisma.examGroup.findUnique({ where: { id: body.groupId } });
-      if (!group) throw badRequest('Selected access group was not found');
+      assertGroupOwner(request.auth.user, group);
     }
     if (body.folderId) {
       const folder = await prisma.examFolder.findUnique({ where: { id: body.folderId } });

@@ -115,7 +115,7 @@ function examCardHTML(exam, subs) {
 }
 
 function isReviewAvailable(exam) {
-  return exam.reviewEnabled === true;
+  return exam.reviewEnabled === true && (exam.timerEnabled === false || Number(exam.end) <= Date.now());
 }
 
 function examIsVisible(exam) {

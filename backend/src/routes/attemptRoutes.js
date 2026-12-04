@@ -251,9 +251,16 @@ export async function registerAttemptRoutes(app, opts={}) {
 
     const attempt = existingAttempt
       ? await prisma.examAttempt.update({
-        where: { id: existingAttempt.id },
+        where: {
+          id: existingAttempt.id,
+          status: { in: ['STARTED', 'IN_PROGRESS'] },
+          ...(exam.timerEnabled ? { serverEndAt: { gt: new Date() } } : {})
+        },
         data: { status: 'IN_PROGRESS', lastHeartbeatAt: now },
         include: { answers: true }
+      }).catch(error => {
+        if (error.code === 'P2025') throw forbidden('Attempt is locked');
+        throw error;
       })
       : await prisma.examAttempt.create({
         data: {
@@ -316,7 +323,12 @@ export async function registerAttemptRoutes(app, opts={}) {
     validateAttemptAnswers(attempt.exam.questions, body.answers);
     await prisma.$transaction(async tx => {
       const claimed = await tx.examAttempt.updateMany({
-        where: { id: attempt.id, userId: request.auth.user.id, status: 'IN_PROGRESS' },
+        where: {
+          id: attempt.id,
+          userId: request.auth.user.id,
+          status: 'IN_PROGRESS',
+          ...(attempt.exam.timerEnabled ? { serverEndAt: { gt: new Date() } } : {})
+        },
         data: { lastHeartbeatAt: now }
       });
       if (!claimed.count) throw forbidden('Attempt is locked');

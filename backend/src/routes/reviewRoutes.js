@@ -7,21 +7,26 @@ import { assertStudentCanAccessExam, assertTeacherOwnsExam } from '../utils/exam
 
 export async function registerReviewRoutes(app, opts={}) {
   app.get(`${opts.prefix}/exams/:examId/review`, { preHandler: requireAuth }, async (request) => {
-    await autoSubmitExpiredAttempts({ examId: request.params.examId, userId: request.auth.user.id });
+    const student = request.auth.user.role === 'STUDENT';
     const exam = await prisma.exam.findUnique({
       where: { id: request.params.examId },
       include: { questions: { orderBy: { sortOrder: 'asc' } } }
     });
     if (!exam) throw notFound('Exam not found');
-    if (request.auth.user.role !== 'STUDENT') assertTeacherOwnsExam(request.auth.user, exam);
+    if (student) {
+      if (exam.reviewEnabled !== true) throw forbidden('Review is not enabled for this exam');
+      await assertStudentCanAccessExam(request.auth.user.id, exam);
+      if (exam.timerEnabled && exam.endAt > new Date()) throw forbidden('Review opens after the exam closes');
+    } else {
+      assertTeacherOwnsExam(request.auth.user, exam);
+    }
+    await autoSubmitExpiredAttempts({ examId: exam.id, userId: request.auth.user.id });
 
     const attempt = await prisma.examAttempt.findUnique({
       where: { examId_userId: { examId: exam.id, userId: request.auth.user.id } },
       include: { answers: true }
     });
-    if (request.auth.user.role === 'STUDENT') {
-      if (exam.reviewEnabled !== true) throw forbidden('Review is not enabled for this exam');
-      await assertStudentCanAccessExam(request.auth.user.id, exam);
+    if (student) {
       if (!attempt) throw notFound('Submission not found');
       if (!isTerminalAttempt(attempt.status)) throw forbidden('Submit the exam before opening review');
     }

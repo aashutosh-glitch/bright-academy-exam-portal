@@ -10,7 +10,7 @@ function isUnsafeMethod(method) {
 }
 
 function csrfExemptPath(path) {
-  return ['/auth/login', '/auth/register', '/auth/verify-email', '/auth/resend-verification', '/auth/csrf', '/auth/logout', '/auth/bootstrap-status', '/auth/student-sections', '/branding', '/health'].includes(path.split('?')[0]);
+  return ['/auth/login', '/auth/register', '/auth/verify-email', '/auth/resend-verification', '/auth/csrf', '/auth/logout', '/auth/student-sections', '/branding', '/health'].includes(path.split('?')[0]);
 }
 
 async function getCsrfToken() {

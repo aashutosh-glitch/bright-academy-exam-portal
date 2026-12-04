@@ -356,7 +356,7 @@ function getDraftQuestionData(draftId, index, opts={}) {
       };
     });
     const correctKeys = rows.map(row => {
-      const selected = document.querySelector(`input[name="matrixCorrect_${draftId}_${row.id}"]:checked`)?.value || '';
+      const selected = document.querySelector(`input[name="matrixCorrect_${draftId}_${CSS.escape(row.id)}"]:checked`)?.value || '';
       return selected ? `${row.id}:${selected}` : '';
     }).filter(Boolean);
     return { options: { rows, columns }, correctKeys };

@@ -67,11 +67,6 @@ window.BrightAPI = {
     return apiRequest('/auth/resend-verification', { method: 'POST', body: { email } });
   },
 
-  async bootstrapStatus() {
-    if (!await apiAvailable()) return { initialAdminRequired: false, activeAdminCount: null };
-    return apiRequest('/auth/bootstrap-status');
-  },
-
   async listPublicStudentSections() {
     if (!await apiAvailable()) return { sections: [] };
     const result = await apiRequest('/auth/student-sections');
