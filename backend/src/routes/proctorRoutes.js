@@ -1,3 +1,4 @@
+import { publishProctorEvent } from '../websocket/proctorSocket.js';
 import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
@@ -106,7 +107,7 @@ export async function registerProctorRoutes(app, opts={}) {
     assertMetadataSize(body.metadata, 'Heartbeat metadata');
     const attempt = await prisma.examAttempt.findUnique({
       where: { id: request.params.attemptId },
-      include: { exam: { select: { timerEnabled: true } } }
+      include: { exam: { select: { timerEnabled: true, createdById: true } } }
     });
     if (!attempt || attempt.userId !== request.auth.user.id) throw notFound('Attempt not found');
     if (!isActiveAttempt(attempt.status)) throw forbidden('Attempt is not active');
@@ -121,13 +122,9 @@ export async function registerProctorRoutes(app, opts={}) {
       data: { lastHeartbeatAt: now }
     });
 
-    app.websocketServer?.clients?.forEach(client => {
-      if (client.readyState === 1) {
-        client.send(JSON.stringify({
-          event: 'proctor:heartbeat',
-          data: { attemptId: attempt.id, status: body.status, metadata: body.metadata, at: updated.lastHeartbeatAt }
-        }));
-      }
+    await publishProctorEvent(app, attempt.exam.createdById, {
+      event: 'proctor:heartbeat',
+      data: { attemptId: attempt.id, status: body.status, metadata: body.metadata, at: updated.lastHeartbeatAt }
     });
 
     return { ok: true, lastHeartbeatAt: updated.lastHeartbeatAt };
@@ -139,7 +136,7 @@ export async function registerProctorRoutes(app, opts={}) {
     assertMetadataSize(body.metadata, 'Proctor event metadata');
     const attempt = await prisma.examAttempt.findUnique({
       where: { id: request.params.attemptId },
-      include: { exam: { select: { timerEnabled: true } } }
+      include: { exam: { select: { timerEnabled: true, createdById: true } } }
     });
     if (!attempt || attempt.userId !== request.auth.user.id) throw notFound('Attempt not found');
     const reviewEvent = isReviewEvent(body.type);
@@ -177,9 +174,7 @@ export async function registerProctorRoutes(app, opts={}) {
         autoSubmitted = true;
       }
     }
-    app.websocketServer?.clients?.forEach(client => {
-      if (client.readyState === 1) client.send(JSON.stringify({ event: 'proctor:event', data: event }));
-    });
+    await publishProctorEvent(app, attempt.exam.createdById, { event: 'proctor:event', data: event });
     return { event, autoSubmitted };
   });
 

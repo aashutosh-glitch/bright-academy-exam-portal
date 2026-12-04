@@ -1,4 +1,7 @@
+import { publicUser } from '../utils/publicUser.js';
 import { z } from 'zod/v3';
+import { randomBytes, createHash } from 'node:crypto';
+import { sendStudentVerificationCode } from '../services/emailService.js';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -8,11 +11,16 @@ import { assertGmailEmail } from '../utils/emailPolicy.js';
 import { assertStrongPassword, hashPassword } from '../utils/security.js';
 import { createSession, setSessionCookie } from '../services/sessionService.js';
 
+function emailChangeHash(sessionId, email, code) {
+  return createHash('sha256').update(JSON.stringify([sessionId, email, code])).digest('hex');
+}
+
 const profileImageSchema = z.string()
   .max(env.maxProfileImageDataBytes)
   .refine(value => !value || /^data:image\/(png|jpe?g|webp);base64,/i.test(value), 'Profile picture must be PNG, JPG, or WEBP');
 
 const profileSchema = z.object({
+  emailCode: z.string().regex(/^[a-f0-9]{32}$/).optional(),
   name: z.string().min(2).max(120),
   email: z.string().email().max(255),
   profileImageData: profileImageSchema.optional().default(''),
@@ -39,7 +47,7 @@ export async function registerProfileRoutes(app, opts={}) {
       where: { id: request.auth.user.id },
       include: { studentProfile: { include: { studentSection: true } }, teacherProfile: true }
     });
-    return { user };
+    return { user: publicUser(user) };
   });
 
   app.patch(opts.prefix, { preHandler: requireAuth, config: { rateLimit: profileWriteRateLimit } }, async (request) => {
@@ -47,9 +55,24 @@ export async function registerProfileRoutes(app, opts={}) {
     const userId = request.auth.user.id;
     const email = assertGmailEmail(body.email);
 
+    const changingEmail = email !== request.auth.user.email;
+    if (changingEmail && !body.emailCode) {
+      const code = randomBytes(16).toString('hex');
+      await prisma.user.update({ where: { id: userId }, data: {
+        emailChangeHash: emailChangeHash(request.auth.session.id, email, code),
+        emailChangeExpiresAt: new Date(Date.now() + 600000)
+      } });
+      await sendStudentVerificationCode(email, code);
+      return { verificationRequired: true };
+    }
+
     const updated = await prisma.user.update({
-      where: { id: userId },
+      where: { id: userId, email: request.auth.user.email, ...(changingEmail ? {
+        emailChangeHash: emailChangeHash(request.auth.session.id, email, body.emailCode),
+        emailChangeExpiresAt: { gt: new Date() }
+      } : {}) },
       data: {
+        ...(changingEmail ? { emailChangeHash: null, emailChangeExpiresAt: null } : {}),
         name: body.name,
         email,
         profileImageData: body.profileImageData || null,
@@ -89,10 +112,14 @@ export async function registerProfileRoutes(app, opts={}) {
         } : undefined
       },
       include: { studentProfile: { include: { studentSection: true } }, teacherProfile: true }
+    }).catch(error => {
+      if (error.code === 'P2025') throw badRequest('Profile changed or verification code expired. Save again to request a new code.');
+      if (error.code === 'P2002') throw badRequest('That email address is unavailable.');
+      throw error;
     });
 
     await audit({ actorId: userId, action: 'PROFILE_UPDATED', entityType: 'User', entityId: userId, request });
-    return { user: updated };
+    return { user: publicUser(updated) };
   });
 
   app.post(`${opts.prefix}/change-password`, { preHandler: requireAuth, config: { rateLimit: profileWriteRateLimit } }, async (request, reply) => {

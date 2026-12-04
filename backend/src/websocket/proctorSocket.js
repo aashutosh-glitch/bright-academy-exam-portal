@@ -22,23 +22,48 @@ function isOriginAllowed(origin) {
   }
 }
 
+const observerSessions = new WeakMap();
+
+export async function publishProctorEvent(app, teacherId, event) {
+  const observers = Array.from(app.websocketServer?.clients || []).filter(socket => socket.readyState === 1 && observerSessions.has(socket));
+  if (!observers.length) return;
+  try {
+    const sessions = await prisma.session.findMany({
+      where: { id: { in: observers.map(socket => observerSessions.get(socket)) }, revokedAt: null, expiresAt: { gt: new Date() },
+        user: { status: 'ACTIVE', OR: [{ role: { in: ['ADMIN', 'SUPER_ADMIN'] } }, { role: 'TEACHER', id: teacherId }] } },
+      select: { id: true }
+    });
+    const allowed = new Set(sessions.map(session => session.id));
+    const payload = JSON.stringify(event);
+    for (const socket of observers) {
+      if (socket.readyState === 1 && allowed.has(observerSessions.get(socket))) socket.send(payload);
+    }
+  } catch (err) {
+    app.log.warn({ err }, 'Proctor notification delivery failed');
+  }
+}
+
 export async function registerProctorSocket(app) {
-  app.get('/ws/proctor', { websocket: true }, (connection, request) => {
+  app.get('/ws/proctor', { websocket: true }, (socket, request) => {
     // Validate Origin during handshake
     const origin = request.headers.origin;
     if (!isOriginAllowed(origin)) {
       request.log.warn({ origin }, 'WebSocket connection rejected: unauthorized origin');
-      connection.socket.close(4401, 'Unauthorized origin');
+      socket.close(4401, 'Unauthorized origin');
       return;
     }
 
-    connection.socket.on('message', async raw => {
+    if (!request.auth) return socket.close(4402, 'Authentication required');
+    if (['TEACHER', 'ADMIN', 'SUPER_ADMIN'].includes(request.auth.user.role)) {
+      observerSessions.set(socket, request.auth.session.id);
+    }
+    socket.on('message', async raw => {
       try {
         const cookies = parseCookie(request.headers.cookie);
         const auth = await getSessionUser(cookies[env.sessionCookieName]);
         if (!auth) {
-          connection.socket.send(JSON.stringify({ event: 'error', message: 'Authentication required' }));
-          return connection.socket.close(4402, 'Authentication required');
+          socket.send(JSON.stringify({ event: 'error', message: 'Authentication required' }));
+          return socket.close(4402, 'Authentication required');
         }
 
         const message = JSON.parse(raw.toString());
@@ -49,22 +74,22 @@ export async function registerProctorSocket(app) {
             select: { id: true, userId: true, status: true }
           });
           if (!attempt || attempt.userId !== auth.user.id) {
-            connection.socket.send(JSON.stringify({ event: 'error', message: 'Invalid attempt' }));
+            socket.send(JSON.stringify({ event: 'error', message: 'Invalid attempt' }));
             return;
           }
           if (!['STARTED', 'IN_PROGRESS'].includes(attempt.status)) {
-            connection.socket.send(JSON.stringify({ event: 'error', message: 'Attempt not active' }));
+            socket.send(JSON.stringify({ event: 'error', message: 'Attempt not active' }));
             return;
           }
           await prisma.examAttempt.updateMany({
             where: { id: message.attemptId, userId: auth.user.id, status: { in: ['STARTED', 'IN_PROGRESS'] } },
             data: { lastHeartbeatAt: new Date() }
           });
-          connection.socket.send(JSON.stringify({ event: 'heartbeat:ack', at: new Date().toISOString() }));
+          socket.send(JSON.stringify({ event: 'heartbeat:ack', at: new Date().toISOString() }));
         }
       } catch (error) {
         request.log.error({ error }, 'proctor socket error');
-        connection.socket.send(JSON.stringify({ event: 'error', message: 'Invalid socket message' }));
+        socket.send(JSON.stringify({ event: 'error', message: 'Invalid socket message' }));
       }
     });
   });

@@ -167,7 +167,7 @@ function mergeBrandSettingsUpdate(current={}, incoming={}) {
 
 async function loadBrandSettings() {
   const row = await prisma.brandSetting.findUnique({ where: { id: 'default' } });
-  return mergeBrandSettings(row?.settings || {});
+  return brandSchema.parse(mergeBrandSettings(row?.settings || {}));
 }
 
 export async function registerBrandingRoutes(app, opts={}) {
@@ -178,12 +178,14 @@ export async function registerBrandingRoutes(app, opts={}) {
   app.patch(opts.prefix, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: brandingWriteRateLimit } }, async (request) => {
     const current = await loadBrandSettings();
     const body = validate(brandSchema, mergeBrandSettingsUpdate(current, request.body || {}));
-    const row = await prisma.brandSetting.upsert({
-      where: { id: 'default' },
-      update: { settings: body, updatedById: request.auth.user.id },
-      create: { id: 'default', settings: body, updatedById: request.auth.user.id }
-    });
-    await audit({ actorId: request.auth.user.id, action: 'BRANDING_UPDATED', entityType: 'BrandSetting', entityId: row.id, request, before: current, after: body });
-    return { branding: mergeBrandSettings(row.settings) };
+    // Merge only validated presentation keys, preserving concurrently stored integration settings.
+    await prisma.$executeRaw`
+      INSERT INTO "BrandSetting" (id, settings, "updatedById", "updatedAt")
+      VALUES ('default', ${JSON.stringify(body)}::jsonb, ${request.auth.user.id}, NOW())
+      ON CONFLICT (id) DO UPDATE SET settings = "BrandSetting".settings || EXCLUDED.settings,
+        "updatedById" = EXCLUDED."updatedById", "updatedAt" = EXCLUDED."updatedAt"
+    `;
+    await audit({ actorId: request.auth.user.id, action: 'BRANDING_UPDATED', entityType: 'BrandSetting', entityId: 'default', request, before: current, after: body });
+    return { branding: body };
   });
 }

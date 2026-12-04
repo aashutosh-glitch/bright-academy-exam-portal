@@ -75,6 +75,8 @@ enum EnrollmentStatus {
 model User {
   id              String        @id @default(cuid())
   email           String        @unique
+  emailChangeHash String?
+  emailChangeExpiresAt DateTime?
   passwordHash    String
   name            String
   profileImageData String?

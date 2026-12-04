@@ -1,3 +1,4 @@
+import { auditSnapshot } from '../utils/audit.js';
 import { z } from 'zod/v3';
 import { prisma } from '../db/prisma.js';
 import { requireTeacherOrAdmin } from '../middleware/auth.js';
@@ -19,8 +20,8 @@ function auditShape(log) {
     severity: log.severity,
     ipAddress: log.ipAddress,
     userAgent: log.userAgent,
-    before: log.before,
-    after: log.after,
+    before: auditSnapshot(log.entityType, log.before),
+    after: auditSnapshot(log.entityType, log.after),
     createdAt: log.createdAt,
     actor: log.actor ? {
       id: log.actor.id,
@@ -38,7 +39,7 @@ export async function registerAuditRoutes(app, opts={}) {
       where: {
         ...(query.action ? { action: query.action } : {}),
         ...(query.entityType ? { entityType: query.entityType } : {}),
-        ...(query.actorId ? { actorId: query.actorId } : {})
+        ...(request.auth.user.role === 'TEACHER' ? { actorId: request.auth.user.id } : query.actorId ? { actorId: query.actorId } : {})
       },
       include: {
         actor: { select: { id: true, name: true, email: true, role: true } }

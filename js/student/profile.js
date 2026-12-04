@@ -151,7 +151,13 @@ async function saveStudentProfile() {
     address: document.getElementById('profileAddress').value.trim()
   };
   if (!payload.studentSectionId) { showToast('Select your student section.','error'); return; }
-  const result = await window.BrightAPI.updateProfile(payload);
+  let result;
+  try {
+    result = await window.BrightAPI.updateProfile(payload);
+  } catch (error) {
+    showToast(error.message || 'Could not update profile.', 'error');
+    return;
+  }
   const updated = result.user || {};
   session.name = updated.name || name;
   session.email = updated.email || email;

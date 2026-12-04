@@ -88,7 +88,12 @@ window.BrightAPI = {
 
   async updateProfile(profile) {
     await requireBackendAuth();
-    const result = await apiRequest('/profile', { method: 'PATCH', body: profile });
+    let result = await apiRequest('/profile', { method: 'PATCH', body: profile });
+    if (result.verificationRequired) {
+      const emailCode = window.prompt('Enter the verification code sent to ' + profile.email);
+      if (!emailCode?.trim()) throw new Error('Profile changes were not saved. Verify your new email to continue.');
+      result = await apiRequest('/profile', { method: 'PATCH', body: { ...profile, emailCode: emailCode.trim() } });
+    }
     return { user: normalizeUser(result.user) };
   },
 
