@@ -31,13 +31,14 @@ window.BrightAPI = {
     return { user: normalizeUser(result.user) };
   },
 
-  async login({ email, password }) {
+  async login({ email, password, mfaCode }) {
     if (!await apiAvailable()) throw new Error('Backend is not running.');
     const result = await apiRequest('/auth/login', {
       method: 'POST',
-      body: { email, password }
+      body: { email, password, mfaCode }
     });
     csrfToken = '';
+    sessionStorage.removeItem('ba_shared_data');
     return { user: normalizeUser(result.user) };
   },
 
@@ -99,10 +100,11 @@ window.BrightAPI = {
     return { exams: (result.exams || []).map(normalizeExam) };
   },
 
-  async listQuestions(examId) {
+  async listQuestions(examId, { studentPreview = false } = {}) {
     await requireBackendAuth();
-    const result = await apiRequest(`/exams/${examId}/questions`);
-    return { questions: (result.questions || []).map(normalizeQuestion) };
+    const result = await apiRequest(`/exams/${examId}/questions${studentPreview ? "?view=student-preview" : ""}`);
+    if (studentPreview && result.studentPreview !== true) throw new Error('Student preview requires an updated backend.');
+    return { questions: studentPreview ? result.questions : (result.questions || []).map(normalizeQuestion) };
   },
 
   async filePaper(id, folderId) {
@@ -230,6 +232,14 @@ window.BrightAPI = {
     return result;
   },
 
+  async saveQuestionSections(examId, questionId) {
+    await requireBackendAuth();
+    await apiRequest(`/exams/${encodeURIComponent(examId)}/question-sections`, {
+      method: 'PATCH',
+      body: { questionId }
+    });
+  },
+
   async saveQuestion({ examId, questionId, question }) {
     await requireBackendAuth();
     const path = questionId ? `/questions/${questionId}` : `/exams/${examId}/questions`;
@@ -245,14 +255,10 @@ window.BrightAPI = {
   },
 
   async updateReview(examId, enabled) {
-    const data = cachedData();
-    const current = (data.exams || []).find(item => item.id === examId);
-    if (!current) throw new Error('Exam not found');
-
     await requireBackendAuth();
-    const result = await apiRequest(`/exams/${examId}`, {
+    const result = await apiRequest(`/exams/${examId}/review-settings`, {
       method: 'PATCH',
-      body: examPayload({ ...current, reviewEnabled: enabled })
+      body: { reviewEnabled: enabled }
     });
     return { exam: normalizeExam(result.exam) };
   },

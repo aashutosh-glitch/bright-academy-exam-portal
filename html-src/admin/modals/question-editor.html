@@ -27,15 +27,21 @@
         </div>
       </div>
       <div class="question-draft-list" id="questionDraftList"></div>
-      <button class="btn btn-outline btn-sm question-add-more-btn" id="addQuestionDraftBtn" onclick="addQuestionDraft()">+ Add More Question</button>
 
       <div class="security-notice">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         Correct answer key is stored securely and <strong>never</strong> sent to students during the exam. Remarks are visible only after a student submits.
       </div>
     </div>
+    <div class="question-draft-navigation" id="questionDraftNavigation" aria-label="Draft question navigation">
+      <button class="btn btn-outline btn-sm" id="questionDraftPrevious" type="button" onclick="stepQuestionDraft(-1)">← Previous</button>
+      <select class="input-field" id="questionDraftJump" aria-label="Jump to draft question" onchange="showQuestionDraft(this.value, true)"></select>
+      <button class="btn btn-outline btn-sm" id="questionDraftNext" type="button" onclick="stepQuestionDraft(1)">Next →</button>
+      <button class="btn btn-outline btn-sm" id="addQuestionDraftBtn" type="button" onclick="addQuestionDraft()">+ Add question</button>
+    </div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('questionModal')">Cancel</button>
+      <button class="btn btn-outline" type="button" onclick="previewActiveQuestionDraft()">Preview</button>
       <button class="btn btn-primary" id="saveQuestionBtn" onclick="saveQuestion()">Save Question</button>
     </div>
   </div>

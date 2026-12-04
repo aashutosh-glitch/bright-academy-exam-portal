@@ -5,9 +5,6 @@
           <div class="page-title">Question Bank</div>
           <p class="muted-note">Open an exam folder, then add questions directly to it.</p>
         </div>
-        <div class="toolbar-row">
-          <button class="btn btn-primary btn-sm" id="qBankAddBtn" onclick="openQuestionModal(qFilter)">+ Add Question</button>
-        </div>
       </div>
       <div class="page-body">
         <div class="question-bank-layout" id="questionBankLayout">
@@ -21,23 +18,59 @@
 
           <section class="question-bank-workspace">
             <div class="question-bank-toolbar">
-              <div>
+              <div class="question-bank-context">
+                <button class="btn btn-ghost btn-sm question-folder-back-btn" id="qBackToFoldersBtn" onclick="closeQuestionFolderView()">← Exam folders</button>
+                <div class="question-bank-heading">
                 <div class="question-bank-selected" id="qSelectedExamTitle">Select an exam folder</div>
+                <span class="badge badge-grey" id="qBankCount">0 questions</span>
+                </div>
                 <div class="question-bank-meta" id="qSelectedExamMeta">Questions are grouped inside each examination paper.</div>
               </div>
               <div class="question-bank-actions">
-                <button class="btn btn-outline btn-sm question-folder-back-btn" id="qBackToFoldersBtn" onclick="closeQuestionFolderView()">← Back to exam folders</button>
-                <span class="badge badge-grey" id="qBankCount">0 questions</span>
+                <button class="btn btn-primary btn-sm" id="qBankAddBtn" type="button" onclick="openQuestionModal(qFilter)">+ Add question</button>
+                <button class="btn btn-outline btn-sm" id="qBankSectionBtn" type="button" onclick="openQuestionSections()">Manage sections</button>
+                <button class="btn btn-outline btn-sm" id="qPreviewExamBtn" type="button" onclick="openStudentPaperPreview()">Preview as student</button>
                 <button class="btn btn-ghost btn-sm" id="qEditExamBtn" onclick="openEditExam(qFilter)">Edit Exam</button>
-                <button class="btn btn-ghost btn-sm force-logout-btn" id="qDeleteExamBtn" onclick="deleteExam(qFilter)">Delete Exam</button>
+                <button class="btn btn-ghost btn-sm force-logout-btn question-bank-delete" id="qDeleteExamBtn" onclick="deleteExam(qFilter)">Delete Exam</button>
               </div>
             </div>
             <div class="question-folder-gallery" id="questionFolderGallery"></div>
+            <div class="question-bank-table-scroll">
             <table class="data-table question-table-card" id="questionTableCard">
               <thead><tr><th>#</th><th>Question</th><th>Type</th><th>Marks</th><th>Correct answer(s)</th><th>Remark</th><th>Actions</th></tr></thead>
               <tbody id="questionBankRows"></tbody>
             </table>
+            </div>
           </section>
+          <dialog class="content-table-preview question-sections-dialog" id="questionSectionsDialog" aria-labelledby="questionSectionsTitle">
+            <header class="content-table-preview-head">
+              <h2 id="questionSectionsTitle">Manage sections</h2>
+              <form method="dialog"><button class="btn btn-outline btn-sm">Close</button></form>
+            </header>
+            <div class="content-table-preview-body">
+              <form id="questionSectionsForm">
+                <div class="input-group">
+                  <label class="input-label" for="questionSectionStart">First question in Section B</label>
+                  <select class="input-field" id="questionSectionStart" autofocus></select>
+                </div>
+                <dl class="question-section-ranges" aria-live="polite">
+                  <div><dt>Section A</dt><dd id="questionSectionARange"></dd></div>
+                  <div><dt>Section B</dt><dd id="questionSectionBRange"></dd></div>
+                </dl>
+                <p class="muted-note" id="questionSectionsStatus" role="status"></p>
+                <div class="row-actions">
+                  <button class="btn btn-outline btn-sm" type="button" id="questionSectionNext">Start B with a new question</button>
+                  <button class="btn btn-primary btn-sm" type="submit">Save sections</button>
+                </div>
+              </form>
+            </div>
+          </dialog>
+          <dialog class="student-paper-preview-dialog" id="studentPaperPreviewDialog" aria-labelledby="studentPaperPreviewTitle">
+            <header class="student-paper-preview-header">
+              <h2 id="studentPaperPreviewTitle">Teacher preview</h2>
+              <form method="dialog"><button class="btn btn-outline btn-sm" autofocus>Close preview</button></form>
+            </header>
+          </dialog>
         </div>
       </div>
     </div>

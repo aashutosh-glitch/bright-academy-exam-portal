@@ -7,6 +7,7 @@ Frontend:
 - `index.html`
 - `admin.html`
 - `student.html`
+- `paper-preview.html`
 - `js/frontend-config.js`
 - `js/frontend-config.example.js`
 - `js/api/`

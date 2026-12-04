@@ -12,14 +12,15 @@ Base path: `/api`. Protected endpoints use the server-side session cookie. Unsaf
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/auth/bootstrap-status` | Check initial administrator bootstrap state. |
 | GET | `/auth/student-sections` | List sections for registration. |
 | POST | `/auth/register` | Register a student or pending teacher. |
 | POST | `/auth/login` | Start a session; requires email and password, and MFA code when enabled. |
 | GET | `/auth/me` | Return the current session user. |
 | GET | `/auth/csrf` | Issue/return CSRF token. |
 | POST | `/auth/logout` | Revoke current session and clear cookie. |
-| POST | `/auth/mfa/setup`, `/auth/mfa/verify`, `/auth/mfa/disable` | Set up, verify, or disable TOTP MFA. |
+| POST | `/auth/mfa/setup` | Start TOTP enrollment with the current `password` and, when MFA is already enabled, the current `mfaCode`. |
+| POST | `/auth/mfa/verify` | Confirm enrollment using the new authenticator's `code` in the same session within five minutes. |
+| POST | `/auth/mfa/disable` | Disable MFA with the current `password` and `mfaCode`. |
 | GET / PATCH | `/profile` | Read or update the current user's profile. |
 | POST | `/profile/change-password` | Change password and rotate current session. |
 

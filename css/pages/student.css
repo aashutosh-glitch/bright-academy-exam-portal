@@ -1,8 +1,8 @@
 /* Student CSS index. */
-@import url("student/exam-topbar.css?v=20261126-exam-ui-4");
+@import url("student/exam-topbar.css?v=20261204-visible-sections");
 @import url("student/exam-workspace.css?v=20261128-exam-css-structure-1");
-@import url("student/exam-navigation.css?v=20261130-footer-question-navigation-1");
-@import url("student/exam-questions.css?v=20261128-table-builder-13");
+@import url("student/exam-navigation.css?v=20261204-visible-sections");
+@import url("student/exam-questions.css?v=20261204-exam-sections");
 @import url("student/exam-entry.css?v=20261126-exam-entry-1");
 @import url("student/submission.css");
 @import url("student/access-groups.css?v=20260724-access-groups-1");

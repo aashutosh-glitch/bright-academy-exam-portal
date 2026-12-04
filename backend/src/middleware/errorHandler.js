@@ -1,7 +1,11 @@
 import { AppError } from '../utils/errors.js';
 
 export function errorHandler(error, request, reply) {
-  request.log.error({ error }, error.message);
+  const statusCode = Number.isInteger(error.statusCode) ? error.statusCode : 500;
+  const code = typeof error.code === 'string' && /^[A-Z][A-Z0-9_]{1,40}$/.test(error.code)
+    ? error.code
+    : 'UNEXPECTED_ERROR';
+  if (statusCode >= 500) request.log.error({ statusCode, code }, 'Request failed');
 
   if (error instanceof AppError) {
     return reply.status(error.statusCode).send({

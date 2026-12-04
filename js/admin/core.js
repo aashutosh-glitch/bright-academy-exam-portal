@@ -1,11 +1,12 @@
 // Bright Academy — Admin Portal
 
 // ===================== SHARED DATA =====================
+let staffData = null;
 function getSharedData() {
-  try { return JSON.parse(sessionStorage.getItem('ba_shared_data') || 'null'); } catch(e) { return null; }
+  return staffData;
 }
 function saveSharedData(data) {
-  sessionStorage.setItem('ba_shared_data', JSON.stringify(data));
+  staffData = data;
 }
 
 function initSharedData() {
@@ -21,6 +22,7 @@ const adminActionLocks = new Set();
 let questionBankSelectionResetTimer = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
+  sessionStorage.removeItem('ba_shared_data');
   const auth = await window.BrightAPI.me();
   session = auth.user;
   if (!session || session.role !== 'admin') { window.location.href = 'index.html?v=20260627'; return; }
@@ -55,6 +57,7 @@ async function logout() {
   window.BrightAPI.logout().catch(()=>{});
   sessionStorage.removeItem('ces_session');
   sessionStorage.removeItem('ba_shared_data');
+  staffData = null;
   window.location.href = 'index.html?v=20260627&logout=1';
 }
 
@@ -162,9 +165,9 @@ function upsertExamLocal(exam) {
   return merged;
 }
 
-async function loadExamQuestions(examId) {
+async function loadExamQuestions(examId, { force = false } = {}) {
   const exam = getExams().find(item => item.id === examId);
-  if (!exam || exam.questionsLoaded === true || (exam.questionsLoaded === undefined && Array.isArray(exam.questions))) return exam?.questions || [];
+  if (!exam || (!force && (exam.questionsLoaded === true || (exam.questionsLoaded === undefined && Array.isArray(exam.questions))))) return exam?.questions || [];
   const result = await window.BrightAPI.listQuestions(examId);
   const data = getData();
   const current = (data.exams || []).find(item => item.id === examId);

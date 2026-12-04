@@ -1,5 +1,7 @@
+import { createHmac } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { routeApiToTestServer, signIn, testState } from './support.js';
+import { base32Decode } from '../src/utils/totp.js';
+import { csrfToken, routeApiToTestServer, signIn, testState } from './support.js';
 
 test('login errors, session persistence, and logout', async ({ page }) => {
   const { accounts } = await testState();
@@ -16,4 +18,43 @@ test('login errors, session persistence, and logout', async ({ page }) => {
   await expect(page).toHaveURL(/student\.html/);
   await page.getByRole('button', { name: 'Sign Out' }).click();
   await expect(page).toHaveURL(/index\.html/);
+});
+
+test('a teacher can enroll an authenticator and sign in through the browser', async ({ page, playwright }) => {
+  const apiBaseURL = process.env.E2E_API_BASE_URL || 'http://127.0.0.1:4000';
+  const { accounts: { teacher } } = await testState();
+  const api = await playwright.request.newContext();
+  let secret, mfaRequest;
+  const currentCode = () => {
+    const counter = Buffer.alloc(8);
+    counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+    const hash = createHmac('sha1', base32Decode(secret)).update(counter).digest();
+    return String((hash.readUInt32BE(hash.at(-1) & 15) & 0x7fffffff) % 1000000).padStart(6, '0');
+  };
+
+  try {
+    const login = await api.post(`${apiBaseURL}/api/auth/login`, { data: { email: teacher.email, password: teacher.password } });
+    expect(login.status()).toBe(200);
+    const headers = { 'x-csrf-token': await csrfToken(api) };
+    mfaRequest = (action, data) => api.post(`${apiBaseURL}/api/auth/mfa/${action}`, { data, headers });
+    const setup = await mfaRequest('setup', { password: teacher.password });
+    expect(setup.status()).toBe(200);
+    secret = (await setup.json()).secret;
+    expect((await mfaRequest('verify', { code: currentCode() })).status()).toBe(200);
+
+    await page.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, route => route.abort());
+    await routeApiToTestServer(page);
+    await page.goto('/index.html?forceLogin=1', { waitUntil: 'domcontentloaded' });
+    await page.locator('[data-role="admin"]').click();
+    await page.locator('#loginEmail').fill(teacher.email);
+    await page.locator('#loginPassword').fill(teacher.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByLabel('Authenticator code')).toBeVisible();
+    await page.getByLabel('Authenticator code').fill(currentCode());
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/admin\.html/);
+  } finally {
+    if (secret) await mfaRequest('disable', { password: teacher.password, mfaCode: currentCode() });
+    await api.dispose();
+  }
 });

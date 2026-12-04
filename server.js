@@ -11,7 +11,7 @@ const zlib = require('zlib');
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
 const ROOT = __dirname;
-const PAGES = new Set(['index.html', 'admin.html', 'student.html', 'logo.png', 'logo 2.png', 'robots.txt']);
+const PAGES = new Set(['index.html', 'admin.html', 'student.html', 'paper-preview.html', 'logo.png', 'logo 2.png', 'robots.txt']);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',

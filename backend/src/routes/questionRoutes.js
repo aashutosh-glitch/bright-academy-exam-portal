@@ -4,6 +4,7 @@ import { prisma } from '../db/prisma.js';
 import { requireTeacherOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { badRequest, notFound } from '../utils/errors.js';
+import { studentQuestionShape } from '../utils/studentQuestionShape.js';
 import { audit } from '../utils/audit.js';
 import { assertTeacherOwnsExam } from '../utils/examAccess.js';
 
@@ -35,7 +36,26 @@ function videoDataSchema() {
 function validateCorrectKeys(body) {
   if (body.type !== 'TABLE' && !Number.isInteger(body.points)) throw badRequest('Question marks must be a whole number from 1 to 100');
   const contentTables = Array.isArray(body.options?.__contentTables) ? body.options.__contentTables : [];
-  const withContentTables = (options) => contentTables.length ? { ...options, __contentTables: contentTables } : options;
+  for (const [index, table] of contentTables.entries()) {
+    const text = table?.followUpText;
+    if (text !== undefined && (typeof text !== 'string' || text.length > 4000)) {
+      throw badRequest(`Text below table ${index + 1} must be at most 4000 characters`);
+    }
+  }
+  const imageFollowUpText = body.options?.__imageFollowUpText;
+  if (imageFollowUpText !== undefined && (typeof imageFollowUpText !== 'string' || imageFollowUpText.length > 4000)) {
+    throw badRequest('Text below the image must be at most 4000 characters');
+  }
+  const sectionStart = body.options?.__sectionStart;
+  if (sectionStart !== undefined && sectionStart !== 'A' && sectionStart !== 'B') {
+    throw badRequest('Exam section must be A or B');
+  }
+  const withContentTables = (options) => ({
+    ...(sectionStart ? { __sectionStart: sectionStart } : {}),
+    ...options,
+    ...(contentTables.length ? { __contentTables: contentTables } : {}),
+    ...(imageFollowUpText ? { __imageFollowUpText: imageFollowUpText } : {})
+  });
 
   if (body.type === 'WRITTEN') {
     body.options = withContentTables({});
@@ -158,7 +178,34 @@ export async function registerQuestionRoutes(app, opts={}) {
       where: { examId: request.params.examId },
       orderBy: { sortOrder: 'asc' }
     });
+    if (request.query?.view === 'student-preview') {
+      return { studentPreview: true, questions: questions.map(studentQuestionShape) };
+    }
     return { questions };
+  });
+
+  app.patch(`${opts.prefix}/exams/:examId/question-sections`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+    const { questionId } = validate(z.object({ questionId: z.string().min(1).nullable() }), request.body);
+    const examId = request.params.examId;
+    await prisma.$transaction(async (tx) => {
+      const exam = await tx.exam.findUnique({ where: { id: examId } });
+      assertTeacherOwnsExam(request.auth.user, exam);
+      const questions = await tx.question.findMany({ where: { examId }, select: { id: true, options: true } });
+      if (questionId && !questions.some(question => question.id === questionId)) {
+        throw badRequest('Choose a question from this exam');
+      }
+      for (const question of questions) {
+        const { __sectionStart, ...options } = question.options || {};
+        const startsSectionB = question.id === questionId;
+        if (startsSectionB ? __sectionStart === 'B' : __sectionStart === undefined) continue;
+        await tx.question.update({
+          where: { id: question.id },
+          data: { options: startsSectionB ? { ...options, __sectionStart: 'B' } : options }
+        });
+      }
+    }, { isolationLevel: 'Serializable' });
+    await audit({ actorId: request.auth.user.id, action: 'QUESTION_SECTIONS_UPDATED', entityType: 'Exam', entityId: examId, request, after: { questionId } });
+    return { ok: true };
   });
 
   app.post(`${opts.prefix}/exams/:examId/questions`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {

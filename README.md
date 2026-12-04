@@ -4,7 +4,7 @@ Secure examination portal with a static frontend and a Node/Fastify backend.
 
 ## Project Structure
 
-- `index.html`, `admin.html`, `student.html`: generated static frontend pages
+- `index.html`, `admin.html`, `student.html`, `paper-preview.html`: generated static frontend pages
 - `html-src/`: feature-organized source fragments for those pages
 - `scripts/build-html.py`: assembles the source fragments into the root pages
 - `js/frontend-config.js`: frontend API URL configuration

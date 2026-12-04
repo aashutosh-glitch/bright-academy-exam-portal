@@ -25,6 +25,7 @@
 <link rel="stylesheet" href="css/common/components/empty-state.css?v=e8bdb7fd0b19">
 <link rel="stylesheet" href="css/common/components/checkbox.css?v=349b0e742ef5">
 <link rel="stylesheet" href="css/common/utilities/helpers.css?v=e19b3826f54d">
+<link rel="stylesheet" href="css/common/components/matrix.css?v=707cb1d1e9fd">
 <link rel="stylesheet" href="css/pages/login/hero.css?v=7b3c8800e3f9">
 <link rel="stylesheet" href="css/pages/login/card.css?v=6621b4f24656">
 <link rel="stylesheet" href="css/pages/login/responsive.css?v=51625b4f2334">
@@ -86,6 +87,10 @@
         <div class="password-field">
           <input class="login-input" id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password">
           <button class="password-visibility-toggle" type="button" data-password-toggle="loginPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+        <div id="mfaSection" class="is-hidden">
+          <label class="login-label" for="loginMfaCode">Authenticator code</label>
+          <input class="login-input" id="loginMfaCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code">
         </div>
         <button class="google-btn real-login-btn" onclick="loginWithPassword()">Sign in</button>
       </div>
@@ -160,14 +165,14 @@
 </div>
 <div class="toast-area"></div>
 <script defer src="js/frontend-config.js?v=20261126-local-cookie-origin-1"></script>
-<script defer src="js/branding.js?v=20260725-decoration-styles-1"></script>
-<script defer src="js/api/http.js?v=20261204-security"></script>
+<script defer src="js/branding.js?v=20261204-audit-fixes"></script>
+<script defer src="js/api/http.js?v=20261204-audit-fixes"></script>
 <script defer src="js/api/user-normalizers.js?v=20260725-student-sections-2"></script>
-<script defer src="js/api/payloads.js?v=20261203-submit"></script>
+<script defer src="js/api/payloads.js?v=20261204-audit-fixes"></script>
 <script defer src="js/api/attempt-normalizers.js?v=20261203-summary"></script>
-<script defer src="js/api/client.js?v=20261204-security"></script>
+<script defer src="js/api/client.js?v=20261204-audit-fixes"></script>
 <script defer src="js/login/state.js?v=20261204-security"></script>
-<script defer src="js/login/auth.js?v=20260629-2"></script>
+<script defer src="js/login/auth.js?v=20261204-audit-fixes"></script>
 <script defer src="js/login/create-account.js?v=20261204-security"></script>
 <script defer src="js/login/ui.js?v=20260719-teacher-request-1"></script>
 <script defer src="js/login/auto-redirect.js?v=20260629-2"></script>

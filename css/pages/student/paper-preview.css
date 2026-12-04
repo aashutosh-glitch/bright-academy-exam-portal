@@ -1,0 +1,28 @@
+.paper-preview #examTimer,
+.paper-preview #violationIndicator,
+.paper-preview .autosave-note,
+.paper-preview .exam-footer > .btn {
+  display: none;
+}
+
+.paper-preview-navigation {
+  display: none;
+  position: fixed;
+  z-index: 2000;
+  inset: auto 1rem 5rem;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  max-height: 50vh;
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.paper-preview-navigation > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

@@ -22,17 +22,18 @@
 <link rel="stylesheet" href="css/common/components/empty-state.css?v=e8bdb7fd0b19">
 <link rel="stylesheet" href="css/common/components/checkbox.css?v=349b0e742ef5">
 <link rel="stylesheet" href="css/common/utilities/helpers.css?v=e19b3826f54d">
+<link rel="stylesheet" href="css/common/components/matrix.css?v=707cb1d1e9fd">
 <link rel="stylesheet" href="css/pages/admin/exams.css?v=835d65686d9b">
-<link rel="stylesheet" href="css/pages/admin/question-editor/builder.css?v=e79f2d6a9d85">
-<link rel="stylesheet" href="css/pages/admin/question-editor/content.css?v=36133c94b789">
-<link rel="stylesheet" href="css/pages/admin/question-editor/answers.css?v=7c959b92a6f9">
-<link rel="stylesheet" href="css/pages/admin/question-editor/refinements.css?v=2c13d114c28c">
+<link rel="stylesheet" href="css/pages/admin/question-editor/builder.css?v=1d1a69355916">
+<link rel="stylesheet" href="css/pages/admin/question-editor/content.css?v=ea7ba639acdb">
+<link rel="stylesheet" href="css/pages/admin/question-editor/answers.css?v=12188849055d">
+<link rel="stylesheet" href="css/pages/admin/question-editor/refinements.css?v=41efdb99a0dd">
 <link rel="stylesheet" href="css/pages/admin/proctor.css?v=135ca7b5d9b9">
 <link rel="stylesheet" href="css/pages/admin/analytics.css?v=0191836b0035">
 <link rel="stylesheet" href="css/pages/admin/access-groups/setup.css?v=1ee9c8367a8f">
 <link rel="stylesheet" href="css/pages/admin/access-groups/assignments.css?v=7a34d24a804a">
 <link rel="stylesheet" href="css/pages/admin/question-bank/folders.css?v=395d6976fc22">
-<link rel="stylesheet" href="css/pages/admin/question-bank/questions.css?v=e839a65798b1">
+<link rel="stylesheet" href="css/pages/admin/question-bank/questions.css?v=f5cf4430a680">
 <link rel="stylesheet" href="css/pages/admin/records/question-review.css?v=2c5e41372984">
 <link rel="stylesheet" href="css/pages/admin/records/student-registry.css?v=92cd8930f405">
 <link rel="stylesheet" href="css/pages/admin/records/admin-summary.css?v=5b1a442ec001">
@@ -168,9 +169,6 @@
           <div class="page-title">Question Bank</div>
           <p class="muted-note">Open an exam folder, then add questions directly to it.</p>
         </div>
-        <div class="toolbar-row">
-          <button class="btn btn-primary btn-sm" id="qBankAddBtn" onclick="openQuestionModal(qFilter)">+ Add Question</button>
-        </div>
       </div>
       <div class="page-body">
         <div class="question-bank-layout" id="questionBankLayout">
@@ -184,23 +182,59 @@
 
           <section class="question-bank-workspace">
             <div class="question-bank-toolbar">
-              <div>
+              <div class="question-bank-context">
+                <button class="btn btn-ghost btn-sm question-folder-back-btn" id="qBackToFoldersBtn" onclick="closeQuestionFolderView()">← Exam folders</button>
+                <div class="question-bank-heading">
                 <div class="question-bank-selected" id="qSelectedExamTitle">Select an exam folder</div>
+                <span class="badge badge-grey" id="qBankCount">0 questions</span>
+                </div>
                 <div class="question-bank-meta" id="qSelectedExamMeta">Questions are grouped inside each examination paper.</div>
               </div>
               <div class="question-bank-actions">
-                <button class="btn btn-outline btn-sm question-folder-back-btn" id="qBackToFoldersBtn" onclick="closeQuestionFolderView()">← Back to exam folders</button>
-                <span class="badge badge-grey" id="qBankCount">0 questions</span>
+                <button class="btn btn-primary btn-sm" id="qBankAddBtn" type="button" onclick="openQuestionModal(qFilter)">+ Add question</button>
+                <button class="btn btn-outline btn-sm" id="qBankSectionBtn" type="button" onclick="openQuestionSections()">Manage sections</button>
+                <button class="btn btn-outline btn-sm" id="qPreviewExamBtn" type="button" onclick="openStudentPaperPreview()">Preview as student</button>
                 <button class="btn btn-ghost btn-sm" id="qEditExamBtn" onclick="openEditExam(qFilter)">Edit Exam</button>
-                <button class="btn btn-ghost btn-sm force-logout-btn" id="qDeleteExamBtn" onclick="deleteExam(qFilter)">Delete Exam</button>
+                <button class="btn btn-ghost btn-sm force-logout-btn question-bank-delete" id="qDeleteExamBtn" onclick="deleteExam(qFilter)">Delete Exam</button>
               </div>
             </div>
             <div class="question-folder-gallery" id="questionFolderGallery"></div>
+            <div class="question-bank-table-scroll">
             <table class="data-table question-table-card" id="questionTableCard">
               <thead><tr><th>#</th><th>Question</th><th>Type</th><th>Marks</th><th>Correct answer(s)</th><th>Remark</th><th>Actions</th></tr></thead>
               <tbody id="questionBankRows"></tbody>
             </table>
+            </div>
           </section>
+          <dialog class="content-table-preview question-sections-dialog" id="questionSectionsDialog" aria-labelledby="questionSectionsTitle">
+            <header class="content-table-preview-head">
+              <h2 id="questionSectionsTitle">Manage sections</h2>
+              <form method="dialog"><button class="btn btn-outline btn-sm">Close</button></form>
+            </header>
+            <div class="content-table-preview-body">
+              <form id="questionSectionsForm">
+                <div class="input-group">
+                  <label class="input-label" for="questionSectionStart">First question in Section B</label>
+                  <select class="input-field" id="questionSectionStart" autofocus></select>
+                </div>
+                <dl class="question-section-ranges" aria-live="polite">
+                  <div><dt>Section A</dt><dd id="questionSectionARange"></dd></div>
+                  <div><dt>Section B</dt><dd id="questionSectionBRange"></dd></div>
+                </dl>
+                <p class="muted-note" id="questionSectionsStatus" role="status"></p>
+                <div class="row-actions">
+                  <button class="btn btn-outline btn-sm" type="button" id="questionSectionNext">Start B with a new question</button>
+                  <button class="btn btn-primary btn-sm" type="submit">Save sections</button>
+                </div>
+              </form>
+            </div>
+          </dialog>
+          <dialog class="student-paper-preview-dialog" id="studentPaperPreviewDialog" aria-labelledby="studentPaperPreviewTitle">
+            <header class="student-paper-preview-header">
+              <h2 id="studentPaperPreviewTitle">Teacher preview</h2>
+              <form method="dialog"><button class="btn btn-outline btn-sm" autofocus>Close preview</button></form>
+            </header>
+          </dialog>
         </div>
       </div>
     </div>
@@ -970,15 +1004,21 @@
         </div>
       </div>
       <div class="question-draft-list" id="questionDraftList"></div>
-      <button class="btn btn-outline btn-sm question-add-more-btn" id="addQuestionDraftBtn" onclick="addQuestionDraft()">+ Add More Question</button>
 
       <div class="security-notice">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         Correct answer key is stored securely and <strong>never</strong> sent to students during the exam. Remarks are visible only after a student submits.
       </div>
     </div>
+    <div class="question-draft-navigation" id="questionDraftNavigation" aria-label="Draft question navigation">
+      <button class="btn btn-outline btn-sm" id="questionDraftPrevious" type="button" onclick="stepQuestionDraft(-1)">← Previous</button>
+      <select class="input-field" id="questionDraftJump" aria-label="Jump to draft question" onchange="showQuestionDraft(this.value, true)"></select>
+      <button class="btn btn-outline btn-sm" id="questionDraftNext" type="button" onclick="stepQuestionDraft(1)">Next →</button>
+      <button class="btn btn-outline btn-sm" id="addQuestionDraftBtn" type="button" onclick="addQuestionDraft()">+ Add question</button>
+    </div>
     <div class="modal-footer">
       <button class="btn btn-outline" onclick="closeModal('questionModal')">Cancel</button>
+      <button class="btn btn-outline" type="button" onclick="previewActiveQuestionDraft()">Preview</button>
       <button class="btn btn-primary" id="saveQuestionBtn" onclick="saveQuestion()">Save Question</button>
     </div>
   </div>
@@ -1160,34 +1200,34 @@
 
 <div class="toast-area"></div>
 <script defer src="js/frontend-config.js?v=20261129-file-preview-api-1"></script>
-<script defer src="js/branding.js?v=20260725-decoration-styles-1"></script>
-<script defer src="js/api/http.js?v=20261204-security"></script>
+<script defer src="js/branding.js?v=20261204-audit-fixes"></script>
+<script defer src="js/api/http.js?v=20261204-audit-fixes"></script>
 <script defer src="js/api/user-normalizers.js?v=20260725-student-sections-1"></script>
-<script defer src="js/api/payloads.js?v=20261203-submit"></script>
+<script defer src="js/api/payloads.js?v=20261204-audit-fixes"></script>
 <script defer src="js/api/attempt-normalizers.js?v=20261203-summary"></script>
-<script defer src="js/api/client.js?v=20261204-security"></script>
-<script defer src="js/shared/portal-format.js?v=20261203"></script>
-<script defer src="js/admin/core.js?v=20261203-format"></script>
+<script defer src="js/api/client.js?v=20261204-section-navigator"></script>
+<script defer src="js/shared/portal-format.js?v=20261204-exam-sections"></script>
+<script defer src="js/admin/core.js?v=20261204-visible-sections"></script>
 <script defer src="js/admin/profile.js?v=20261125-question-bank-timeout-1"></script>
 <script defer src="js/admin/dashboard.js?v=20261202-class-tests"></script>
 <script defer src="js/admin/groups.js?v=20261204-security"></script>
 <script defer src="js/admin/exams.js?v=20261203-performance"></script>
 <script defer src="js/admin/question-bank/state.js?v=20261125-image-only-question-1"></script>
-<script defer src="js/admin/question-bank/list.js?v=20261125-image-only-question-1"></script>
-<script defer src="js/admin/question-bank/question-data.js?v=20261203-format"></script>
-<script defer src="js/admin/question-bank/editor-templates.js?v=20261204-security"></script>
-<script defer src="js/admin/question-bank/editor-controls.js?v=20261203-format"></script>
-<script defer src="js/admin/question-bank/draft-editor.js?v=20261204-security"></script>
-<script defer src="js/admin/question-bank/actions.js?v=20261125-image-only-question-1"></script>
+<script defer src="js/admin/question-bank/list.js?v=20261204-section-save-feedback"></script>
+<script defer src="js/admin/question-bank/question-data.js?v=20261204-option-labels"></script>
+<script defer src="js/admin/question-bank/editor-templates.js?v=20261204-section-navigator"></script>
+<script defer src="js/admin/question-bank/editor-controls.js?v=20261204-question-paste-only"></script>
+<script defer src="js/admin/question-bank/draft-editor.js?v=20261204-exam-sections"></script>
+<script defer src="js/admin/question-bank/actions.js?v=20261204-section-shortcut"></script>
 <script defer src="js/admin/review-settings.js?v=20260721-action-guard-1"></script>
 <script defer src="js/admin/users/state.js?v=20260725-student-sections-1"></script>
 <script defer src="js/admin/users/registry.js?v=20261204-security"></script>
 <script defer src="js/admin/users/sections.js?v=20260725-student-sections-1"></script>
 <script defer src="js/admin/users/management.js?v=20261204-security"></script>
 <script defer src="js/admin/users/bulk-import.js?v=20260725-student-sections-1"></script>
-<script defer src="js/admin/proctor.js?v=20260724-proctor-limit-1"></script>
-<script defer src="js/admin/grades.js?v=20261202-missed"></script>
-<script defer src="js/admin/attempt-review.js?v=20261203-format"></script>
+<script defer src="js/admin/proctor.js?v=20261204-audit-fixes"></script>
+<script defer src="js/admin/grades.js?v=20261204-audit-fixes"></script>
+<script defer src="js/admin/attempt-review.js?v=20261204-option-labels"></script>
 <script defer src="js/admin/audit.js?v=20260629-2"></script>
 <script defer src="js/admin/branding.js?v=20260725-preview-decoration-1"></script>
 <script defer src="js/admin/ui.js?v=20260629-2"></script>

@@ -38,6 +38,24 @@ const loginSchema = z.object({
 
 const emailSchema = z.object({ email: z.string().email().max(255) }).strict();
 const emailVerificationSchema = emailSchema.extend({ code: z.string().regex(/^\d{6}$/) }).strict();
+const mfaCodeSchema = z.string().regex(/^\d{6}$/);
+const mfaSetupSchema = z.object({ password: z.string().min(1).max(160), mfaCode: mfaCodeSchema.optional() }).strict();
+
+function pendingMfaKey({ user, session }) {
+  const proof = hmacSha256(env.sessionSecret, JSON.stringify([user.passwordHash, user.mfaEnabled, user.mfaSecret]));
+  return `mfa:pending:${user.id}:${session.id}:${proof}`;
+}
+
+function currentMfaAccount({ user, session }) {
+  return {
+    id: user.id,
+    status: 'ACTIVE',
+    passwordHash: user.passwordHash,
+    mfaEnabled: user.mfaEnabled,
+    mfaSecret: user.mfaSecret,
+    sessions: { some: { id: session.id, revokedAt: null, expiresAt: { gt: new Date() } } }
+  };
+}
 
 async function issueStudentVerificationCode(user) {
   const code = String(randomInt(100000, 1000000));
@@ -226,38 +244,45 @@ export async function registerAuthRoutes(app, opts={}) {
   });
 
   // MFA endpoints
-  app.post(`${opts.prefix}/mfa/setup`, { preHandler: requireAuth }, async (request) => {
+  app.post(`${opts.prefix}/mfa/setup`, { preHandler: requireAuth, config: { rateLimit: authRateLimit } }, async (request) => {
+    const body = validate(mfaSetupSchema, request.body);
+    const { user } = request.auth;
+    if (!await verifyPassword(user.passwordHash, body.password)) throw forbidden('Invalid password');
+    if (user.mfaEnabled && !verifyTotp(user.mfaSecret, body.mfaCode)) {
+      throw forbidden('Enter your current MFA code');
+    }
     const secret = generateTotpSecret();
-    const user = await prisma.user.findUnique({ where: { id: request.auth.user.id } });
-    if (!user) throw forbidden('User not found');
-    await redis.set(`mfa:pending:${user.id}`, secret, 5 * 60);
+    await redis.set(pendingMfaKey(request.auth), secret, 5 * 60);
     return { secret, uri: buildTotpUri(user.email, secret) };
   });
 
-  app.post(`${opts.prefix}/mfa/verify`, { preHandler: requireAuth }, async (request) => {
-    const body = validate(z.object({ code: z.string().length(6) }).strict(), request.body);
-    const secret = await redis.get(`mfa:pending:${request.auth.user.id}`);
+  app.post(`${opts.prefix}/mfa/verify`, { preHandler: requireAuth, config: { rateLimit: authRateLimit } }, async (request) => {
+    const body = validate(z.object({ code: mfaCodeSchema }).strict(), request.body);
+    const key = pendingMfaKey(request.auth);
+    const secret = await redis.get(key);
     if (!secret) throw forbidden('MFA setup expired. Start setup again.');
     const valid = verifyTotp(secret, body.code);
     if (!valid) throw forbidden('Invalid MFA code');
-    await prisma.user.update({
-      where: { id: request.auth.user.id },
+    if (!await redis.deleteIfValue(key, secret)) throw forbidden('MFA setup expired. Start setup again.');
+    const updated = await prisma.user.updateMany({
+      where: currentMfaAccount(request.auth),
       data: { mfaSecret: secret, mfaEnabled: true }
     });
-    await redis.del(`mfa:pending:${request.auth.user.id}`);
+    if (!updated.count) throw forbidden('Account changed. Start MFA setup again.');
     await audit({ actorId: request.auth.user.id, action: 'MFA_ENABLED', entityType: 'User', entityId: request.auth.user.id, request });
     return { ok: true };
   });
 
-  app.post(`${opts.prefix}/mfa/disable`, { preHandler: requireAuth }, async (request) => {
-    const body = z.object({ password: z.string(), mfaCode: z.string().length(6) }).parse(request.body);
-    const user = await prisma.user.findUnique({ where: { id: request.auth.user.id } });
+  app.post(`${opts.prefix}/mfa/disable`, { preHandler: requireAuth, config: { rateLimit: authRateLimit } }, async (request) => {
+    const body = validate(mfaSetupSchema.required(), request.body);
+    const { user } = request.auth;
     if (!await verifyPassword(user.passwordHash, body.password)) throw forbidden('Invalid password');
     if (!verifyTotp(user.mfaSecret, body.mfaCode)) throw forbidden('Invalid MFA code');
-    await prisma.user.update({
-      where: { id: request.auth.user.id },
+    const updated = await prisma.user.updateMany({
+      where: currentMfaAccount(request.auth),
       data: { mfaSecret: null, mfaEnabled: false }
     });
+    if (!updated.count) throw forbidden('Account changed. Try again.');
     await audit({ actorId: request.auth.user.id, action: 'MFA_DISABLED', entityType: 'User', entityId: request.auth.user.id, request });
     return { ok: true };
   });

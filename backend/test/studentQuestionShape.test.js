@@ -54,6 +54,7 @@ test('removes table answer keys, marks, and tolerances while preserving choices'
     options: {
       __contentTables: [{
         id: 'table-1',
+        followUpText: 'Calculate the total.',
         columns: ['Particulars', 'Amount'],
         rows: [['Revenue', '']],
         answerCells: [{ row: 0, column: 1, type: 'select', answer: 'Sales', choices: ['Sales', 'Other'], weight: 2, tolerance: 0 }]
@@ -61,6 +62,7 @@ test('removes table answer keys, marks, and tolerances while preserving choices'
     }
   });
 
+  assert.equal(result.options.__contentTables[0].followUpText, 'Calculate the total.');
   assert.deepEqual(result.options.__contentTables[0].answerCells, [{ row: 0, column: 1, type: 'select', choices: ['Sales', 'Other'] }]);
 });
 
@@ -88,4 +90,32 @@ test('preserves matrix labels without exposing row or column metadata', () => {
     rows: [{ id: 'row-1', text: 'Proposal' }],
     columns: [{ id: 'column-1', label: 'Yes' }]
   });
+});
+
+test('includes the image follow-up even without an editable table', () => {
+  const result = studentQuestionShape({
+    ...baseQuestion,
+    type: 'SINGLE',
+    imageData: 'data:image/png;base64,AA==',
+    options: { A: 'Yes', B: 'No', __imageFollowUpText: '**Read the figures above.**' }
+  });
+  assert.deepEqual(result.options, { A: 'Yes', B: 'No', __imageFollowUpText: '**Read the figures above.**' });
+});
+
+test('student choices preserve the Roman display style and hide correct keys', () => {
+  const result = studentQuestionShape({
+    ...baseQuestion,
+    type: 'SINGLE',
+    options: { A: 'One', B: 'Two', __optionLabelStyle: 'roman' },
+    correctKeys: ['B']
+  });
+  assert.deepEqual(result.options, { A: 'One', B: 'Two', __optionLabelStyle: 'roman' });
+  assert.equal(result.correctKeys, undefined);
+});
+
+test('student paper keeps a valid section boundary on a scenario', () => {
+  const question = { ...baseQuestion, type: 'SCENARIO', options: { __sectionStart: 'B', parts: [] } };
+  assert.equal(studentQuestionShape(question).options.__sectionStart, 'B');
+  question.options.__sectionStart = 'invalid';
+  assert.equal(studentQuestionShape(question).options.__sectionStart, undefined);
 });

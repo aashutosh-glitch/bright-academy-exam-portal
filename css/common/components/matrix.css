@@ -1,0 +1,39 @@
+.matrix-answer-box {
+  max-width: 760px;
+  overflow-x: auto;
+}
+
+.matrix-answer-table th {
+  background: var(--grey-50);
+}
+
+.matrix-answer-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.matrix-answer-table th,
+.matrix-answer-table td {
+  border: 1px solid var(--grey-300);
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.matrix-answer-table th:not(:first-child),
+.matrix-answer-table td:not(:first-child) {
+  text-align: center;
+  width: 120px;
+}
+
+.matrix-radio-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.matrix-radio-cell input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--red-500);
+}

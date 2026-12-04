@@ -35,7 +35,7 @@ function optionSummary(question) {
     const answers = questionContentTables(question).reduce((sum, table) => sum + table.answerCells.length, 0);
     return `${answers} answer cell${answers !== 1 ? 's' : ''}${tableNote}`;
   }
-  const answerOptions = Object.entries(answerOptionEntries(options)).map(([k,v])=>`${k}: ${v}`).join(' · ');
+  const answerOptions = Object.entries(answerOptionEntries(options)).map(([k,v])=>`${questionOptionLabel(k, options)}: ${v}`).join(' · ');
   return `${answerOptions}${tableNote}`;
 }
 
@@ -46,7 +46,7 @@ function correctAnswerSummary(question) {
   if (type === 'matrix') return `${(question.correctKeys || []).length} row answer${(question.correctKeys || []).length!==1?'s':''}`;
   if (type === 'scenario') return 'Per part';
   if (type === 'table') return 'Per answer cell';
-  return (question.correctKeys || []).join(', ');
+  return (question.correctKeys || []).map(key => questionOptionLabel(key, question.options)).join(', ');
 }
 
 function matrixRows(options={}) {
@@ -80,6 +80,7 @@ function questionContentTables(questionOrOptions={}) {
     .map((table, index) => ({
       id: table.id || `table${index + 1}`,
       caption: String(table.caption || ''),
+      followUpText: String(table.followUpText || ''),
       columns: Array.isArray(table.columns) && table.columns.length ? table.columns.map(column => String(column || '')) : ['Particulars', 'Amount'],
       rows: Array.isArray(table.rows) && table.rows.length
         ? table.rows.map(row => Array.isArray(row) ? row.map(cell => String(cell || '')) : [])
@@ -104,8 +105,12 @@ function questionContentTables(questionOrOptions={}) {
     .filter(table => table.columns.length && table.rows.length);
 }
 
-function attachContentTables(options={}, tables=[]) {
-  const cleanOptions = answerOptionEntries(options);
-  return tables.length ? { ...cleanOptions, __contentTables: tables } : cleanOptions;
+function attachContentTables(options={}, tables=[], imageFollowUpText='') {
+  return {
+    ...answerOptionEntries(options),
+    ...(options.__optionLabelStyle === 'roman' ? { __optionLabelStyle: 'roman' } : {}),
+    ...(tables.length ? { __contentTables: tables } : {}),
+    ...(imageFollowUpText ? { __imageFollowUpText: imageFollowUpText } : {})
+  };
 }
 

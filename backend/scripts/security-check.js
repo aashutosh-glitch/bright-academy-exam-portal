@@ -219,8 +219,10 @@ async function runChecks() {
   const studentExams = await expectStatus('student can list published exams', 200, request('/exams', {}, studentACookie));
   const visibleExam = studentExams.data.exams.find(exam => exam.id === state.exam.id);
   assert(visibleExam, 'student published exam list did not include security check exam');
-  assert(!visibleExam.questions[0].correctKeys, 'student exam list leaked correctKeys');
-  assert(!visibleExam.questions[0].remark, 'student exam list leaked teacher remark');
+  // examRoutes already reduces list items to a summary; assert nothing answer-related leaks.
+  for (const key of ['questions', 'correctKeys', 'remark']) {
+    assert(!JSON.stringify(visibleExam).includes(key), `student exam list leaked ${key}`);
+  }
 
   const start = await expectStatus('student A can start own attempt', 200, request(`/exams/${state.exam.id}/start`, {
     method: 'POST',
@@ -331,6 +333,8 @@ async function runChecks() {
     body: JSON.stringify({ reviewEnabled: false })
   }, teacherCookie));
   await expectStatus('student cannot review after review is disabled', 403, request(`/exams/${state.exam.id}/review`, {}, studentACookie));
+  // Review opens only after a timed exam closes; simulate the close instead of changing the rule.
+  await prisma.exam.update({ where: { id: state.exam.id }, data: { endAt: new Date(Date.now() - 1000) } });
   await expectStatus('teacher can re-enable review', 200, request(`/exams/${state.exam.id}/review-settings`, {
     method: 'PATCH',
     body: JSON.stringify({ reviewEnabled: true })

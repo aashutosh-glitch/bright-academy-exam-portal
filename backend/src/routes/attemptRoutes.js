@@ -1,4 +1,6 @@
 import { listMissedExams } from '../services/missedExams.js';
+import { randomUUID } from 'node:crypto';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
@@ -332,13 +334,15 @@ export async function registerAttemptRoutes(app, opts={}) {
         data: { lastHeartbeatAt: now }
       });
       if (!claimed.count) throw forbidden('Attempt is locked');
-      for (const answer of body.answers) {
-        await tx.attemptAnswer.upsert({
-          where: { attemptId_questionId: { attemptId: attempt.id, questionId: answer.questionId } },
-          create: { attemptId: attempt.id, questionId: answer.questionId, selected: answer.selected },
-          update: { selected: answer.selected, savedAt: now }
-        });
-      }
+      // One statement instead of one upsert per answer: autosave runs for every student, every few seconds.
+      const rows = body.answers.map(answer =>
+        Prisma.sql`(${randomUUID()}, ${attempt.id}, ${answer.questionId}, ${answer.selected}::text[], ${now})`);
+      await tx.$executeRaw`
+        INSERT INTO "AttemptAnswer" ("id", "attemptId", "questionId", "selected", "savedAt")
+        VALUES ${Prisma.join(rows)}
+        ON CONFLICT ("attemptId", "questionId")
+        DO UPDATE SET "selected" = EXCLUDED."selected", "savedAt" = EXCLUDED."savedAt"
+      `;
     });
     return { ok: true, savedAt: now.toISOString() };
   });

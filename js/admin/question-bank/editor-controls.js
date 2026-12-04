@@ -1,6 +1,11 @@
 function boldQuestionSelection(draftId) {
   const field = document.getElementById(`qText_${draftId}`);
   if (!field) return;
+  if (field.selectionStart === field.selectionEnd) {
+    field.focus();
+    showToast('Select the question text you want to make bold.');
+    return;
+  }
   const start = field.selectionStart;
   const end = field.selectionEnd;
   const selected = field.value.slice(start, end);
@@ -161,13 +166,153 @@ function bindQuestionDraftEnterFlow(draftId) {
   bindEnterAdvance(`qPoints_${draftId}`, `qText_${draftId}`);
   const optionInputs = Array.from(document.querySelectorAll(`#questionOptions_${draftId} .question-option-input`));
   optionInputs.forEach((input, index) => bindEnterAdvance(input.id, optionInputs[index + 1]?.id || (() => {
-    const typeEl = document.getElementById(`qType_${draftId}`);
-    if (typeEl?.value === 'multi') focusField(`ck_${draftId}_A`);
-    else if (typeEl?.value === 'true_false') focusField(`tf_${draftId}_TRUE`);
-    else focusField(typeEl?.value === 'written' ? `qRemark_${draftId}` : `correctKeySingle_${draftId}`);
+    document.querySelector(`#questionOptions_${draftId} [data-choice-mode="${document.getElementById(`qType_${draftId}`)?.value}"] input`)?.focus();
   })));
-  bindEnterAdvance(`correctKeySingle_${draftId}`, `qRemark_${draftId}`);
-  const multiKeys = Array.from(document.querySelectorAll(`#multiKeyUI_${draftId} input[type="checkbox"]`));
-  multiKeys.forEach((input, index) => bindEnterAdvance(input.id, multiKeys[index + 1]?.id || `qRemark_${draftId}`));
 }
 
+
+function fillQuestionOptions(draftId) {
+  const source = document.getElementById(`optionPaste_${draftId}`);
+  const status = document.getElementById(`optionPasteStatus_${draftId}`);
+  const lines = source.value.split(/\r\n|\n|\r/).map(line => line.trim()).filter(Boolean);
+  if (!lines.length) {
+    status.textContent = 'Paste at least one answer.';
+    return;
+  }
+  const inputs = [...document.querySelectorAll(`#questionOptions_${draftId} .question-option-input`)];
+  const style = document.getElementById(`optionLabelStyle_${draftId}`)?.value;
+  const options = { __optionLabelStyle: style };
+  const byLabel = new Map(inputs.map(input => [
+    questionOptionLabel(input.closest('[data-option-key]').dataset.optionKey, options).toLowerCase(), input
+  ]));
+  const label = /^(?:\(([a-z]|[ivxlcdm]+)\)|([a-z]|[ivxlcdm]+)[.)])\s+/i;
+  const labelled = label.test(lines[0]);
+  const choices = new Map();
+  let key;
+  for (const [index, line] of lines.entries()) {
+    const match = labelled && line.match(label);
+    if (labelled && !match) {
+      choices.set(key, `${choices.get(key)} ${line}`);
+      continue;
+    }
+    const input = labelled ? byLabel.get((match[1] || match[2]).toLowerCase()) : inputs[index];
+    if (match && !input) {
+      status.textContent = 'Pasted labels must match the selected choice style and the available boxes.';
+      return;
+    }
+    if (!input || choices.has(input)) {
+      status.textContent = 'Each pasted answer needs a separate matching choice box.';
+      return;
+    }
+    key = input;
+    choices.set(input, labelled ? line.slice(match[0].length) : line);
+  }
+  for (const [input, value] of choices) input.value = value;
+  source.value = '';
+  status.textContent = `Filled ${choices.size} answer choice${choices.size === 1 ? '' : 's'}.`;
+}
+
+function pasteQuestionWithBold(event) {
+  const html = event.clipboardData?.getData('text/html');
+  if (!html) return;
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const text = formattedClipboardText(template.content);
+  if (!text.includes('**')) return;
+  const field = event.currentTarget;
+  const length = field.value.length - (field.selectionEnd - field.selectionStart) + text.length;
+  if (field.maxLength >= 0 && length > field.maxLength) return;
+  event.preventDefault();
+  field.setRangeText(text, field.selectionStart, field.selectionEnd, 'end');
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function formattedClipboardText(root) {
+  // Keep clipboard styles detached so they cannot affect the portal.
+  const styles = root.querySelectorAll?.('style');
+  const rules = [];
+  if (styles?.length && typeof CSSStyleSheet === 'function') {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(Array.from(styles, style => style.textContent).join('\n'));
+    for (const rule of sheet.cssRules) {
+      if (rule.selectorText && (rule.style.fontWeight || rule.style.fontFamily)) rules.push(rule);
+    }
+  }
+
+  const runs = [];
+  const blocks = new Set(['P', 'DIV', 'LI', 'TR', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
+  function append(text, bold) {
+    if (!text) return;
+    const last = runs.at(-1);
+    if (last?.bold === bold) last.text += text;
+    else runs.push({ text, bold });
+  }
+  function lineBreak() {
+    if (runs.length && !runs.at(-1).text.endsWith('\n')) append('\n', false);
+  }
+  function read(node, bold = false) {
+    if (node.nodeType === 3) {
+      append(node.textContent.replace(/\s+/g, ' '), bold);
+      return;
+    }
+    const tag = node.tagName;
+    if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'].includes(tag)) return;
+    if (tag === 'BR') {
+      append('\n', false);
+      return;
+    }
+    if (blocks.has(tag)) lineBreak();
+    let copiedWeight;
+    let copiedFamily;
+    if (node.matches) {
+      for (const rule of rules) {
+        if (!node.matches(rule.selectorText)) continue;
+        copiedWeight = rule.style.fontWeight || copiedWeight;
+        copiedFamily = rule.style.fontFamily || copiedFamily;
+      }
+    }
+    const weight = node.style?.fontWeight || copiedWeight;
+    const family = node.style?.fontFamily || copiedFamily;
+    const namedBold = /(?:bold|demi|heavy|black)(?:["']|[, -]|$)/i.test(family || '');
+    const isBold = weight === 'inherit' ? bold
+      : weight && weight !== 'normal' ? weight === 'bold' || weight === 'bolder' || Number(weight) >= 600
+      : namedBold || (!weight && (bold || ['B', 'STRONG', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'].includes(tag)));
+    for (const child of node.childNodes) read(child, isBold);
+    if (blocks.has(tag)) lineBreak();
+  }
+  read(root);
+  return runs.map(run => run.bold ? run.text.replace(/\S(?:.*\S)?/g, value => `**${value}**`) : run.text).join('').trim();
+}
+
+function openMatrixPreview(draftId) {
+  const dialog = document.getElementById(`matrixPreview_${draftId}`);
+  const { options } = getDraftQuestionData(draftId, 0, { allowPartial: true });
+  dialog.querySelector('[data-matrix-preview]').innerHTML = matrixQuestionHTML({ id: draftId, options });
+  dialog.showModal();
+}
+
+function updateMatrixColumnLabels(draftId, column) {
+  const inputs = document.querySelectorAll(`#matrixRows_${draftId} .matrix-row-correct input`);
+  for (const radio of inputs) {
+    if (radio.value === column.dataset.columnId) radio.nextElementSibling.textContent = column.value.trim() || 'Unnamed choice';
+  }
+}
+
+
+function updateQuestionOptionLabels(draftId) {
+  const control = document.getElementById(`optionLabelStyle_${draftId}`);
+  const options = { __optionLabelStyle: control.value };
+  const card = control.closest('.question-draft-card');
+  for (const label of card.querySelectorAll('[data-option-label]')) {
+    const text = questionOptionLabel(label.dataset.optionLabel, options);
+    label.textContent = text;
+  }
+  for (const row of card.querySelectorAll('.option-row')) {
+    const text = questionOptionLabel(row.dataset.optionKey, options);
+    const input = row.querySelector('.question-option-input');
+    input.setAttribute('aria-label', `Option ${text}`);
+    input.placeholder = `Option ${text} text`;
+    row.querySelector('button')?.setAttribute('aria-label', `Remove option ${text}`);
+    for (const key of row.querySelectorAll('.question-choice-key input')) key.setAttribute('aria-label', `Correct choice ${text}`);
+  }
+}

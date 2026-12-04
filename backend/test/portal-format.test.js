@@ -12,3 +12,8 @@ test('portal formatting preserves zero, escapes text and hides question metadata
   assert.equal(portal.formatQuestionText('**2 < 3**\nNext'), '<strong>2 &lt; 3</strong><br>Next');
   assert.deepEqual(Object.keys(portal.answerOptionEntries({ A: 'Yes', __contentTables: [] })), ['A']);
 });
+
+test('table follow-up is optional and safely preserves question formatting', () => {
+  assert.equal(portal.tableFollowUpHTML('  '), '');
+  assert.equal(portal.tableFollowUpHTML('**Calculate the total**\n<example>'), '<p class="question-content-table-follow-up"><strong>Calculate the total</strong><br>&lt;example&gt;</p>');
+});

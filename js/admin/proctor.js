@@ -148,8 +148,8 @@ async function renderProctor() {
           </div>`).join('') || '<div class="proctor-event-empty">No violation events recorded.</div>';
       return `<div class="proctor-card ${c.violations>=2?'violation-flag':''}">
         <div class="proctor-card-header">
-          <div class="proctor-avatar">${initialsFor(c.studentName)}</div>
-          <div><div class="proctor-name">${c.studentName}</div><div class="proctor-meta">${c.examTitle || c.subject || 'Exam'} · Q${c.currentQuestion || 1}</div></div>
+          <div class="proctor-avatar">${escapeHTML(initialsFor(c.studentName))}</div>
+          <div><div class="proctor-name">${escapeHTML(c.studentName)}</div><div class="proctor-meta">${escapeHTML(c.examTitle || c.subject || 'Exam')} · Q${Number(c.currentQuestion) || 1}</div></div>
           <div class="proctor-online-dot ${online?'':'offline'}" title="${idleLabel}"></div>
         </div>
         <div class="proctor-progress">

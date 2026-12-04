@@ -1,16 +1,16 @@
-function openQuestionModal(preselectedExamId) {
+function openQuestionModal(preselectedExamId, sectionStart) {
   const examId = preselectedExamId || qFilter;
   const exam = getExams().find(e=>e.id===examId);
   if (!exam) { showToast('Open an exam folder before adding a question.','error'); return; }
   questionDraftIds = [`draft${++questionDraftCounter}`];
-  document.getElementById('qModalTitle').textContent = 'Add Questions';
+  document.getElementById('qModalTitle').textContent = sectionStart === 'B' ? 'Start Section B' : 'Add Questions';
   document.getElementById('editQuestionId').value = '';
   populateExamDropdowns();
   document.getElementById('qExamAssign').value = examId;
   document.getElementById('qExamContext').innerHTML = `<strong>${exam.title}</strong><span>${exam.subject} · ${exam.status}</span>`;
   document.getElementById('addQuestionDraftBtn').style.display = 'inline-flex';
   document.getElementById('saveQuestionBtn').textContent = 'Save Question';
-  renderQuestionDrafts();
+  renderQuestionDrafts(sectionStart === 'B' ? [{ options: { __sectionStart: 'B' } }] : []);
   document.getElementById('questionModal').style.display = 'flex';
   setTimeout(()=>focusField(questionDraftIds[0] ? `qText_${questionDraftIds[0]}` : ''), 50);
 }

@@ -24,7 +24,7 @@ function formatGradeScore(score, exam) {
 function renderGradeExamSelect() {
   const el = document.getElementById('gradeExamSelect');
   if (!el) return;
-  el.innerHTML = getExams().map(e=>`<option value="${e.id}">${e.title}</option>`).join('');
+  el.innerHTML = getExams().map(e=>`<option value="${escapeAttr(e.id)}">${escapeHTML(e.title)}</option>`).join('');
 }
 
 async function loadGradeEntries(exam) {
@@ -97,7 +97,7 @@ async function renderGrades() {
     const gc = resultLabel === 'Pass' ? 'badge-green' : 'badge-red';
     const dt = new Date(sub.submittedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
     return `<tr>
-      <td><strong>${sub.studentName||sub.userId}</strong></td>
+      <td><strong>${escapeHTML(sub.studentName || sub.userId)}</strong></td>
       <td><strong>${formatGradeScore(score, sub.exam || exam)}</strong></td>
       <td><span class="badge ${gc} badge-dot">${resultLabel}</span></td>
       <td class="table-muted">${dt}</td>

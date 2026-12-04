@@ -1,8 +1,61 @@
+function questionDraftNumberOffset() {
+  const examId = document.getElementById('qExamAssign')?.value;
+  const exam = getExams().find(item => item.id === examId);
+  const editId = document.getElementById('editQuestionId')?.value;
+  if (editId) return Math.max(0, exam?.questions?.findIndex(question => question.id === editId) ?? -1);
+  return Number(exam?.questionCount ?? exam?.questions?.length ?? 0);
+}
+
+let activeQuestionDraftId;
+
+function showQuestionDraft(draftId, focus = false) {
+  const index = questionDraftIds.indexOf(draftId);
+  if (index < 0) return;
+  activeQuestionDraftId = draftId;
+  for (const id of questionDraftIds) {
+    const card = document.getElementById(`questionCard_${id}`);
+    if (card) card.hidden = id !== draftId;
+  }
+  const jump = document.getElementById('questionDraftJump');
+  if (jump) {
+    const offset = questionDraftNumberOffset();
+    for (const [position, option] of Array.from(jump.options || []).entries()) {
+      const text = document.getElementById(`qText_${option.value}`)?.value.trim().replace(/\s+/g, ' ');
+      const snippet = text && (text.length > 36 ? `${text.slice(0, 36)}…` : text);
+      option.textContent = `Question ${offset + position + 1} · ${snippet || 'Draft'}`;
+    }
+    jump.value = draftId;
+    document.getElementById('questionDraftPrevious').disabled = index === 0;
+    document.getElementById('questionDraftNext').disabled = index === questionDraftIds.length - 1;
+  }
+  if (focus) {
+    const body = document.querySelector('#questionModal .modal-body');
+    if (body) body.scrollTop = 0;
+    document.getElementById(`qText_${draftId}`)?.focus({ preventScroll: true });
+  }
+}
+
+function stepQuestionDraft(direction) {
+  const index = questionDraftIds.indexOf(activeQuestionDraftId);
+  showQuestionDraft(questionDraftIds[index + direction], true);
+}
+
 function renderQuestionDrafts(questions=[]) {
   const list = document.getElementById('questionDraftList');
   if (!list) return;
-  list.innerHTML = questionDraftIds.map((draftId, index) => questionDraftTemplate(draftId, index + 1, questions[index] || {})).join('');
-  questionDraftIds.forEach(draftId => {
+  const pasteDrafts = questionDraftIds.map(draftId => {
+    const field = document.getElementById(`optionPaste_${draftId}`);
+    return field && { value: field.value, open: field.closest('details').open };
+  });
+  const offset = questionDraftNumberOffset();
+  list.innerHTML = questionDraftIds.map((draftId, index) => questionDraftTemplate(draftId, offset + index + 1, questions[index] || {})).join('');
+  questionDraftIds.forEach((draftId, index) => {
+    const savedPaste = pasteDrafts[index];
+    if (savedPaste) {
+      const field = document.getElementById(`optionPaste_${draftId}`);
+      field.value = savedPaste.value;
+      field.closest('details').open = savedPaste.open;
+    }
     updateCorrectKeyUI(draftId);
     bindQuestionDraftEnterFlow(draftId);
   });
@@ -11,12 +64,20 @@ function renderQuestionDrafts(questions=[]) {
   };
   const saveBtn = document.getElementById('saveQuestionBtn');
   const editId = document.getElementById('editQuestionId')?.value;
+  const jump = document.getElementById('questionDraftJump');
+  if (jump) {
+    jump.innerHTML = questionDraftIds.map((id, index) =>
+      `<option value="${id}">Question ${offset + index + 1} · ${index + 1} of ${questionDraftIds.length} drafts</option>`
+    ).join('');
+    document.getElementById('questionDraftNavigation').hidden = Boolean(editId);
+  }
+  showQuestionDraft(questionDraftIds.includes(activeQuestionDraftId) ? activeQuestionDraftId : questionDraftIds[0]);
   if (saveBtn) saveBtn.textContent = editId || questionDraftIds.length === 1 ? 'Save Question' : 'Save Questions';
   updateQuestionMarksSummary();
 }
 
 function useTableAnswers(draftId) {
-  return Boolean(document.getElementById(`useTableAnswers_${draftId}`)?.checked);
+  return document.getElementById(`qType_${draftId}`)?.value === 'table';
 }
 
 function tableAnswerPoints(tables) {
@@ -46,6 +107,8 @@ function updateQuestionMarksSummary() {
       : type === 'table'
         ? tableAnswerPoints(collectContentTablesFromDraft(draftId, { allowEmpty:true }))
         : Number(document.getElementById(`qPoints_${draftId}`)?.value || 0);
+    const calculatedMarks = document.getElementById(`qCalculatedMarks_${draftId}`);
+    if (calculatedMarks) calculatedMarks.value = formatMarks(points);
     return sum + points;
   }, 0);
   const assigned = existing - editedPoints + drafts;
@@ -63,10 +126,11 @@ function updateQuestionMarksSummary() {
 
 function addQuestionDraft(question={}) {
   const draftId = `draft${++questionDraftCounter}`;
+  const values = collectQuestionDraftValues({ allowPartial:true });
   questionDraftIds.push(draftId);
-  renderQuestionDrafts([...collectQuestionDraftValues({ allowPartial:true }), question]);
-  const targetId = `qText_${draftId}`;
-  setTimeout(()=>focusField(targetId), 50);
+  activeQuestionDraftId = draftId;
+  renderQuestionDrafts([...values, question]);
+  showQuestionDraft(draftId, true);
 }
 
 function removeQuestionDraft(draftId) {
@@ -75,53 +139,43 @@ function removeQuestionDraft(draftId) {
   const removeIndex = questionDraftIds.indexOf(draftId);
   questionDraftIds = questionDraftIds.filter(id => id !== draftId);
   values.splice(removeIndex, 1);
+  activeQuestionDraftId = questionDraftIds[Math.min(removeIndex, questionDraftIds.length - 1)];
   renderQuestionDrafts(values);
+  showQuestionDraft(activeQuestionDraftId, true);
 }
 
 function updateCorrectKeyUI(draftId) {
   const typeEl = document.getElementById(`qType_${draftId}`);
   const optionsEl = document.getElementById(`answerOptionsUI_${draftId}`);
-  const singleEl = document.getElementById(`singleKeyUI_${draftId}`);
-  const multiEl = document.getElementById(`multiKeyUI_${draftId}`);
   const writtenEl = document.getElementById(`writtenAnswerUI_${draftId}`);
   const trueFalseEl = document.getElementById(`trueFalseKeyUI_${draftId}`);
   const numericEl = document.getElementById(`numericKeyUI_${draftId}`);
   const matrixEl = document.getElementById(`matrixKeyUI_${draftId}`);
   const scenarioEl = document.getElementById(`scenarioKeyUI_${draftId}`);
-  const marksField = document.getElementById(`qPoints_${draftId}`)?.closest('.input-group');
+  const marksField = document.getElementById(`qPoints_${draftId}`);
+  const calculatedMarks = document.getElementById(`qCalculatedMarks_${draftId}`);
   const tableMarksNote = document.getElementById(`tableMarksNote_${draftId}`);
-  const setupHeading = typeEl?.closest('.question-editor-block')?.querySelector('[data-answer-setup-heading]');
-  const setupDescription = typeEl?.closest('.question-editor-block')?.querySelector('[data-answer-setup-description]');
-  const tableMode = document.getElementById(`useTableAnswers_${draftId}`);
-  const tableModeField = document.getElementById(`tableAnswerMode_${draftId}`);
-  const tableModeOn = Boolean(tableMode?.checked);
-  const type = tableModeOn ? 'table' : typeEl?.value;
-  const hasTables = Boolean(document.querySelector(`#contentTables_${draftId} .content-table-card`));
-  if (!typeEl || !singleEl || !multiEl || !writtenEl || !trueFalseEl || !optionsEl || !numericEl || !matrixEl || !scenarioEl) return;
-  tableModeField?.classList.toggle('is-hidden', !hasTables);
-  typeEl.closest('.input-group').style.display = tableModeOn ? 'none' : '';
-  singleEl.style.display = type === 'single' ? 'block' : 'none';
-  multiEl.style.display = type === 'multi' ? 'block' : 'none';
+  if (!typeEl || !optionsEl || !writtenEl || !trueFalseEl || !numericEl || !matrixEl || !scenarioEl) return;
+  const type = typeEl.value;
+  const tableModeOn = type === 'table';
+  optionsEl.dataset.responseType = type;
   trueFalseEl.style.display = type === 'true_false' ? 'block' : 'none';
   numericEl.style.display = type === 'numeric' ? 'block' : 'none';
   matrixEl.style.display = type === 'matrix' ? 'block' : 'none';
   scenarioEl.style.display = type === 'scenario' ? 'block' : 'none';
   writtenEl.style.display = type === 'written' ? 'flex' : 'none';
   optionsEl.style.display = (type === 'single' || type === 'multi') ? 'block' : 'none';
-  if (marksField) marksField.style.display = tableModeOn ? 'none' : '';
+  const usesCalculatedMarks = tableModeOn || type === 'scenario';
+  if (marksField) {
+    marksField.hidden = usesCalculatedMarks;
+    marksField.disabled = usesCalculatedMarks;
+  }
+  if (calculatedMarks) calculatedMarks.hidden = !usesCalculatedMarks;
   tableMarksNote?.classList.toggle('is-hidden', !tableModeOn);
-  if (setupHeading) setupHeading.textContent = tableModeOn ? 'Table answers' : 'Answer setup';
-  if (setupDescription) setupDescription.textContent = tableModeOn
-    ? 'Set answer types, correct answers, and marks directly in the table cells.'
-    : 'Choose how students will respond and mark the correct answer.';
   document.querySelectorAll(`#scenarioParts_${draftId} .scenario-part-item`).forEach(item => {
     toggleScenarioPartAnswer(draftId, item.dataset.partId);
   });
   updateQuestionMarksSummary();
-}
-
-function toggleQuestionTableAnswerMode(toggle, draftId) {
-  updateCorrectKeyUI(draftId);
 }
 
 function addMatrixRow(draftId) {
@@ -216,8 +270,8 @@ function toggleScenarioPartAnswer(draftId, partId) {
 
 function collectContentTablesFromDraft(draftId, opts={}) {
   return Array.from(document.querySelectorAll(`#contentTables_${draftId} .content-table-card`)).map((card, tableIndex) => {
-    const columns = Array.from(card.querySelectorAll('.content-table-column')).map(input => input.value.trim() || `Column ${Number(input.dataset.columnIndex || 0) + 1}`);
-    const rowElements = Array.from(card.querySelectorAll('tbody tr'));
+    const columns = Array.from(card.querySelectorAll('.content-table-column')).map(input => input.value.trim());
+    const rowElements = Array.from(card.querySelectorAll('.content-table-editor tbody tr'));
     const rows = rowElements.map(row => {
       const cells = Array.from(row.querySelectorAll('.content-table-cell')).map(input => input.value.trim());
       while (cells.length < columns.length) cells.push('');
@@ -242,6 +296,7 @@ function collectContentTablesFromDraft(draftId, opts={}) {
     return {
       id: card.dataset.tableId || `table${tableIndex + 1}_${Math.floor(Math.random() * 10000)}`,
       caption: card.querySelector('.content-table-caption')?.value.trim() || '',
+      followUpText: card.querySelector('.content-table-follow-up-input')?.value.trim() || '',
       columns,
       rows,
       answerCells,
@@ -252,30 +307,63 @@ function collectContentTablesFromDraft(draftId, opts={}) {
     if (opts.allowEmpty) return true;
     const hasCaption = Boolean(table.caption);
     const hasCell = table.rows.some(row => row.some(Boolean));
-    return hasCaption || hasCell || table.answerCells.length > 0;
+    return hasCaption || table.columns.some(Boolean) || hasCell || table.answerCells.length > 0;
   });
 }
 
 function renderContentTablesForDraft(draftId, tables) {
   const list = document.getElementById(`contentTables_${draftId}`);
   if (!list) return;
-  list.innerHTML = tables.length
-    ? tables.map((table, index) => contentTableEditorTemplate(draftId, table, index)).join('')
-    : contentTableEmptyTemplate(draftId);
+  const dialog = document.getElementById(`tableEditor_${draftId}`);
+  const activeIndex = dialog.open ? Number(dialog.dataset.tableIndex) : -1;
+  list.innerHTML = tables.map((table, index) => contentTableEditorTemplate(draftId, table, index)).join('');
+  for (const card of list.children) card.hidden = Number(card.dataset.tableIndex) !== activeIndex;
+  if (!dialog.open) {
+    document.getElementById(`tableSummaries_${draftId}`).innerHTML = contentTableSummaries(draftId, tables);
+  }
   updateCorrectKeyUI(draftId);
 }
 
-function addContentTable(draftId) {
-  const tables = collectContentTablesFromDraft(draftId, { allowEmpty:true });
-  const tableIndex = tables.length;
-  tables.push({
-    id: `table${tables.length + 1}_${Math.floor(Math.random() * 10000)}`,
-    caption: '',
+function openContentTableEditor(draftId, tableIndex, create = false) {
+  const dialog = document.getElementById(`tableEditor_${draftId}`);
+  if (!dialog || dialog.open) return;
+  const original = collectContentTablesFromDraft(draftId, { allowEmpty: true });
+  if (!create && !original[tableIndex]) return;
+  const typeField = document.getElementById(`qType_${draftId}`);
+  const originalType = typeField.value;
+  const opener = document.activeElement;
+  const fallback = opener?.dataset.editTable !== undefined ? `[data-edit-table="${tableIndex}"]` : '[data-add-table]';
+  const tables = create ? [...original, {
+    id: `table${original.length + 1}_${Math.floor(Math.random() * 10000)}`,
     columns: ['Particulars', 'Amount'],
     rows: [['', '']]
-  });
+  }] : original;
+  dialog.dataset.tableIndex = String(tableIndex);
+  dialog.returnValue = '';
+  document.getElementById(`tableEditorTitle_${draftId}`).textContent = `${create ? 'Add' : 'Edit'} table ${tableIndex + 1}`;
+  dialog.addEventListener('close', () => {
+    const applied = dialog.returnValue === 'apply';
+    const result = applied ? collectContentTablesFromDraft(draftId, { allowEmpty: true }) : original;
+    if (!applied) typeField.value = originalType;
+    renderContentTablesForDraft(draftId, result);
+    if (opener?.isConnected) opener.focus();
+    else document.getElementById(`questionCard_${draftId}`)?.querySelector(fallback)?.focus();
+  }, { once: true });
+  dialog.showModal();
   renderContentTablesForDraft(draftId, tables);
-  requestAnimationFrame(() => document.querySelector(`#contentTables_${draftId} .content-table-card[data-table-index="${tableIndex}"] .content-table-cell`)?.focus());
+  contentTableCard(draftId, tableIndex)?.querySelector('.content-table-caption')?.focus();
+}
+
+function addContentTable(draftId) {
+  const count = document.getElementById(`contentTables_${draftId}`)?.children.length || 0;
+  openContentTableEditor(draftId, count, true);
+}
+
+function editResponseTable(draftId) {
+  const tables = collectContentTablesFromDraft(draftId, { allowEmpty: true });
+  if (!tables.length) return addContentTable(draftId);
+  const index = tables.findIndex(table => table.answerCells.length > 0);
+  openContentTableEditor(draftId, Math.max(0, index));
 }
 
 function removeContentTable(draftId, tableIndex) {
@@ -289,7 +377,7 @@ function addContentTableColumn(draftId, tableIndex) {
   const table = tables[tableIndex];
   if (!table) return;
   const columnIndex = table.columns.length;
-  table.columns.push(`Column ${table.columns.length + 1}`);
+  table.columns.push('');
   table.rows = table.rows.map(row => [...row, '']);
   table.answerCells = (table.answerCells || []).filter(cell => cell.column < table.columns.length - 1);
   renderContentTablesForDraft(draftId, tables);
@@ -335,10 +423,18 @@ function getDraftQuestionData(draftId, index, opts={}) {
   const remarkVideoUrl = document.getElementById(`remarkVideoData_${draftId}`)?.value || '';
   const type = useTableAnswers(draftId) ? 'table' : normalizeQuestionType(document.getElementById(`qType_${draftId}`)?.value || 'single');
   const contentTables = collectContentTablesFromDraft(draftId);
+  const imageFollowUpText = document.getElementById(`imageFollowUp_${draftId}`)?.value.trim() || '';
+  const sectionStart = document.getElementById(`qSection_${draftId}`)?.value;
+  const withQuestionContent = options => ({
+    ...attachContentTables(options, contentTables, imageFollowUpText),
+    ...(sectionStart ? { __sectionStart: sectionStart } : {})
+  });
   const points = type === 'table'
     ? tableAnswerPoints(contentTables)
     : Number(document.getElementById(`qPoints_${draftId}`)?.value || 1);
   const options = Object.fromEntries(Array.from(document.querySelectorAll(`#questionOptions_${draftId} .question-option-input`)).map(input => [input.closest('[data-option-key]').dataset.optionKey, input.value.trim()]));
+
+  if (document.getElementById(`optionLabelStyle_${draftId}`)?.value === 'roman') options.__optionLabelStyle = 'roman';
 
   const buildNumeric = () => {
     const answer = document.getElementById(`numericAnswer_${draftId}`)?.value.trim() || '';
@@ -382,35 +478,35 @@ function getDraftQuestionData(draftId, index, opts={}) {
   };
 
   if (opts.allowPartial) {
-    if (type === 'table') return { text, type, options: attachContentTables({}, contentTables), correctKeys: [], remark, imageData, remarkImageData, remarkVideoUrl, points };
-    if (type === 'written') return { text, type, options: attachContentTables({}, contentTables), correctKeys: [], remark, imageData, remarkImageData, remarkVideoUrl, points };
+    if (type === 'table') return { text, type, options: withQuestionContent({}), correctKeys: [], remark, imageData, remarkImageData, remarkVideoUrl, points };
+    if (type === 'written') return { text, type, options: withQuestionContent({}), correctKeys: [], remark, imageData, remarkImageData, remarkVideoUrl, points };
     if (type === 'numeric') {
       const numeric = buildNumeric();
-      numeric.options = attachContentTables(numeric.options, contentTables);
+      numeric.options = withQuestionContent(numeric.options);
       return { text, type, ...numeric, remark, imageData, remarkImageData, remarkVideoUrl, points };
     }
     if (type === 'true_false') {
       const tfKey = document.querySelector(`input[name="tf_${draftId}"]:checked`)?.value || 'TRUE';
-      return { text, type, options: attachContentTables({ TRUE:'True', FALSE:'False' }, contentTables), correctKeys: [tfKey], remark, imageData, remarkImageData, remarkVideoUrl, points };
+      return { text, type, options: withQuestionContent({ TRUE:'True', FALSE:'False' }), correctKeys: [tfKey], remark, imageData, remarkImageData, remarkVideoUrl, points };
     }
     if (type === 'matrix') {
       const matrix = buildMatrix();
-      matrix.options = attachContentTables(matrix.options, contentTables);
+      matrix.options = withQuestionContent(matrix.options);
       return { text, type, ...matrix, remark, imageData, remarkImageData, remarkVideoUrl, points };
     }
     if (type === 'scenario') {
       const scenario = buildScenario();
-      scenario.options = attachContentTables(scenario.options, contentTables);
+      scenario.options = withQuestionContent(scenario.options);
       return { text, type, ...scenario, remark, imageData, remarkImageData, remarkVideoUrl, points };
     }
-    const optionKeys = Object.keys(options);
+    const optionKeys = Object.keys(answerOptionEntries(options));
     const correctKeys = type === 'single'
-      ? [document.getElementById(`correctKeySingle_${draftId}`)?.value || optionKeys[0] || 'A']
+      ? [document.querySelector(`input[name="singleCorrect_${draftId}"]:checked`)?.value || optionKeys[0] || 'A']
       : optionKeys.filter(key => document.getElementById(`ck_${draftId}_${key}`)?.checked);
-    return { text, type, options: attachContentTables(options, contentTables), correctKeys, remark, imageData, remarkImageData, remarkVideoUrl, points };
+    return { text, type, options: withQuestionContent(options), correctKeys, remark, imageData, remarkImageData, remarkVideoUrl, points };
   }
 
-  const label = `Question ${index + 1}`;
+  const label = `Question ${questionDraftNumberOffset() + index + 1}`;
   if (text.length < 3 && !imageData && !(type === 'table' && contentTables.length > 0)) throw new Error(`${label}: enter question text, add a question photo, or add table content.`);
   if (type !== 'table' && (!Number.isInteger(points) || points < 1 || points > 100)) throw new Error(`${label}: marks must be a whole number from 1 to 100.`);
   if (type === 'table' && (!Number.isFinite(points) || points < 0.01 || points > 100)) throw new Error(`${label}: table answer marks must total from 0.01 to 100.`);
@@ -425,25 +521,25 @@ function getDraftQuestionData(draftId, index, opts={}) {
       if (cell.type === 'select' && (!cell.choices.length || !cell.choices.includes(cell.answer))) throw new Error(`${label}: add the correct answer to the dropdown choices for table answer ${cellIndex + 1}.`);
       if (cell.type === 'number' && (!Number.isFinite(Number(cell.answer)) || !Number.isFinite(cell.tolerance) || cell.tolerance < 0)) throw new Error(`${label}: enter a valid number and non-negative tolerance for table answer ${cellIndex + 1}.`);
     }
-    return { text, type, options: attachContentTables({}, contentTables), correctKeys: [], remark, imageData, remarkImageData, remarkVideoUrl, points };
+    return { text, type, options: withQuestionContent({}), correctKeys: [], remark, imageData, remarkImageData, remarkVideoUrl, points };
   }
 
   if (type === 'written') {
-    return { text, type, options: attachContentTables({}, contentTables), correctKeys: [], remark, imageData, remarkImageData, remarkVideoUrl, points };
+    return { text, type, options: withQuestionContent({}), correctKeys: [], remark, imageData, remarkImageData, remarkVideoUrl, points };
   }
 
   if (type === 'numeric') {
     const numeric = buildNumeric();
     if (!numeric.correctKeys[0] || Number.isNaN(Number(numeric.correctKeys[0]))) throw new Error(`${label}: enter a valid numeric answer.`);
     if (!Number.isFinite(numeric.options.tolerance) || numeric.options.tolerance < 0) throw new Error(`${label}: tolerance must be zero or greater.`);
-    numeric.options = attachContentTables(numeric.options, contentTables);
+    numeric.options = withQuestionContent(numeric.options);
     return { text, type, ...numeric, remark, imageData, remarkImageData, remarkVideoUrl, points };
   }
 
   if (type === 'true_false') {
     const correctKey = document.querySelector(`input[name="tf_${draftId}"]:checked`)?.value;
     if (!correctKey) throw new Error(`${label}: select whether the answer is True or False.`);
-    return { text, type, options: attachContentTables({ TRUE:'True', FALSE:'False' }, contentTables), correctKeys: [correctKey], remark, imageData, remarkImageData, remarkVideoUrl, points };
+    return { text, type, options: withQuestionContent({ TRUE:'True', FALSE:'False' }), correctKeys: [correctKey], remark, imageData, remarkImageData, remarkVideoUrl, points };
   }
 
   if (type === 'matrix') {
@@ -452,7 +548,7 @@ function getDraftQuestionData(draftId, index, opts={}) {
     if (emptyRows.length) throw new Error(`${label}: fill every matrix row.`);
     if (matrix.options.columns.some(column => !column.label)) throw new Error(`${label}: fill every matrix column.`);
     if (matrix.correctKeys.length !== matrix.options.rows.length) throw new Error(`${label}: select one correct column for each matrix row.`);
-    matrix.options = attachContentTables(matrix.options, contentTables);
+    matrix.options = withQuestionContent(matrix.options);
     return { text, type, ...matrix, remark, imageData, remarkImageData, remarkVideoUrl, points };
   }
 
@@ -465,27 +561,63 @@ function getDraftQuestionData(draftId, index, opts={}) {
       if (part.responseType === 'NUMERIC' && (!part.answer || Number.isNaN(Number(part.answer)))) throw new Error(`${label}, part ${partIndex + 1}: enter a numeric answer.`);
     });
     const totalPoints = scenario.options.parts.reduce((sum, part) => sum + Number(part.points || 1), 0);
-    scenario.options = attachContentTables(scenario.options, contentTables);
+    scenario.options = withQuestionContent(scenario.options);
     return { text, type, ...scenario, remark, imageData, remarkImageData, remarkVideoUrl, points: totalPoints };
   }
 
-  const optionKeys = Object.keys(options);
+  const optionKeys = Object.keys(answerOptionEntries(options));
   if (optionKeys.length < 2) throw new Error(`${label}: add at least two answer options.`);
   const missingOptions = optionKeys.filter(key => !options[key]);
   if (missingOptions.length) throw new Error(`${label}: please fill option ${missingOptions.join(', ')}.`);
 
   let correctKeys = [];
   if (type === 'single') {
-    correctKeys = [document.getElementById(`correctKeySingle_${draftId}`).value];
+    const selected = document.querySelector(`input[name="singleCorrect_${draftId}"]:checked`)?.value;
+    if (!selected) throw new Error(`${label}: choose the correct answer.`);
+    correctKeys = [selected];
   } else {
     correctKeys = optionKeys.filter(key => document.getElementById(`ck_${draftId}_${key}`)?.checked);
     if (correctKeys.length < 2) throw new Error(`${label}: select at least 2 correct answers for a multi-answer question.`);
   }
 
-  return { text, type, options: attachContentTables(options, contentTables), correctKeys, remark, imageData, remarkImageData, remarkVideoUrl, points };
+  return { text, type, options: withQuestionContent(options), correctKeys, remark, imageData, remarkImageData, remarkVideoUrl, points };
 }
 
 function collectQuestionDraftValues(opts={}) {
-  return questionDraftIds.map((draftId, index) => getDraftQuestionData(draftId, index, opts));
+  return questionDraftIds.map((draftId, index) => {
+    try {
+      return getDraftQuestionData(draftId, index, opts);
+    } catch (error) {
+      if (!opts.allowPartial) showQuestionDraft(draftId, true);
+      throw error;
+    }
+  });
 }
 
+
+function previewActiveQuestionDraft() {
+  try {
+    const index = questionDraftIds.indexOf(activeQuestionDraftId);
+    if (index < 0) return;
+    const { text, type, imageData, points, options } = getDraftQuestionData(activeQuestionDraftId, index, { allowPartial: true });
+    const previewOptions = ['single', 'multi'].includes(type) ? answerOptionEntries(options) : {};
+    if (options.__optionLabelStyle === 'roman') previewOptions.__optionLabelStyle = 'roman';
+    if (options.__imageFollowUpText) previewOptions.__imageFollowUpText = options.__imageFollowUpText;
+    if (options.__sectionStart) previewOptions.__sectionStart = options.__sectionStart;
+    if (type === 'matrix') Object.assign(previewOptions, { rows: options.rows, columns: options.columns });
+    if (type === 'scenario') {
+      previewOptions.parts = options.parts.map(({ id, prompt, responseType, points }) => ({ id, prompt, responseType, points }));
+    }
+    if (options.__contentTables) {
+      previewOptions.__contentTables = options.__contentTables.map(({ answerCells, ...table }) => ({
+        ...table,
+        answerCells: answerCells.map(({ row, column, type, choices }) => ({ row, column, type, choices }))
+      }));
+    }
+    const examId = document.getElementById('qExamAssign').value;
+    const exam = getExams().find(item => item.id === examId);
+    showStudentPaperPreview(exam, [{ id: activeQuestionDraftId, text, type, imageData, points, options: previewOptions }]);
+  } catch (error) {
+    showToast(error.message || 'Could not preview this draft.', 'error');
+  }
+}

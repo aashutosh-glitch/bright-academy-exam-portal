@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 
 function browserScripts(...paths) {
-  const context = createContext({});
+  const context = createContext({ window: {} });
   for (const path of ['js/shared/portal-format.js', ...paths]) {
     runInContext(readFileSync(new URL('../../' + path, import.meta.url), 'utf8'), context);
   }
@@ -50,4 +50,463 @@ test('registry logout keeps the displayed name out of the button handler', async
   assert.doesNotMatch(tbody.innerHTML, /onclick="forceLogout/);
   button.onclick();
   assert.equal(loggedOut, 'student');
+});
+
+test('Grades and Proctoring render student names as text and keep ordinary exam titles', async () => {
+  const ctx = browserScripts('js/admin/grades.js', 'js/admin/proctor.js');
+  const grades = {};
+  const examSelect = { value: 'exam' };
+  const proctor = { querySelectorAll: () => [] };
+  const name = 'A & B <Study Group>';
+  Object.assign(ctx, {
+    document: {
+      getElementById: id => ({ gradeRows: grades, gradeExamSelect: examSelect, proctorGrid: proctor, 'page-grades': {}, 'page-proctor': {} })[id],
+      querySelector: () => null
+    },
+    getComputedStyle: () => ({ display: 'block' }),
+    getExams: () => [{ id: 'exam' }],
+    loadExamQuestions: async () => [],
+    loadGradeEntries: async () => [{ id: 'attempt', studentName: name }],
+    renderScoreChart() {},
+    window: { BrightAPI: { getProctorFeed: async () => ({
+      attempts: [{ studentName: name, examTitle: 'Income & Costs' }]
+    }) } }
+  });
+  await ctx.renderGrades();
+  await ctx.renderProctor();
+  for (const pane of [grades, proctor]) {
+    assert.match(pane.innerHTML, /A &amp; B &lt;Study Group&gt;/);
+  }
+  assert.match(proctor.innerHTML, /Income &amp; Costs/);
+});
+
+test('the login API sends the entered authenticator code', async () => {
+  const ctx = browserScripts();
+  let payload;
+  Object.assign(ctx, {
+    window: {},
+    apiAvailable: async () => true,
+    apiRequest: async (path, options) => { payload = options.body; return { user: { id: 'staff' } }; },
+    normalizeUser: user => user,
+    csrfToken: '',
+    sessionStorage: { removeItem() {} }
+  });
+  runInContext(readFileSync(new URL('../../js/api/client.js', import.meta.url), 'utf8'), ctx);
+  await ctx.window.BrightAPI.login({ email: 'staff@gmail.com', password: 'fixture', mfaCode: '012345' });
+  assert.equal(payload.mfaCode, '012345');
+});
+
+test('staff portal data is never written to browser session storage', () => {
+  const ctx = browserScripts();
+  Object.assign(ctx, {
+    document: { addEventListener() {} },
+    sessionStorage: { setItem: () => assert.fail('Staff data was persisted'), getItem: () => null }
+  });
+  runInContext(readFileSync(new URL('../../js/admin/core.js', import.meta.url), 'utf8'), ctx);
+  ctx.initSharedData();
+  ctx.saveSharedData({ exams: [{ title: 'Staff paper' }] });
+  assert.equal(ctx.getSharedData().exams[0].title, 'Staff paper');
+});
+
+test('student exam and both review views show the follow-up after the table', () => {
+  const question = {
+    id: 'q',
+    type: 'single',
+    options: { __contentTables: [
+      { columns: ['Amount'], rows: [['100']], followUpText: 'Total < 200?' },
+      { caption: '**Second table**', columns: ['**Amount**'], rows: [['**100** normal']], followUpText: '**Next step**' }
+    ] }
+  };
+  const exam = browserScripts('js/student/exam/runner.js');
+  Object.assign(exam, { answers: {}, normalizeStudentQuestionType: type => type });
+  const student = browserScripts('js/student/review.js');
+  const staff = browserScripts('js/admin/attempt-review.js');
+  for (const render of [exam.questionContentTablesHTML, student.reviewQuestionContentTablesHTML, staff.questionContentTablesHTML]) {
+    const html = render(question);
+    assert.match(html, /<strong>Second table<\/strong>/);
+    assert.match(html, /<th><strong>Amount<\/strong><\/th>/);
+    assert.match(html, /<strong>100<\/strong> normal/);
+    assert.match(html, /<strong>Next step<\/strong>/);
+    assert.match(html, /<\/table>\s*<\/div>\s*<p class="question-content-table-follow-up">Total &lt; 200\?<\/p>/);
+  }
+});
+
+test('teacher preview accepts its parent paper and never submits on the last question', () => {
+  const ctx = browserScripts('js/student/exam/runner.js');
+  const frameParent = {};
+  let initialize;
+  let renders = 0;
+  const elements = new Map();
+  Object.assign(ctx, {
+    URL, location: { href: 'http://localhost/paper-preview.html' },
+    window: {
+      parent: frameParent,
+      addEventListener: (_, callback) => { initialize = callback; },
+      removeEventListener() {}
+    },
+    document: {
+      documentElement: { dataset: {} },
+      getElementById(id) {
+        if (!elements.has(id)) elements.set(id, { classList: { remove() {} } });
+        return elements.get(id);
+      }
+    },
+    renderQuestion() { renders++; },
+    confirmSubmit() { assert.fail('Preview must not submit.'); }
+  });
+  runInContext(readFileSync(new URL('../../js/student/exam/paper-preview.js', import.meta.url), 'utf8'), ctx);
+  const payload = { type: 'student-paper-preview', title: 'Fixture exam', questions: [{ id: 'q1' }] };
+  initialize({ source: {}, origin: 'http://localhost', data: payload });
+  initialize({ source: frameParent, origin: 'https://example.invalid', data: payload });
+  assert.equal(renders, 0);
+  initialize({ source: frameParent, origin: 'http://localhost', data: payload });
+  assert.equal(renders, 1);
+  assert.equal(elements.get('examRunnerTitle').textContent, 'Fixture exam');
+  ctx.nextQuestion();
+});
+
+test('Question Bank opens a folder and adds a question to the selected exam', () => {
+  const ctx = browserScripts('js/admin/question-bank/list.js');
+  const elements = new Map();
+  const exam = { id: 'exam-1', title: 'Taxation', questions: [] };
+  let editing;
+  Object.assign(ctx, {
+    qFilter: '',
+    getExams: () => [exam],
+    statusBadge: () => '',
+    document: { getElementById(id) {
+      if (!elements.has(id)) elements.set(id, { style: {}, classList: { toggle() {} } });
+      return elements.get(id);
+    } },
+    openQuestionModal(id) { editing = id; }
+  });
+  ctx.renderQuestionBank();
+  const gallery = elements.get('questionFolderGallery');
+  assert.match(gallery.innerHTML, /<button type="button" class="question-folder-card" data-exam-id="exam-1">/);
+  assert.equal(elements.get('qBankAddBtn').style.display, 'none');
+  ctx.openQuestionFolder = id => { ctx.qFilter = id; ctx.renderQuestionBank(); };
+  gallery.onclick({ target: { closest: () => ({ dataset: { examId: exam.id } }) } });
+  assert.equal(elements.get('qBankAddBtn').style.display, '');
+  const markup = readFileSync(new URL('../../html-src/admin/pages/question-bank.html', import.meta.url), 'utf8');
+  const handler = markup.match(/id="qBankAddBtn"[^>]*onclick="([^"]+)"/)[1];
+  runInContext(handler, ctx);
+  assert.equal(editing, exam.id);
+});
+
+test('question editor continues numbering from the selected paper', () => {
+  const ctx = browserScripts('js/admin/question-bank/draft-editor.js');
+  const list = {};
+  const edit = { value: '' };
+  const exam = { id: 'exam', questionCount: 4, questions: [{ id: 'first' }, { id: 'second' }] };
+  Object.assign(ctx, {
+    document: { getElementById: id => ({ questionDraftList: list, qExamAssign: { value: 'exam' }, editQuestionId: edit })[id] },
+    getExams: () => [exam],
+    questionDraftIds: ['a', 'b'],
+    questionDraftTemplate: (_, number) => `Question ${number};`,
+    updateCorrectKeyUI() {},
+    bindQuestionDraftEnterFlow() {},
+    updateQuestionMarksSummary() {}
+  });
+  ctx.renderQuestionDrafts();
+  assert.equal(list.innerHTML, 'Question 5;Question 6;');
+  exam.questionCount = 0;
+  ctx.renderQuestionDrafts();
+  assert.equal(list.innerHTML, 'Question 1;Question 2;');
+  ctx.questionDraftIds = ['a'];
+  edit.value = 'second';
+  ctx.renderQuestionDrafts();
+  assert.equal(list.innerHTML, 'Question 2;');
+});
+
+test('table editor round-trips blank headings and preserves the saved row count', () => {
+  const ctx = browserScripts('js/admin/question-bank/draft-editor.js', 'js/admin/question-bank/question-data.js', 'js/admin/question-bank/editor-templates.js');
+  const row = { dataset: {}, querySelectorAll: () => [{ value: 'Revenue' }, { value: '100' }] };
+  const card = {
+    dataset: { tableId: 'table-1' },
+    querySelector: () => null,
+    querySelectorAll: selector => ({
+      '.content-table-column': [{ value: '' }, { value: 'Amount' }],
+      '.content-table-editor tbody tr': [row],
+      '.content-table-editor-cell': []
+    })[selector]
+  };
+  ctx.document = { querySelectorAll: () => [card] };
+  const options = { __contentTables: ctx.collectContentTablesFromDraft('draft') };
+  const [table] = ctx.questionContentTables(options);
+  assert.equal(table.columns[0], '');
+  assert.equal(table.rows.length, 1);
+  const html = ctx.contentTableEditorTemplate('draft', table, 0);
+  assert.match(html, /data-column-index="0" value="" aria-label="Heading for column A"/);
+  assert.equal((html.match(/data-row-style=/g) || []).length, 1);
+});
+
+test('Enter on the final table row does not append a row', () => {
+  const ctx = browserScripts('js/admin/question-bank/editor-templates.js');
+  const card = { querySelectorAll: () => [{}] };
+  const cell = { dataset: { rowIndex: '0', columnIndex: '0' } };
+  const target = { matches: () => true, closest: selector => selector === 'td' ? cell : card };
+  let intercepted = false;
+  ctx.addContentTableRow = () => assert.fail('Only the explicit Add Row control should add a row.');
+  ctx.handleContentTableEnter({ target, key: 'Enter', preventDefault() { intercepted = true; } });
+  assert.equal(intercepted, true);
+});
+
+test('pasted answer lists fill choices in order or by label without partial overwrites', () => {
+  const ctx = browserScripts('js/admin/question-bank/editor-controls.js');
+  const inputs = ['A', 'B', 'C', 'D'].map(optionKey => ({ value: '', closest: () => ({ dataset: { optionKey } }) }));
+  const source = { value: 'B. Second\r\nwith wrapped text\r\nA) First\r\nC. Third\r\nD. Fourth' };
+  const status = {};
+  ctx.document = {
+    getElementById: id => id === 'optionPaste_draft' ? source : status,
+    querySelectorAll: () => inputs
+  };
+  ctx.fillQuestionOptions('draft');
+  assert.deepEqual(inputs.map(input => input.value), ['First', 'Second with wrapped text', 'Third', 'Fourth']);
+  source.value = 'One\nTwo\nThree\nFour';
+  ctx.fillQuestionOptions('draft');
+  assert.deepEqual(inputs.map(input => input.value), ['One', 'Two', 'Three', 'Four']);
+  source.value = 'A. Replacement\nA. Duplicate';
+  ctx.fillQuestionOptions('draft');
+  assert.equal(inputs[0].value, 'One');
+  assert.match(status.textContent, /separate matching choice box/);
+});
+
+test('formatted clipboard paste marks bold runs and leaves plain paste to the browser', () => {
+  const ctx = browserScripts('js/admin/question-bank/editor-controls.js');
+  const text = textContent => ({ nodeType: 3, textContent });
+  const node = (tagName, childNodes, fontWeight) => ({ tagName, childNodes, style: { fontWeight } });
+  const template = { content: { childNodes: [
+    node('P', [node('STRONG', [text('31.')]), text(' Michael manages Gamma Co.')]),
+    node('P', [node('STRONG', [text('Which TWO statements apply?')])]),
+    node('P', [text('(i) Plain statement')]),
+    node('P', [node('SPAN', [text('(ii) Bold by style')], '700')])
+  ] } };
+  ctx.document = { createElement: () => template };
+  ctx.Event = Event;
+  let inserted;
+  let prevented = false;
+  const event = {
+    clipboardData: { getData: () => '<p>fixture</p>' },
+    currentTarget: { value: '', maxLength: -1, selectionStart: 0, selectionEnd: 0, setRangeText: value => { inserted = value; }, dispatchEvent() {} },
+    preventDefault() { prevented = true; }
+  };
+  ctx.pasteQuestionWithBold(event);
+  assert.equal(inserted, '**31.** Michael manages Gamma Co.\n**Which TWO statements apply?**\n(i) Plain statement\n**(ii) Bold by style**');
+  assert.equal(prevented, true);
+  prevented = false;
+  event.clipboardData.getData = () => '';
+  ctx.pasteQuestionWithBold(event);
+  assert.equal(prevented, false);
+});
+
+test('classification preview renders live choices without preselecting the answer key', () => {
+  const ctx = browserScripts('js/admin/question-bank/editor-controls.js');
+  const preview = {};
+  let opened = false;
+  ctx.document = { getElementById: () => ({ querySelector: () => preview, showModal() { opened = true; } }) };
+  ctx.getDraftQuestionData = () => ({
+    options: {
+      columns: [{ id: 'c1', label: 'Profitability' }, { id: 'c2', label: 'Efficiency' }],
+      rows: [{ id: 'r1', text: 'Asset turnover' }, { id: 'r2', text: 'Net profit margin' }]
+    },
+    correctKeys: ['r1:c2', 'r2:c1']
+  });
+  ctx.openMatrixPreview('draft');
+  assert.ok(opened);
+  assert.match(preview.innerHTML, /<th scope="col">Profitability<\/th>/);
+  assert.match(preview.innerHTML, /aria-label="Asset turnover — Efficiency"/);
+  assert.equal((preview.innerHTML.match(/name="matrix_draft_r1"/g) || []).length, 2);
+  assert.doesNotMatch(preview.innerHTML, /\bchecked\b/);
+});
+
+test('choice paste follows the selected label style without changing answer keys', () => {
+  const ctx = browserScripts('js/admin/question-bank/editor-controls.js', 'js/student/exam/runner.js');
+  const inputs = ['A', 'B', 'C', 'D', 'E'].map(optionKey => ({ value: '', closest: () => ({ dataset: { optionKey } }) }));
+  const source = { value: 'i. One\nii. Two\n(iii) Three\niv. Four\nv. Five' };
+  const style = { value: 'roman' };
+  const status = {};
+  ctx.document = {
+    getElementById: id => ({ optionPaste_draft: source, optionLabelStyle_draft: style, optionPasteStatus_draft: status })[id],
+    querySelectorAll: () => inputs
+  };
+  ctx.fillQuestionOptions('draft');
+  assert.deepEqual(inputs.map(input => input.value), ['One', 'Two', 'Three', 'Four', 'Five']);
+  source.value = 'i. Replace\nB. Wrong style';
+  ctx.fillQuestionOptions('draft');
+  assert.equal(inputs[0].value, 'One');
+  assert.match(status.textContent, /selected choice style/);
+  style.value = 'letters';
+  source.value = 'ii. Wrong style';
+  ctx.fillQuestionOptions('draft');
+  assert.equal(inputs[1].value, 'Two');
+  const label = ctx.questionOptionLabel('E', { __optionLabelStyle: 'roman' });
+  assert.match(ctx.questionOptionHTML('E', 'Five', true, 'single', label), /data-option-key="E"[\s\S]*class="option-key">v</);
+});
+
+test('adding a choice preserves the pasted list on the same draft', () => {
+  const ctx = browserScripts('js/admin/question-bank/draft-editor.js');
+  const pasted = 'i. One\nii. Two\niii. Three\niv. Four\nv. Five';
+  const makeField = (value, open) => {
+    const details = { open };
+    return { value, closest: () => details };
+  };
+  let field = makeField(pasted, true);
+  const list = { set innerHTML(_) { field = makeField('', false); } };
+  Object.assign(ctx, {
+    document: { getElementById: id => id === 'questionDraftList' ? list : id === 'optionPaste_draft' ? field : null },
+    getExams: () => [],
+    questionDraftIds: ['draft'],
+    questionDraftTemplate: () => '',
+    collectQuestionDraftValues: () => [{ options: { A: '', B: '', C: '', D: '' } }],
+    contentTableColumnLabel: index => 'ABCDE'[index],
+    updateCorrectKeyUI() {},
+    bindQuestionDraftEnterFlow() {},
+    updateQuestionMarksSummary() {},
+    requestAnimationFrame() {}
+  });
+  ctx.addQuestionOption('draft');
+  assert.equal(field.value, pasted);
+  assert.equal(field.closest('details').open, true);
+});
+
+test('draft navigation keeps one visible question and returns to a draft with a validation error', () => {
+  const ctx = browserScripts('js/admin/question-bank/draft-editor.js');
+  const elements = Object.fromEntries(
+    ['questionCard_first', 'questionCard_second', 'questionDraftJump', 'questionDraftPrevious', 'questionDraftNext'].map(id => [id, {}])
+  );
+  const body = { scrollTop: 180 };
+  Object.assign(ctx, {
+    questionDraftIds: ['first', 'second'],
+    getExams: () => [],
+    document: { getElementById: id => elements[id], querySelector: () => body },
+    getDraftQuestionData: id => {
+      if (id === 'first') throw new Error('Question 5 needs text.');
+      return { text: 'Unfinished draft' };
+    }
+  });
+  ctx.showQuestionDraft('first');
+  ctx.stepQuestionDraft(1);
+  assert.equal(elements.questionCard_first.hidden, true);
+  assert.equal(elements.questionCard_second.hidden, false);
+  assert.equal(elements.questionDraftNext.disabled, true);
+  assert.equal(body.scrollTop, 0);
+  assert.throws(() => ctx.collectQuestionDraftValues(), /Question 5 needs text/);
+  assert.equal(elements.questionCard_first.hidden, false);
+  assert.equal(elements.questionCard_second.hidden, true);
+  assert.equal(elements.questionDraftJump.value, 'first');
+});
+
+test('unsaved draft preview sends question content without grading fields', () => {
+  const ctx = browserScripts('js/admin/question-bank/draft-editor.js');
+  let preview;
+  Object.assign(ctx, {
+    questionDraftIds: ['draft'],
+    document: { getElementById: id => id === 'qExamAssign' ? { value: 'exam' } : null },
+    getExams: () => [{ id: 'exam' }],
+    getDraftQuestionData: () => ({
+      type: 'table',
+      text: 'Calculate the total',
+      correctKeys: ['secret'],
+      remark: 'Teacher solution',
+      options: { __contentTables: [{ columns: ['Amount'], rows: [['']], answerCells: [{ row: 0, column: 0, type: 'select', choices: ['10', '20'], answer: '20', weight: 2 }] }] }
+    }),
+    showStudentPaperPreview: (_, questions) => { preview = questions[0]; }
+  });
+  ctx.showQuestionDraft('draft');
+  ctx.previewActiveQuestionDraft();
+  assert.equal(preview.text, 'Calculate the total');
+  assert.equal(preview.correctKeys, undefined);
+  assert.equal(preview.remark, undefined);
+  assert.equal(preview.options.__contentTables[0].answerCells[0].answer, undefined);
+});
+
+test('table-cell responses appear only when editing an existing table-cell question', () => {
+  const ctx = browserScripts('js/admin/question-bank/question-data.js', 'js/admin/question-bank/editor-templates.js', 'js/admin/question-bank/editor-controls.js');
+  ctx.questionDraftIds = ['draft'];
+  assert.doesNotMatch(ctx.questionDraftTemplate('draft', 1), /<option value="table"/);
+  assert.match(ctx.questionDraftTemplate('draft', 1, { type: 'table' }), /<option value="table" selected>/);
+});
+
+test('section boundaries survive draft collection and follow question order', () => {
+  const ctx = browserScripts('js/admin/question-bank/question-data.js', 'js/admin/question-bank/draft-editor.js');
+  const fields = { qType_draft: { value: 'written' }, qSection_draft: { value: 'B' }, qText_draft: { value: 'Read the case.' } };
+  ctx.document = { getElementById: id => fields[id], querySelectorAll: () => [] };
+  const question = ctx.getDraftQuestionData('draft', 0, { allowPartial: true });
+  assert.equal(question.options.__sectionStart, 'B');
+  const paper = [{}, question, {}, { options: { __sectionStart: 'A' } }];
+  assert.deepEqual(paper.map((_, index) => ctx.examSectionAt(paper, index)), ['A', 'B', 'B', 'A']);
+  assert.equal(ctx.examSectionAt([{}], 0), '');
+  fields.qSection_draft.value = '';
+  assert.equal(ctx.getDraftQuestionData('draft', 0, { allowPartial: true }).options.__sectionStart, undefined);
+});
+
+test('starting Section B opens a new question with its boundary selected', () => {
+  const ctx = browserScripts('js/admin/question-bank/editor-templates.js', 'js/admin/question-bank/actions.js');
+  const elements = new Map();
+  Object.assign(ctx, {
+    getExams: () => [{ id: 'exam' }],
+    questionDraftCounter: 35,
+    document: { getElementById(id) {
+      if (!elements.has(id)) elements.set(id, { style: {} });
+      return elements.get(id);
+    } },
+    populateExamDropdowns: () => {},
+    setTimeout: () => {}
+  });
+  let draft;
+  ctx.renderQuestionDrafts = questions => { [draft] = questions; };
+  ctx.openQuestionModal('exam', 'B');
+  assert.equal(draft.options.__sectionStart, 'B');
+  assert.equal(elements.get('qModalTitle').textContent, 'Start Section B');
+  assert.equal(elements.get('questionModal').style.display, 'flex');
+});
+
+test('section navigator previews a new split and saves only the selected boundary', async () => {
+  const ctx = browserScripts('js/admin/question-bank/list.js');
+  const questions = [
+    { id: 'q1', text: 'First' },
+    { id: 'q2', text: 'Second', options: { __sectionStart: 'B' } },
+    { id: 'q3', text: 'Third' }
+  ];
+  let saved;
+  let notification;
+  let closed = false;
+  const elements = {
+    questionSectionsDialog: { showModal() {}, close() { closed = true; } },
+    questionSectionsForm: { querySelector: () => ({}) },
+    questionSectionStart: {},
+    questionSectionARange: {},
+    questionSectionBRange: {},
+    questionSectionsStatus: {},
+    questionSectionNext: {}
+  };
+  Object.assign(ctx, {
+    qFilter: 'exam',
+    document: { getElementById: id => elements[id] },
+    getExams: () => [{ id: 'exam', questions }],
+    loadExamQuestions: async () => {},
+    renderQuestionBank: () => {},
+    showToast: message => { notification = message; }
+  });
+  ctx.window.BrightAPI = { saveQuestionSections: async (...args) => { saved = args; } };
+  ctx.openQuestionSections();
+  assert.equal(elements.questionSectionARange.textContent, 'Q1');
+  assert.equal(elements.questionSectionBRange.textContent, 'Q2–Q3');
+  assert.equal(elements.questionSectionNext.hidden, true);
+  elements.questionSectionStart.value = 'q3';
+  elements.questionSectionStart.onchange();
+  assert.equal(elements.questionSectionARange.textContent, 'Q1–Q2');
+  assert.equal(elements.questionSectionBRange.textContent, 'Q3');
+  await elements.questionSectionsForm.onsubmit({ preventDefault() {} });
+  assert.deepEqual(saved, ['exam', 'q3']);
+  assert.equal(closed, true);
+  assert.equal(notification, 'Exam sections saved successfully.');
+
+  closed = false;
+  ctx.window.BrightAPI.saveQuestionSections = async () => {
+    throw Object.assign(new Error('API request failed (404)'), { status: 404 });
+  };
+  await elements.questionSectionsForm.onsubmit({ preventDefault() {} });
+  assert.equal(closed, false);
+  assert.match(elements.questionSectionsStatus.textContent, /Restart it with the updated code/);
 });

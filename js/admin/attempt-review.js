@@ -54,7 +54,7 @@ async function openAttemptReview(examId, attemptId) {
       const right = correctKeys.includes(key);
       const optionClass = right ? 'correct' : picked ? 'picked' : '';
       return `<div class="answer-review-option ${optionClass}">
-        <strong class="answer-option-key">${escapeHTML(key)}</strong>
+        <strong class="answer-option-key">${escapeHTML(questionOptionLabel(key, q.options))}</strong>
         <span class="answer-option-text">${escapeHTML(text)}</span>
         ${right ? '<span class="badge badge-green">Correct</span>' : ''}
         ${picked && !right ? '<span class="badge badge-red">Student</span>' : picked ? '<span class="badge badge-grey">Picked</span>' : ''}
@@ -77,6 +77,7 @@ async function openAttemptReview(examId, attemptId) {
       </div>
       <div class="answer-review-text">${formatQuestionText(q.text)}</div>
       ${questionImageHTML}
+      ${tableFollowUpHTML(q.options?.__imageFollowUpText)}
       ${questionContentTablesHTML(q, studentKeys)}
       <div class="answer-review-options">${optionsHTML}</div>
       ${remarkHTML}
@@ -139,10 +140,10 @@ function questionContentTablesHTML(question={}, answers=[]) {
       const answerCells = new Map((table.answerCells || []).map(cell => [`${cell.row}:${cell.column}`, cell]));
       const cellStyles = new Map((table.cellStyles || []).map(cell => [`${cell.row}:${cell.column}`, cell]));
       return `<div class="question-content-table">
-        ${table.caption ? `<div class="question-content-table-caption">${escapeHTML(table.caption)}</div>` : ''}
+        ${table.caption ? `<div class="question-content-table-caption">${formatQuestionText(table.caption)}</div>` : ''}
         <div class="question-content-table-scroll">
           <table>
-            <thead><tr>${columns.map(column => `<th>${escapeHTML(column)}</th>`).join('')}</tr></thead>
+            <thead><tr>${columns.map(column => `<th>${formatQuestionText(column)}</th>`).join('')}</tr></thead>
             <tbody>
               ${rows.map((row, rowIndex) => `<tr class="table-row-${escapeAttr(table.rowStyles?.[rowIndex] || 'normal')}">${columns.map((_, columnIndex) => {
                 const cell = answerCells.get(`${rowIndex}:${columnIndex}`);
@@ -150,11 +151,12 @@ function questionContentTablesHTML(question={}, answers=[]) {
                 const styleClass = [style.bold ? 'table-cell-bold' : '', style.indent ? 'table-cell-indent' : ''].filter(Boolean).join(' ');
                 const response = responses.get(`${tableId}:${rowIndex}:${columnIndex}`);
                 const correct = response !== undefined && (cell?.type === 'number' ? Math.abs(Number(response) - Number(cell.answer)) <= Number(cell.tolerance || 0) : response === cell?.answer);
-                return `<td class="${styleClass}">${escapeHTML(Array.isArray(row) ? row[columnIndex] || '' : '')}${cell && response !== undefined ? `<small class="table-review-answer">Student answer: ${escapeHTML(response)}${correct ? ' · Correct' : ' · Incorrect'}</small>` : ''}</td>`;
+                return `<td class="${styleClass}">${formatQuestionText(Array.isArray(row) ? row[columnIndex] || '' : '')}${cell && response !== undefined ? `<small class="table-review-answer">Student answer: ${escapeHTML(response)}${correct ? ' · Correct' : ' · Incorrect'}</small>` : ''}</td>`;
               }).join('')}</tr>`).join('')}
             </tbody>
           </table>
         </div>
+        ${tableFollowUpHTML(table.followUpText)}
       </div>`;
     }).join('')}
   </div>`;

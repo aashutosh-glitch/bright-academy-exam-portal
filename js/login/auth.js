@@ -15,7 +15,8 @@ async function loginWithPassword() {
     redirectForRole(result.user.role);
   } catch(e) {
     if (e.message?.includes('MFA')) {
-      document.getElementById('mfaSection')?.classList.remove('hidden');
+      document.getElementById('mfaSection')?.classList.remove('is-hidden');
+      document.getElementById('loginMfaCode')?.focus();
     }
     showToast(e.message || 'Sign in failed.','error');
     btn.disabled = false;

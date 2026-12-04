@@ -22,10 +22,11 @@
 <link rel="stylesheet" href="css/common/components/empty-state.css?v=e8bdb7fd0b19">
 <link rel="stylesheet" href="css/common/components/checkbox.css?v=349b0e742ef5">
 <link rel="stylesheet" href="css/common/utilities/helpers.css?v=e19b3826f54d">
-<link rel="stylesheet" href="css/pages/student/exam-topbar.css?v=b2e293658cf0">
+<link rel="stylesheet" href="css/common/components/matrix.css?v=707cb1d1e9fd">
+<link rel="stylesheet" href="css/pages/student/exam-topbar.css?v=00b2b9aa853d">
 <link rel="stylesheet" href="css/pages/student/exam-workspace.css?v=5e70a002938a">
-<link rel="stylesheet" href="css/pages/student/exam-navigation.css?v=fc5de0da4f84">
-<link rel="stylesheet" href="css/pages/student/exam-questions.css?v=9319b777de0b">
+<link rel="stylesheet" href="css/pages/student/exam-navigation.css?v=d16649768d80">
+<link rel="stylesheet" href="css/pages/student/exam-questions.css?v=f2a7adf9bb9a">
 <link rel="stylesheet" href="css/pages/student/exam-entry.css?v=01c43e7c31ad">
 <link rel="stylesheet" href="css/pages/student/submission.css?v=3cfffd74cfdc">
 <link rel="stylesheet" href="css/pages/student/access-groups.css?v=e845665cf198">
@@ -141,7 +142,10 @@
     <div class="exam-topbar">
       <div class="exam-topbar-left">
         <img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" class="exam-brand-mark" alt="">
-        <div class="question-number" id="questionNumber">Question 1</div>
+        <div class="exam-question-position">
+          <span class="exam-section-label is-hidden" id="examSection" aria-live="polite"></span>
+          <div class="question-number" id="questionNumber">Question 1</div>
+        </div>
       </div>
       <div class="exam-topbar-center">
         <div class="exam-timer" id="examTimer">
@@ -168,6 +172,7 @@
 
     <div class="exam-body">
       <div class="exam-question-area">
+        <h2 id="questionBackground" class="question-background-heading is-hidden">Background</h2>
         <div class="question-text" id="questionText">Loading…</div>
         <div class="question-image-wrap is-hidden" id="questionImageWrap"></div>
         <div class="question-type-hint is-hidden" id="questionTypeHint"></div>
@@ -319,13 +324,13 @@
 
 <div class="toast-area"></div>
 <script defer src="js/frontend-config.js?v=20261126-local-cookie-origin-1"></script>
-<script defer src="js/branding.js?v=20260719-branding-preview-fix-2"></script>
-<script defer src="js/api/http.js?v=20261204-security"></script>
+<script defer src="js/branding.js?v=20261204-audit-fixes"></script>
+<script defer src="js/api/http.js?v=20261204-audit-fixes"></script>
 <script defer src="js/api/user-normalizers.js?v=20260725-student-sections-3"></script>
-<script defer src="js/api/payloads.js?v=20261203-submit"></script>
+<script defer src="js/api/payloads.js?v=20261204-audit-fixes"></script>
 <script defer src="js/api/attempt-normalizers.js?v=20261203-summary"></script>
-<script defer src="js/api/client.js?v=20261204-security"></script>
-<script defer src="js/shared/portal-format.js?v=20261203"></script>
+<script defer src="js/api/client.js?v=20261204-paper-preview"></script>
+<script defer src="js/shared/portal-format.js?v=20261204-exam-sections"></script>
 <script defer src="js/student/core.js?v=20261203-performance"></script>
 <script defer src="js/student/profile.js?v=20261203-secure-profile"></script>
 <script defer src="js/student/data.js?v=20261203-summary"></script>
@@ -333,12 +338,12 @@
 <script defer src="js/student/dashboard.js?v=20261204-security"></script>
 <script defer src="js/student/exam/state.js?v=20261203-submit"></script>
 <script defer src="js/student/exam/entry.js?v=20261203-submit"></script>
-<script defer src="js/student/exam/runner.js?v=20261204-security"></script>
+<script defer src="js/student/exam/runner.js?v=20261204-visible-sections"></script>
 <script defer src="js/student/timer-autosave.js?v=20261203-submit"></script>
 <script defer src="js/student/proctor.js?v=20260724-proctor-limit-1"></script>
 <script defer src="js/student/grading.js?v=20261129-fractional-table-marks-1"></script>
 <script defer src="js/student/submission.js?v=20261203-submit"></script>
-<script defer src="js/student/review.js?v=20261203-format"></script>
+<script defer src="js/student/review.js?v=20261204-option-labels"></script>
 <script defer src="js/student/ui.js?v=20260629-2"></script>
 </body>
 </html>

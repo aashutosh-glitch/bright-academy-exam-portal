@@ -163,3 +163,176 @@ test('exam edits require permission to assign an access group', async t => {
     auth: { user: { id: 'teacher', role: 'TEACHER' } }, params: { id: 'e' }, body: { groupId: 'g' }
   }), /Insufficient permissions/);
 });
+
+test('branding keeps public reads available, restricts footer destinations and protects writes', async t => {
+  const { csrfTokenForSession, validateCsrf } = await import('../src/middleware/csrf.js');
+  let read, save, storedUrl = 'mailto:school@example.com';
+  mockQuery(t, prisma.brandSetting, 'findUnique', async () => ({ settings: { login: { footerLinkUrl: storedUrl } } }));
+  mockQuery(t, prisma, '$executeRaw', async () => 1);
+  mockQuery(t, prisma.auditLog, 'create', async () => ({}));
+  await registerBrandingRoutes({ get(path, fn) { read = fn; }, patch(path, options, fn) { save = fn; } });
+  assert.equal((await read()).branding.login.footerLinkUrl, '');
+  storedUrl = 'https://example.com/school';
+  assert.equal((await read()).branding.login.footerLinkUrl, storedUrl);
+  const auth = { user: { id: 'staff', role: 'ADMIN' } };
+  await assert.rejects(save({ auth, body: { login: { footerLinkUrl: 'mailto:school@example.com' } } }));
+  assert.equal((await save({ auth, body: { login: { footerLinkUrl: 'https://example.com/news' } } })).branding.login.footerLinkUrl, 'https://example.com/news');
+  const request = { method: 'PATCH', url: '/api/branding', headers: {}, cookies: { [env.sessionCookieName]: 'fixture-session' } };
+  await assert.rejects(validateCsrf(request), /Invalid CSRF token/);
+  await validateCsrf({ ...request, headers: { 'x-csrf-token': csrfTokenForSession('fixture-session') } });
+  await validateCsrf({ method: 'GET', url: '/api/branding', headers: {} });
+});
+
+test('automatic enrollment only activates pending rows and preserves staff decisions', async t => {
+  const { registerGroupRoutes } = await import('../src/routes/groupRoutes.js');
+  const handlers = {};
+  await registerGroupRoutes({
+    get() {}, patch() {}, delete() {},
+    post(path, options, handler) { handlers[path] = handler; },
+    put(path, options, handler) { handlers[path] = handler; }
+  }, { prefix: '/api/groups' });
+  const email = 'fixture@gmail.com';
+  const group = { id: 'g', accessMode: 'INVITE_ONLY', createdById: 'teacher', allowedStudents: [{ email }] };
+  mockQuery(t, prisma.examGroup, 'findUnique', async () => group);
+  mockQuery(t, prisma.groupEnrollment, 'upsert', async ({ update }) => {
+    assert.equal(update.status, undefined, 'Enrollment updates require a current-status predicate');
+  });
+  mockQuery(t, prisma.auditLog, 'create', async () => ({}));
+  let storedStatus;
+  const transitions = [];
+  const tx = {
+    groupAllowedStudent: { deleteMany() {}, createMany() {} },
+    user: { findMany: async () => [{ id: 'student' }] },
+    groupEnrollment: {
+      findMany: async () => [{ id: 'stale', user: { email: 'former@gmail.com' } }],
+      deleteMany: async ({ where }) => assert.deepEqual(where.status, { not: 'REVOKED' }),
+      createMany: async ({ data, skipDuplicates }) => {
+        assert.equal(skipDuplicates, true);
+        if (storedStatus) return { count: 0 };
+        storedStatus = data[0].status;
+        return { count: 1 };
+      },
+      updateMany: async ({ where, data }) => {
+        assert.equal(where.status, 'PENDING');
+        transitions.push(data.status);
+        if (storedStatus === where.status) storedStatus = data.status;
+      },
+      findUniqueOrThrow: async () => ({ status: storedStatus })
+    }
+  };
+  mockQuery(t, prisma, '$transaction', async callback => callback(tx));
+  const join = handlers['/api/groups/join'];
+  const request = { body: { accessCode: 'CLASS-1' }, auth: { user: { id: 'student', role: 'STUDENT', email } } };
+  for (const [mode, expected] of [['INVITE_ONLY', 'ACTIVE'], ['ALLOWLIST_CODE', 'ACTIVE'], ['APPROVAL_REQUIRED', 'PENDING']]) {
+    group.accessMode = mode;
+    storedStatus = undefined;
+    assert.equal((await join(request)).enrollment.status, expected);
+  }
+  group.accessMode = 'INVITE_ONLY';
+  assert.equal((await join(request)).enrollment.status, 'ACTIVE');
+  assert.deepEqual(transitions, ['ACTIVE']);
+  storedStatus = 'REVOKED';
+  await handlers['/api/groups/:id/allowed-students']({
+    body: { students: [{ email }] }, params: { id: group.id }, auth: { user: { id: 'teacher', role: 'TEACHER' } }
+  });
+  assert.deepEqual(transitions, ['ACTIVE', 'ACTIVE']);
+  assert.equal(storedStatus, 'REVOKED');
+});
+
+test('expiration combines an exam owner scope with the timed exam filter', async t => {
+  const { autoSubmitExpiredAttempts } = await import('../src/services/attemptService.js');
+  const scope = { exam: { is: { createdById: 'teacher' } } };
+  const now = new Date();
+  mockQuery(t, prisma.examAttempt, 'findMany', async ({ where }) => {
+    assert.deepEqual(where.AND, [scope, {
+      status: { in: ['STARTED', 'IN_PROGRESS'] },
+      serverEndAt: { lte: now },
+      exam: { is: { timerEnabled: true } }
+    }]);
+    return [];
+  });
+  assert.deepEqual(await autoSubmitExpiredAttempts(scope, now), []);
+});
+
+test('MFA replacement uses fresh proof and consumes a session-bound enrollment once', async t => {
+  const { createHmac } = await import('node:crypto');
+  const { base32Decode, generateTotpSecret } = await import('../src/utils/totp.js');
+  const { hashPassword } = await import('../src/utils/security.js');
+  const { registerAuthRoutes } = await import('../src/routes/authRoutes.js');
+  const handlers = {};
+  await registerAuthRoutes({ get() {}, post(path, options, handler) { handlers[path] = handler; } }, { prefix: '/auth' });
+
+  const codeFor = secret => {
+    const counter = Buffer.alloc(8);
+    counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+    const hash = createHmac('sha1', base32Decode(secret)).update(counter).digest();
+    return String((hash.readUInt32BE(hash.at(-1) & 15) & 0x7fffffff) % 1000000).padStart(6, '0');
+  };
+  const password = 'Fixture-Password42!';
+  const user = {
+    id: 'staff', email: 'staff@gmail.com', status: 'ACTIVE',
+    passwordHash: await hashPassword(password), mfaSecret: generateTotpSecret(), mfaEnabled: true
+  };
+  const auth = { user, session: { id: 'mfa-session' } };
+  mockQuery(t, prisma.user, 'findUnique', async () => user);
+  mockQuery(t, prisma.user, 'update', async () => assert.fail('Factor changes must use a conditional update'));
+  let writes = 0;
+  mockQuery(t, prisma.user, 'updateMany', async ({ where, data }) => {
+    assert.equal(where.passwordHash, user.passwordHash);
+    assert.equal(where.mfaSecret, user.mfaSecret);
+    assert.equal(where.sessions.some.id, auth.session.id);
+    assert.equal(data.mfaEnabled, true);
+    writes++;
+    return { count: 1 };
+  });
+  mockQuery(t, prisma.auditLog, 'create', async () => ({}));
+
+  const setup = handlers['/auth/mfa/setup'];
+  const verify = handlers['/auth/mfa/verify'];
+  const pending = await setup({ auth, body: { password, mfaCode: codeFor(user.mfaSecret) } });
+  const request = { auth, body: { code: codeFor(pending.secret) } };
+  const results = await Promise.allSettled([verify(request), verify(request)]);
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
+  assert.equal(writes, 1);
+  await assert.rejects(verify(request), /setup expired/);
+  await assert.rejects(setup({ auth, body: { password } }), /current MFA/);
+  const next = await setup({ auth, body: { password, mfaCode: codeFor(user.mfaSecret) } });
+  await assert.rejects(verify({ auth: { ...auth, session: { id: 'different-session' } }, body: { code: codeFor(next.secret) } }), /setup expired/);
+  assert.equal(writes, 1);
+});
+
+test('webhooks authenticate a fixture payload and reject invalid signature shape before querying settings', async t => {
+  const { createHmac } = await import('node:crypto');
+  const { registerWebhookRoutes } = await import('../src/routes/webhookRoutes.js');
+  let receive, reads = 0;
+  await registerWebhookRoutes({ get() {}, delete() {}, post(path, options, handler) {
+    if (path === '/api/webhooks/incoming') receive = handler || options;
+  } });
+  const body = { fixture: true };
+  const key = 'fixture-signing-key';
+  const event = 'exam.published';
+  const signature = createHmac('sha256', key).update(JSON.stringify(body)).digest('hex');
+  mockQuery(t, prisma.brandSetting, 'findUnique', async () => {
+    reads++;
+    return { settings: { webhooks: [{ id: 'fixture', enabled: true, events: [event], secret: key }] } };
+  });
+  mockQuery(t, prisma.auditLog, 'create', async () => ({}));
+  const request = { body, headers: { 'x-webhook-event': event, 'x-webhook-signature': 'sha256=' + signature } };
+  assert.deepEqual(await receive(request), { ok: true });
+  assert.equal(reads, 1);
+  await assert.rejects(receive({ ...request, headers: { 'x-webhook-event': event } }), error => error.statusCode === 403);
+  assert.equal(reads, 1);
+});
+
+test('unexpected errors retain a diagnostic code without logging raw details', async () => {
+  const { errorHandler } = await import('../src/middleware/errorHandler.js');
+  const records = [];
+  const request = { id: 'fixture', log: { error: (...entry) => records.push(entry) } };
+  let status;
+  const reply = { status(value) { status = value; return this; }, send: value => value };
+  const error = Object.assign(new Error('Private database diagnostic'), { code: 'P2002' });
+  assert.equal(errorHandler(error, request, reply).error.code, 'INTERNAL_SERVER_ERROR');
+  assert.equal(status, 500);
+  assert.match(JSON.stringify(records), /P2002/);
+  assert.doesNotMatch(JSON.stringify(records), /Private database diagnostic/);
+});

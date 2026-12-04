@@ -9,14 +9,6 @@ function managedUserPayload(user) {
   };
 }
 
-function cachedData() {
-  try { return JSON.parse(sessionStorage.getItem('ba_shared_data') || '{}'); } catch(e) { return {}; }
-}
-
-function saveCachedData(data) {
-  sessionStorage.setItem('ba_shared_data', JSON.stringify(data));
-}
-
 async function requireBackendAuth() {
   const result = await apiRequest('/auth/me');
   if (!result?.user) throw new Error('Backend login is required.');

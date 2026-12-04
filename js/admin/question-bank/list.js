@@ -28,20 +28,20 @@ function addQuestionsForExam(examId) {
 function questionFolderCard(exam) {
   const count = Number(exam.questionCount || exam.questions?.length || 0);
   const duration = exam.timerEnabled === false ? 'No timer' : `${exam.duration} min`;
-  return `<article class="question-folder-card" role="button" tabindex="0" aria-label="Open exam folder: ${escapeAttr(exam.title)}" onclick="openQuestionFolder('${exam.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openQuestionFolder('${exam.id}')}">
-    <div class="question-folder-card-head">
-      <div class="question-folder-card-icon">
+  return `<button type="button" class="question-folder-card" data-exam-id="${escapeAttr(exam.id)}">
+    <span class="question-folder-card-head">
+      <span class="question-folder-card-icon" aria-hidden="true">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-      </div>
+      </span>
       ${statusBadge(exam.status)}
-    </div>
-    <div class="question-folder-card-title">${escapeHTML(exam.title)}</div>
-    <div class="question-folder-card-meta">${escapeHTML(exam.subject)} · ${duration} · ${Number(exam.totalMarks || 100)} marks</div>
-    <div class="question-folder-card-stats">
+    </span>
+    <span class="question-folder-card-title">${escapeHTML(exam.title)}</span>
+    <span class="question-folder-card-meta">${escapeHTML(exam.subject)} · ${escapeHTML(duration)} · ${Number(exam.totalMarks || 100)} marks</span>
+    <span class="question-folder-card-stats">
       <span>${count} question${count!==1?'s':''}</span>
       <span>${exam.reviewEnabled ? 'Review open' : 'Review closed'}</span>
-    </div>
-  </article>`;
+    </span>
+  </button>`;
 }
 
 function renderQuestionBank() {
@@ -85,6 +85,10 @@ function renderQuestionBank() {
   }
   if (gallery) {
     gallery.style.display = selectedExam ? 'none' : 'grid';
+    gallery.onclick = event => {
+      const card = event.target.closest('.question-folder-card');
+      if (card) openQuestionFolder(card.dataset.examId);
+    };
     gallery.innerHTML = exams.length
       ? exams.map(questionFolderCard).join('')
       : `<div class="question-folder-gallery-empty">
@@ -102,6 +106,8 @@ function renderQuestionBank() {
   const titleEl = document.getElementById('qSelectedExamTitle');
   const metaEl = document.getElementById('qSelectedExamMeta');
   const addBtn = document.getElementById('qBankAddBtn');
+  const sectionBtn = document.getElementById('qBankSectionBtn');
+  const previewBtn = document.getElementById('qPreviewExamBtn');
   const editExamBtn = document.getElementById('qEditExamBtn');
   const deleteExamBtn = document.getElementById('qDeleteExamBtn');
   const countEl = document.getElementById('qBankCount');
@@ -109,7 +115,7 @@ function renderQuestionBank() {
   if (metaEl) metaEl.textContent = selectedExam
     ? `${selectedExam.subject} · ${selectedExam.timerEnabled === false ? 'No timer' : `${selectedExam.duration} min`} · ${Number(selectedExam.totalMarks || 100)} marks · pass ${Number(selectedExam.passMarks || 40)} · ${selectedExam.status}`
     : 'Select an examination folder to view and manage its questions.';
-  [addBtn, editExamBtn, deleteExamBtn, countEl].forEach(el => {
+  [addBtn, sectionBtn, previewBtn, editExamBtn, deleteExamBtn, countEl].forEach(el => {
     if (el) el.style.display = selectedExam ? '' : 'none';
   });
   if (addBtn) addBtn.disabled = !selectedExam;
@@ -136,6 +142,7 @@ function renderQuestionBank() {
     return `<tr>
       <td class="mono-muted">${i+1}</td>
       <td class="question-text-cell">
+        ${q.options?.__sectionStart === 'A' || q.options?.__sectionStart === 'B' ? `<div class="question-asset-note">Starts Section ${q.options.__sectionStart}</div>` : ''}
         <div class="question-text-line">${formatQuestionText(q.text)}</div>
         ${q.imageData ? '<div class="question-asset-note">Question image attached</div>' : ''}
         <div class="question-options-line">${optionsDisplay}</div>
@@ -153,10 +160,10 @@ function renderQuestionBank() {
         ${q.remarkImageData ? '<span class="question-asset-note">Review image attached</span>' : ''}
         ${q.remarkVideoUrl ? '<span class="question-asset-note">Review video attached</span>' : ''}
       </td>
-      <td class="row-actions">
+      <td><div class="row-actions">
         <button class="btn btn-ghost btn-sm" onclick="openEditQuestion('${q.examId}','${q.id}')">Edit</button>
         <button class="btn btn-ghost btn-sm force-logout-btn" onclick="deleteQuestion('${q.examId}','${q.id}')">Delete</button>
-      </td>
+      </div></td>
     </tr>`;
   }).join('');
 }
@@ -173,3 +180,102 @@ async function filterQuestions(val) {
   renderQuestionBank();
 }
 
+
+function openQuestionSections() {
+  const exam = getExams().find(paper => paper.id === qFilter);
+  if (!exam) return;
+  const questions = exam.questions || [];
+  const dialog = document.getElementById('questionSectionsDialog');
+  const form = document.getElementById('questionSectionsForm');
+  const select = document.getElementById('questionSectionStart');
+  const sectionA = document.getElementById('questionSectionARange');
+  const sectionB = document.getElementById('questionSectionBRange');
+  const status = document.getElementById('questionSectionsStatus');
+  const next = document.getElementById('questionSectionNext');
+  const save = form.querySelector('[type="submit"]');
+  const start = questions.find(question => question.options?.__sectionStart === 'B');
+  select.innerHTML = '<option value="">No Section B</option>' + questions.map((question, index) =>
+    `<option value="${escapeAttr(question.id)}">Q${index + 1} · ${escapeHTML((question.text || 'Image question').replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 90))}</option>`
+  ).join('');
+  select.value = start?.id || '';
+  const range = (first, last) => first > last ? 'No questions' : first === last ? `Q${first}` : `Q${first}–Q${last}`;
+  select.onchange = () => {
+    const index = questions.findIndex(question => question.id === select.value);
+    sectionA.textContent = range(1, index < 0 ? questions.length : index);
+    sectionB.textContent = index < 0 ? 'No questions' : range(index + 1, questions.length);
+  };
+  select.onchange();
+  status.textContent = '';
+  next.hidden = Boolean(start);
+  next.onclick = () => {
+    dialog.close();
+    openQuestionModal(exam.id, 'B');
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (save.disabled) return;
+    save.disabled = select.disabled = next.disabled = true;
+    status.textContent = 'Saving sections…';
+    try {
+      await window.BrightAPI.saveQuestionSections(exam.id, select.value || null);
+      dialog.close();
+      showToast('Exam sections saved successfully.', 'success');
+      try {
+        await loadExamQuestions(exam.id, { force: true });
+        if (qFilter === exam.id) renderQuestionBank();
+      } catch {
+        showToast('Sections saved. Refresh the Question Bank to see the updated split.', 'error');
+      }
+    } catch (error) {
+      const routeMissing = error.status === 404 && (!error.data?.error?.message || /Route PATCH/i.test(error.data.error.message));
+      status.textContent = routeMissing
+        ? 'The running backend does not support saving sections. Restart it with the updated code and try again.'
+        : error.message || 'Could not save exam sections. Try again.';
+    } finally {
+      save.disabled = select.disabled = next.disabled = false;
+    }
+  };
+  dialog.showModal();
+}
+
+async function openStudentPaperPreview() {
+  const exam = getExams().find(paper => paper.id === qFilter);
+  if (!exam) return;
+  const button = document.getElementById('qPreviewExamBtn');
+  const dialog = document.getElementById('studentPaperPreviewDialog');
+  button.disabled = true;
+  try {
+    const { questions } = await window.BrightAPI.listQuestions(exam.id, { studentPreview: true });
+    if (qFilter !== exam.id || dialog.open) return;
+    if (!questions.length) {
+      showToast('Add a question to preview this paper.');
+      return;
+    }
+    showStudentPaperPreview(exam, questions);
+  } catch (error) {
+    showToast(error.message || 'Could not open the paper preview.', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function showStudentPaperPreview(exam, questions) {
+  const dialog = document.getElementById('studentPaperPreviewDialog');
+  if (dialog.open) return;
+  const frame = document.createElement('iframe');
+  frame.title = 'Student view of the examination paper';
+  frame.setAttribute('sandbox', 'allow-scripts');
+  frame.addEventListener('load', () => {
+    frame.contentWindow.postMessage({
+      type: 'student-paper-preview',
+      title: exam.title,
+      subject: exam.subject,
+      theme: document.documentElement.dataset.theme,
+      questions
+    }, '*');
+  }, { once: true });
+  frame.src = 'paper-preview.html?v=20261204-visible-sections';
+  dialog.append(frame);
+  dialog.addEventListener('close', () => frame.remove(), { once: true });
+  dialog.showModal();
+}

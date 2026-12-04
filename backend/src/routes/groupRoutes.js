@@ -142,7 +142,9 @@ async function syncInviteOnlyEnrollments(tx, groupId, students) {
     .filter(enrollment => !selectedEmailSet.has(normalizeEmail(enrollment.user?.email)))
     .map(enrollment => enrollment.id);
   if (staleEnrollmentIds.length) {
-    await tx.groupEnrollment.deleteMany({ where: { id: { in: staleEnrollmentIds } } });
+    await tx.groupEnrollment.deleteMany({
+      where: { id: { in: staleEnrollmentIds }, status: { not: 'REVOKED' } }
+    });
   }
   if (!emails.length) return;
   const users = await tx.user.findMany({
@@ -155,7 +157,7 @@ async function syncInviteOnlyEnrollments(tx, groupId, students) {
     skipDuplicates: true
   });
   await tx.groupEnrollment.updateMany({
-    where: { groupId, userId: { in: users.map(user => user.id) } },
+    where: { groupId, userId: { in: users.map(user => user.id) }, status: 'PENDING' },
     data: { status: 'ACTIVE' }
   });
 }
@@ -414,34 +416,35 @@ export async function registerGroupRoutes(app, opts={}) {
     if (!group) throw notFound('No exam group found for this access code');
     const email = normalizeEmail(request.auth.user.email);
     const allowed = group.allowedStudents.some(student => student.email === email);
-    if (group.accessMode === 'INVITE_ONLY') {
-      if (!allowed) throw forbidden('This group is invite-only. Ask your teacher to enroll your Gmail.');
-      const enrollment = await prisma.groupEnrollment.upsert({
-        where: { groupId_userId: { groupId: group.id, userId: request.auth.user.id } },
-        create: { groupId: group.id, userId: request.auth.user.id, status: 'ACTIVE' },
-        update: { status: 'ACTIVE' }
-      });
-      await audit({ actorId: request.auth.user.id, action: 'GROUP_INVITE_ACCEPTED', entityType: 'ExamGroup', entityId: group.id, request });
-      return {
-        enrollment,
-        group: groupShape({ ...group, enrollmentStatus: 'ACTIVE', exams: [], _count: { exams: 0, allowedStudents: group.allowedStudents.length, enrollments: 1 } }, 'student'),
-        message: 'Invite accepted. Access granted.'
-      };
-    }
+    const inviteOnly = group.accessMode === 'INVITE_ONLY';
     if (!allowed) {
-      throw forbidden('This Gmail is not on the allowed student list for this exam group');
+      throw forbidden(inviteOnly
+        ? 'This group is invite-only. Ask your teacher to enroll your Gmail.'
+        : 'This Gmail is not on the allowed student list for this exam group');
     }
-    const status = group.accessMode === 'APPROVAL_REQUIRED' ? 'PENDING' : 'ACTIVE';
-    const enrollment = await prisma.groupEnrollment.upsert({
-      where: { groupId_userId: { groupId: group.id, userId: request.auth.user.id } },
-      create: { groupId: group.id, userId: request.auth.user.id, status },
-      update: { status: status === 'ACTIVE' ? 'ACTIVE' : undefined }
+    const automatic = group.accessMode !== 'APPROVAL_REQUIRED';
+    const identity = { groupId: group.id, userId: request.auth.user.id };
+    const enrollment = await prisma.$transaction(async tx => {
+      const created = await tx.groupEnrollment.createMany({
+        data: [{ ...identity, status: automatic ? 'ACTIVE' : 'PENDING' }],
+        skipDuplicates: true
+      });
+      if (automatic && !created.count) {
+        await tx.groupEnrollment.updateMany({
+          where: { ...identity, status: 'PENDING' },
+          data: { status: 'ACTIVE' }
+        });
+      }
+      return tx.groupEnrollment.findUniqueOrThrow({ where: { groupId_userId: identity } });
     });
-    await audit({ actorId: request.auth.user.id, action: status === 'ACTIVE' ? 'GROUP_JOINED' : 'GROUP_JOIN_REQUESTED', entityType: 'ExamGroup', entityId: group.id, request });
+    if (enrollment.status === 'REVOKED') throw forbidden('Access was revoked. Ask your teacher to restore it.');
+    const active = enrollment.status === 'ACTIVE';
+    const action = inviteOnly ? 'GROUP_INVITE_ACCEPTED' : active ? 'GROUP_JOINED' : 'GROUP_JOIN_REQUESTED';
+    await audit({ actorId: request.auth.user.id, action, entityType: 'ExamGroup', entityId: group.id, request });
     return {
       enrollment,
-      group: groupShape({ ...group, exams: [], _count: { exams: 0, allowedStudents: group.allowedStudents.length, enrollments: 1 } }, 'student'),
-      message: status === 'ACTIVE' ? 'Access granted.' : 'Request sent. Your teacher must approve access.'
+      group: groupShape({ ...group, enrollmentStatus: enrollment.status, exams: [], _count: { exams: 0, allowedStudents: group.allowedStudents.length, enrollments: 1 } }, 'student'),
+      message: inviteOnly ? 'Invite accepted. Access granted.' : active ? 'Access granted.' : 'Request sent. Your teacher must approve access.'
     };
   });
 }

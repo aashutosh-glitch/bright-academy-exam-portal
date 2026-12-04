@@ -305,6 +305,7 @@ model ExamAttempt {
   @@unique([examId, userId])
   @@index([examId, status])
   @@index([userId, status])
+  @@index([status, serverEndAt])
 }
 
 model AttemptAnswer {

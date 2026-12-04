@@ -239,3 +239,11 @@
   color: #fef08a;
   box-shadow: 0 0 0 2px rgba(245, 158, 11, .35), 0 0 14px rgba(245, 158, 11, .55);
 }
+
+.question-nav-section {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+  margin: 6px 0 2px;
+  font-size: .85rem;
+  color: var(--text-secondary);
+}

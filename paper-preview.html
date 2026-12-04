@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bright Academy — Student Portal</title>
+<link rel="icon" type="image/png" href="logo.png?v=20261125-logo-optimization-1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/common/foundation/tokens.css?v=f54601fdd44c">
+<link rel="stylesheet" href="css/common/components/badges.css?v=5d3beacb9530">
+<link rel="stylesheet" href="css/common/components/buttons.css?v=95017b534a7b">
+<link rel="stylesheet" href="css/common/components/cards.css?v=5402a18814c4">
+<link rel="stylesheet" href="css/common/components/forms.css?v=86d735e09702">
+<link rel="stylesheet" href="css/common/components/tables.css?v=5cd6e2dcfe30">
+<link rel="stylesheet" href="css/common/components/toasts.css?v=54dce00766ae">
+<link rel="stylesheet" href="css/common/layout/app-shell.css?v=64d731dea025">
+<link rel="stylesheet" href="css/common/components/modals.css?v=79d8fc94b582">
+<link rel="stylesheet" href="css/common/components/progress.css?v=1a3be59aefdf">
+<link rel="stylesheet" href="css/common/utilities/divider.css?v=4201ecf8a7e4">
+<link rel="stylesheet" href="css/common/components/profile.css?v=c2b37ae7bfb7">
+<link rel="stylesheet" href="css/common/components/empty-state.css?v=e8bdb7fd0b19">
+<link rel="stylesheet" href="css/common/components/checkbox.css?v=349b0e742ef5">
+<link rel="stylesheet" href="css/common/utilities/helpers.css?v=e19b3826f54d">
+<link rel="stylesheet" href="css/common/components/matrix.css?v=707cb1d1e9fd">
+<link rel="stylesheet" href="css/pages/student/exam-topbar.css?v=00b2b9aa853d">
+<link rel="stylesheet" href="css/pages/student/exam-workspace.css?v=5e70a002938a">
+<link rel="stylesheet" href="css/pages/student/exam-navigation.css?v=d16649768d80">
+<link rel="stylesheet" href="css/pages/student/exam-questions.css?v=f2a7adf9bb9a">
+<link rel="stylesheet" href="css/pages/student/exam-entry.css?v=01c43e7c31ad">
+<link rel="stylesheet" href="css/pages/student/submission.css?v=3cfffd74cfdc">
+<link rel="stylesheet" href="css/pages/student/access-groups.css?v=e845665cf198">
+<link rel="stylesheet" href="css/pages/student/exam-cards.css?v=d5b41f326404">
+<link rel="stylesheet" href="css/pages/student/review.css?v=3dba0a44365b">
+<link rel="stylesheet" href="css/pages/student/generated-states.css?v=3b56be333398">
+<link rel="stylesheet" href="css/pages/student/portal.css?v=50fe9f97c7c4">
+<link rel="stylesheet" href="css/pages/student/responsive.css?v=3839bf66ed1b">
+</head>
+<body class="paper-preview">
+<!-- ===== EXAM RUNNER ===== -->
+<div id="examModal" class="exam-modal-shell is-hidden">
+  <div class="exam-modal-inner">
+    <div class="exam-topbar">
+      <div class="exam-topbar-left">
+        <img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" class="exam-brand-mark" alt="">
+        <div class="exam-question-position">
+          <span class="exam-section-label is-hidden" id="examSection" aria-live="polite"></span>
+          <div class="question-number" id="questionNumber">Question 1</div>
+        </div>
+      </div>
+      <div class="exam-topbar-center">
+        <div class="exam-timer" id="examTimer">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span id="timerDisplay">--:--</span>
+        </div>
+      </div>
+      <div class="exam-topbar-right">
+        <div class="exam-topbar-context">
+          <div class="exam-topbar-title" id="examRunnerTitle">Loading…</div>
+          <span class="badge exam-subject-chip" id="examRunnerSubject">—</span>
+        </div>
+        <div class="violation-indicator" id="violationIndicator">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+          <span id="violationCount">0</span>/<span id="violationLimit">3</span>
+        </div>
+      </div>
+    </div>
+    <div class="violation-banner is-hidden" id="violationBanner">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+      <span id="violationBannerText">Security violation detected.</span>
+    </div>
+    <div class="exam-progress-bar"><div class="exam-progress-fill exam-progress-empty" id="examProgress"></div></div>
+
+    <div class="exam-body">
+      <div class="exam-question-area">
+        <h2 id="questionBackground" class="question-background-heading is-hidden">Background</h2>
+        <div class="question-text" id="questionText">Loading…</div>
+        <div class="question-image-wrap is-hidden" id="questionImageWrap"></div>
+        <div class="question-type-hint is-hidden" id="questionTypeHint"></div>
+        <div class="options-list" id="optionsList"></div>
+      </div>
+    </div>
+
+    <div class="exam-footer">
+      <div class="exam-footer-status"><span><span id="answeredCount">0</span> of <span id="totalCount">0</span> answered</span><span class="autosave-note">Auto-saved <span id="lastSaved">—</span></span></div>
+      <div class="exam-nav-btns" aria-label="Exam question navigation">
+        <button class="btn btn-outline" id="prevBtn" onclick="prevQuestion()">← Previous</button>
+        <button class="btn btn-primary" id="nextBtn" onclick="nextQuestion()">Next →</button>
+        <button class="btn btn-outline exam-navigator-btn" type="button" onclick="openQuestionNavigator()">
+          <span>⌖</span> Navigator
+        </button>
+        <button class="btn btn-outline question-flag-btn" id="questionFlagBtn" type="button" onclick="toggleCurrentQuestionFlag()" aria-pressed="false">
+          <span class="question-flag-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M6 21V4m1 1h11l-2.5 4L18 13H7"/></svg></span>
+          <span class="question-flag-label">Flag</span>
+        </button>
+      </div>
+      <button class="btn btn-primary btn-lg" onclick="confirmSubmit()">Submit Exam</button>
+    </div>
+  </div>
+</div>
+
+<nav class="paper-preview-navigation" aria-label="Preview questions" id="questionNavigatorModal">
+  <div id="questionNavigatorRows"></div>
+  <button class="btn btn-outline btn-sm" type="button" onclick="closeQuestionNavigator()">Close navigator</button>
+</nav>
+<link rel="stylesheet" href="css/pages/student/paper-preview.css?v=20261204">
+<script defer src="js/shared/portal-format.js?v=20261204-exam-sections"></script>
+<script defer src="js/student/exam/runner.js?v=20261204-visible-sections"></script>
+<script defer src="js/student/exam/paper-preview.js?v=20261204"></script>
+</body>
+</html>

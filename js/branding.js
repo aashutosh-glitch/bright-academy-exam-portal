@@ -170,7 +170,8 @@
     const footerLink = document.querySelector('[data-brand="footer-link"]');
     if (footerLink) {
       footerLink.textContent = brand.login.footerLinkText;
-      footerLink.href = brand.login.footerLinkUrl || '#';
+      const url = brand.login.footerLinkUrl;
+      footerLink.href = typeof url === 'string' && /^https?:\/\//i.test(url) ? url : '#';
     }
     document.querySelectorAll('[data-brand-stats]').forEach(container => {
       container.innerHTML = (brand.login.stats || []).filter(stat => stat.enabled !== false && (stat.label || stat.text)).map(stat => `<div class="stat-item" data-brand-stat>

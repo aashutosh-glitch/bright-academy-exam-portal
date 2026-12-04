@@ -47,12 +47,11 @@ export async function finalizeAttempt(attemptId, status='SUBMITTED', now=new Dat
 
 export async function autoSubmitExpiredAttempts(where={}, now=new Date()) {
   const expired = await prisma.examAttempt.findMany({
-    where: {
-      ...where,
+    where: { AND: [where, {
       status: { in: ACTIVE_STATUSES },
       serverEndAt: { lte: now },
       exam: { is: { timerEnabled: true } }
-    },
+    }] },
     select: { id: true }
   });
 

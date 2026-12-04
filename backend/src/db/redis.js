@@ -99,6 +99,19 @@ export const redis = {
     if (env.nodeEnv !== 'production' && !client) return memoryStore.delete(key) ? 1 : 0;
     return (await getRedisClient()).del(key);
   },
+  async deleteIfValue(key, value) {
+    if (env.nodeEnv !== 'production' && !client) {
+      const entry = memoryStore.get(key);
+      return Boolean(entry && entry.expiresAt > Date.now() && entry.value === value && memoryStore.delete(key));
+    }
+    const deleted = await (await getRedisClient()).eval(
+      "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end return 0",
+      1,
+      key,
+      value
+    );
+    return deleted === 1;
+  },
   async clearLoginAttempts(email) {
     const suffix = `:${email}`;
     let deleted = 0;

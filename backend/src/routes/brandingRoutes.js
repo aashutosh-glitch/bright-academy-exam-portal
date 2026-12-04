@@ -111,7 +111,7 @@ const brandSchema = z.object({
     createTitle: z.string().min(2).max(120),
     createSubtitle: z.string().max(220),
     footerLinkText: z.string().max(120),
-    footerLinkUrl: z.string().url().optional().or(z.literal('')),
+    footerLinkUrl: z.string().url().regex(/^https?:\/\//i, 'Use an HTTP or HTTPS link').or(z.literal('')).optional(),
     stats: z.array(z.object({
       label: z.string().max(40),
       text: z.string().max(80),
@@ -167,7 +167,11 @@ function mergeBrandSettingsUpdate(current={}, incoming={}) {
 
 async function loadBrandSettings() {
   const row = await prisma.brandSetting.findUnique({ where: { id: 'default' } });
-  return brandSchema.parse(mergeBrandSettings(row?.settings || {}));
+  const settings = mergeBrandSettings(row?.settings || {});
+  if (!brandSchema.shape.login.shape.footerLinkUrl.safeParse(settings.login.footerLinkUrl).success) {
+    settings.login.footerLinkUrl = '';
+  }
+  return brandSchema.parse(settings);
 }
 
 export async function registerBrandingRoutes(app, opts={}) {

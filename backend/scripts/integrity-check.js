@@ -152,6 +152,8 @@ async function runChecks() {
   assert(!start.data.exam.questions.some(question => question.correctKeys), 'start response leaked correctKeys');
   assert(!start.data.exam.questions.some(question => question.remark), 'start response leaked teacher remarks');
 
+  await expectStatus('review stays closed until the timed exam ends', 403, request(`/exams/${state.exam.id}/review`, {}, studentCookie));
+
   await expectStatus('reject option key outside question options', 400, request(`/attempts/${state.attempt.id}/answers`, {
     method: 'PATCH',
     body: JSON.stringify({
@@ -192,6 +194,17 @@ async function runChecks() {
     })
   }, studentCookie));
 
+  await expectStatus('autosave merges into existing answers', 200, request(`/attempts/${state.attempt.id}/answers`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      answers: [
+        { questionId: state.singleQuestion.id, selected: ['A'] },
+        { questionId: state.multiQuestion.id, selected: ['B'] }
+      ]
+    })
+  }, studentCookie));
+  assert(await prisma.attemptAnswer.count({ where: { attemptId: state.attempt.id } }) === 2, 'autosave duplicated answer rows');
+
   const submitted = await expectStatus('submit computes server score', 200, request(`/attempts/${state.attempt.id}/submit`, {
     method: 'POST',
     body: JSON.stringify({ score: 100, status: 'SUBMITTED' })
@@ -206,6 +219,9 @@ async function runChecks() {
       answers: [{ questionId: state.multiQuestion.id, selected: ['B', 'C'] }]
     })
   }, studentCookie));
+
+  // Review opens only after a timed exam closes; simulate the close instead of changing the rule.
+  await prisma.exam.update({ where: { id: state.exam.id }, data: { endAt: new Date(Date.now() - 1000) } });
 
   const stored = await prisma.examAttempt.findUnique({
     where: { id: state.attempt.id },
@@ -229,7 +245,7 @@ async function main() {
   try {
     await setup();
     await runChecks();
-    console.log(JSON.stringify({ ok: true, runId, checks: 13 }, null, 2));
+    console.log(JSON.stringify({ ok: true, runId, checks: 15 }, null, 2));
   } finally {
     await cleanup();
   }

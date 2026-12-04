@@ -4,7 +4,10 @@
     <div class="exam-topbar">
       <div class="exam-topbar-left">
         <img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" class="exam-brand-mark" alt="">
-        <div class="question-number" id="questionNumber">Question 1</div>
+        <div class="exam-question-position">
+          <span class="exam-section-label is-hidden" id="examSection" aria-live="polite"></span>
+          <div class="question-number" id="questionNumber">Question 1</div>
+        </div>
       </div>
       <div class="exam-topbar-center">
         <div class="exam-timer" id="examTimer">
@@ -31,6 +34,7 @@
 
     <div class="exam-body">
       <div class="exam-question-area">
+        <h2 id="questionBackground" class="question-background-heading is-hidden">Background</h2>
         <div class="question-text" id="questionText">Loading…</div>
         <div class="question-image-wrap is-hidden" id="questionImageWrap"></div>
         <div class="question-type-hint is-hidden" id="questionTypeHint"></div>

@@ -216,7 +216,6 @@
 }
 
 .numeric-answer-box,
-.matrix-answer-box,
 .scenario-answer-box {
   max-width: 760px;
   padding: 14px;
@@ -239,37 +238,6 @@
   outline: none;
   border-color: var(--red-500);
   box-shadow: 0 0 0 3px rgba(220, 38, 38, .12);
-}
-
-.matrix-answer-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.matrix-answer-table th,
-.matrix-answer-table td {
-  border: 1px solid var(--grey-300);
-  padding: 10px 12px;
-  text-align: left;
-}
-
-.matrix-answer-table th:not(:first-child),
-.matrix-answer-table td:not(:first-child) {
-  text-align: center;
-  width: 120px;
-}
-
-.matrix-radio-cell {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.matrix-radio-cell input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--red-500);
 }
 
 .scenario-answer-box {
@@ -298,4 +266,17 @@
   font-size: .72rem;
   color: var(--text-muted);
   margin-bottom: 8px;
+}
+
+.question-content-table-follow-up {
+  margin: 12px 0 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.question-background-heading {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: .875rem;
 }

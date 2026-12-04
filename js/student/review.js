@@ -160,7 +160,7 @@ function reviewQuestionCardHTML(q, i, sub) {
       if (isCorrect) cls += ' correct-answer';
       if (isStudentPick) cls += ' student-picked';
       return `<div class="review-option${cls}">
-        <div class="review-option-key">${escapeHTML(key)}</div>
+        <div class="review-option-key">${escapeHTML(questionOptionLabel(key, q.options))}</div>
         <div class="review-option-text">${escapeHTML(text)}</div>
         ${isCorrect ? '<span class="review-label-correct">✓ Correct</span>' : ''}
         ${isStudentPick && !isCorrect ? '<span class="review-label-wrong">✗ Your answer</span>' : ''}
@@ -207,6 +207,7 @@ function reviewQuestionCardHTML(q, i, sub) {
       </div>
       <div class="review-q-text">${formatQuestionText(q.text)}</div>
       ${questionImageHTML}
+      ${tableFollowUpHTML(q.options?.__imageFollowUpText)}
       ${reviewQuestionContentTablesHTML(q, Array.isArray(studentAns) ? studentAns : [])}
       <div class="review-options">${optionsHTML}</div>
       ${remarkHTML}
@@ -243,21 +244,22 @@ function reviewQuestionContentTablesHTML(question={}, answers=[]) {
       const answerCells = new Map((table.answerCells || []).map(cell => [`${cell.row}:${cell.column}`, cell]));
       const cellStyles = new Map((table.cellStyles || []).map(cell => [`${cell.row}:${cell.column}`, cell]));
       return `<div class="question-content-table">
-        ${table.caption ? `<div class="question-content-table-caption">${escapeHTML(table.caption)}</div>` : ''}
+        ${table.caption ? `<div class="question-content-table-caption">${formatQuestionText(table.caption)}</div>` : ''}
         <div class="question-content-table-scroll">
           <table>
-            <thead><tr>${columns.map(column => `<th>${escapeHTML(column)}</th>`).join('')}</tr></thead>
+            <thead><tr>${columns.map(column => `<th>${formatQuestionText(column)}</th>`).join('')}</tr></thead>
             <tbody>
               ${rows.map((row, rowIndex) => `<tr class="table-row-${escapeAttr(table.rowStyles?.[rowIndex] || 'normal')}">${columns.map((_, columnIndex) => {
                 const cell = answerCells.get(`${rowIndex}:${columnIndex}`);
                 const style = cellStyles.get(`${rowIndex}:${columnIndex}`) || {};
                 const styleClass = [style.bold ? 'table-cell-bold' : '', style.indent ? 'table-cell-indent' : ''].filter(Boolean).join(' ');
                 const response = responses.get(`${tableId}:${rowIndex}:${columnIndex}`);
-                return `<td class="${styleClass}">${escapeHTML(Array.isArray(row) ? row[columnIndex] || '' : '')}${cell && response !== undefined ? `<small class="table-review-answer">Your answer: ${escapeHTML(response)}${response === cell.answer ? ' · Correct' : ''}</small>` : ''}</td>`;
+                return `<td class="${styleClass}">${formatQuestionText(Array.isArray(row) ? row[columnIndex] || '' : '')}${cell && response !== undefined ? `<small class="table-review-answer">Your answer: ${escapeHTML(response)}${response === cell.answer ? ' · Correct' : ''}</small>` : ''}</td>`;
               }).join('')}</tr>`).join('')}
             </tbody>
           </table>
         </div>
+        ${tableFollowUpHTML(table.followUpText)}
       </div>`;
     }).join('')}
   </div>`;

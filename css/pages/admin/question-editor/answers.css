@@ -133,6 +133,30 @@
   margin-bottom: 10px;
 }
 
+.response-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.advanced-panel-head:has(.response-actions) {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.matrix-statements-head {
+  margin-top: 16px;
+}
+
+.matrix-row-item > .btn {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.true-false-choice:has(input:checked) {
+  border-color: var(--red-500);
+}
+
 .advanced-panel-note {
   margin: 2px 0 0;
   color: var(--text-muted);
@@ -150,11 +174,11 @@
 }
 
 .advanced-grid.four {
-  grid-template-columns: 1.1fr .7fr 1fr .8fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
 }
 
 .advanced-grid.matrix-column-editor {
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
 }
 
 .matrix-column-control {
@@ -167,7 +191,6 @@
   min-width: 0;
 }
 
-.matrix-add-column,
 .question-add-option {
   margin-top: 10px;
 }
@@ -181,7 +204,7 @@
 
 .matrix-row-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 220px auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
   align-items: end;
   padding: 10px;
@@ -191,6 +214,8 @@
 }
 
 .matrix-row-correct {
+  grid-column: 1 / -1;
+  grid-row: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -213,3 +238,23 @@
   margin-bottom: 10px;
 }
 
+
+.question-option-paste {
+  margin-block: 8px 16px;
+}
+
+.question-option-paste summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-weight: 600;
+  padding-block: 6px;
+}
+
+.question-option-paste textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.question-option-paste .btn {
+  margin-top: 8px;
+}

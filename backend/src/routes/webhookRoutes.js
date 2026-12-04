@@ -7,7 +7,7 @@ import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { requireTeacherOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
-import { badRequest, forbidden } from '../utils/errors.js';
+import { badRequest, forbidden, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
 import crypto from 'node:crypto';
 
@@ -67,9 +67,8 @@ async function validateWebhookUrl(value) {
 }
 
 function verifyWebhookSignature(payload, signature, secret) {
-  const expected = crypto.createHmac('sha256', secret).update(payload).digest('hex');
-  const provided = signature.replace('sha256=', '');
-  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(provided));
+  const expected = crypto.createHmac('sha256', secret).update(payload).digest();
+  return crypto.timingSafeEqual(expected, signature);
 }
 
 async function deliverWebhook(webhook, event, payload) {
@@ -155,10 +154,14 @@ export async function registerWebhookRoutes(app, opts={}) {
   });
 
   // Incoming webhook endpoint (for external services to call)
-  app.post('/api/webhooks/incoming', async (request, reply) => {
-    const signature = request.headers['x-webhook-signature'] || '';
+  app.post('/api/webhooks/incoming', async (request) => {
+    const header = request.headers['x-webhook-signature'];
+    const match = typeof header === 'string' && /^(?:sha256=)?([\da-f]{64})$/i.exec(header);
+    if (!match) throw forbidden('Invalid webhook signature');
+    const signature = Buffer.from(match[1], 'hex');
     const event = request.headers['x-webhook-event'] || '';
     const payload = JSON.stringify(request.body);
+    if (payload === undefined) throw badRequest('Webhook payload is required');
     
     const settings = await prisma.brandSetting.findUnique({ where: { id: 'default' } });
     const webhooks = settings?.settings?.webhooks || [];

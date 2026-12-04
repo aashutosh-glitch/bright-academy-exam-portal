@@ -83,7 +83,7 @@ Proxy rules:
 - `/api/*` -> backend `http://127.0.0.1:4000`
 - `/health` -> backend `http://127.0.0.1:4000/health`
 - `/ws/proctor` -> backend WebSocket endpoint
-- static frontend files -> a separate document root with only the three portal HTML pages, `css/`, `js/`, public logos and `robots.txt`
+- static frontend files -> a separate document root with only the three portal HTML pages, `paper-preview.html`, `css/`, `js/`, public logos and `robots.txt`
 
 Required proxy headers:
 

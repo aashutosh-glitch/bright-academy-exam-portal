@@ -3,8 +3,13 @@ import { questionPoints } from './questionPoints.js';
 export function studentQuestionShape(question) {
   const source = question.options || {};
   const options = {};
+  if (source.__sectionStart === 'A' || source.__sectionStart === 'B') options.__sectionStart = source.__sectionStart;
+  if (typeof source.__imageFollowUpText === 'string' && source.__imageFollowUpText.trim()) {
+    options.__imageFollowUpText = source.__imageFollowUpText;
+  }
 
   if (['SINGLE', 'MULTI', 'TRUE_FALSE'].includes(question.type)) {
+    if (question.type !== 'TRUE_FALSE' && source.__optionLabelStyle === 'roman') options.__optionLabelStyle = 'roman';
     for (const [key, value] of Object.entries(source)) {
       if (!key.startsWith('__') && !['answer', 'tolerance', 'correctAnswer', 'correctKeys'].includes(key)) options[key] = value;
     }
@@ -20,6 +25,7 @@ export function studentQuestionShape(question) {
       columns: table.columns,
       rows: table.rows,
       ...(table.id !== undefined ? { id: table.id } : {}),
+      ...(typeof table.followUpText === 'string' && table.followUpText.trim() ? { followUpText: table.followUpText } : {}),
       ...(table.caption !== undefined ? { caption: table.caption } : {}),
       ...(table.rowStyles !== undefined ? { rowStyles: table.rowStyles } : {}),
       ...(table.cellStyles !== undefined ? { cellStyles: table.cellStyles } : {}),

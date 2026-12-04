@@ -306,14 +306,6 @@
   background: var(--grey-50);
 }
 
-.question-add-more-btn {
-  margin-top: 14px;
-  width: 100%;
-  justify-content: center;
-  min-height: 42px;
-  border-style: dashed;
-}
-
 @media (max-width: 680px) {
   .content-table-head,
   .question-content-table-head { align-items: stretch; flex-direction: column; }
@@ -387,3 +379,182 @@
   margin-top: 3px;
 }
 
+
+.question-content-table-follow-up {
+  margin: 12px 0 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.content-table-follow-up-field {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.content-table-follow-up-input {
+  width: 100%;
+  resize: vertical;
+}
+
+.student-paper-preview-dialog {
+  width: min(1100px, calc(100vw - 24px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text-primary);
+  background: var(--surface);
+}
+
+.student-paper-preview-dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.student-paper-preview-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.student-paper-preview-header h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.student-paper-preview-dialog iframe {
+  display: block;
+  width: 100%;
+  height: calc(92dvh - 64px);
+  border: 0;
+}
+
+.question-table-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.question-table-summary .muted-note {
+  display: block;
+}
+
+.content-table-edit-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(1160px, calc(100% - 32px));
+  height: fit-content;
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--white);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-lg, 0 24px 72px rgb(0 0 0 / 22%));
+}
+
+.content-table-edit-dialog > .content-table-preview-head {
+  padding: 16px 20px;
+}
+
+.content-table-edit-dialog .content-table-edit-body {
+  background: var(--surface);
+}
+
+.content-table-edit-dialog .content-table-edit-footer {
+  background: var(--white);
+}
+
+.content-table-edit-dialog::backdrop {
+  background: rgb(15 23 42 / 52%);
+}
+
+.content-table-edit-body {
+  padding: 16px;
+}
+
+.content-table-edit-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--white);
+  z-index: 1;
+}
+
+.content-table-edit-body .content-table-card[hidden],
+.content-table-edit-body [data-content-table-preview-body][hidden],
+.content-table-card.is-previewing > :is(.content-table-head, .content-table-edit-workspace, .content-table-follow-up-field),
+.content-table-card.is-previewing .content-table-tool-group {
+  display: none;
+}
+
+.content-table-edit-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 240px);
+  gap: 12px;
+  align-items: start;
+}
+
+.content-table-cell-settings {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--white);
+}
+
+.content-table-cell-settings h3 {
+  margin: 0 0 6px;
+  font-size: .88rem;
+}
+
+@media (max-width: 740px) {
+  .content-table-edit-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.content-table-edit-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+
+.content-table-edit-body {
+  overflow-y: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .question-sections-dialog[open],
+  .content-table-edit-dialog[open] {
+    animation: question-table-open 180ms cubic-bezier(.2, .7, .3, 1) both;
+  }
+
+  .question-sections-dialog[open]::backdrop,
+  .content-table-edit-dialog[open]::backdrop {
+    animation: question-table-backdrop-in 180ms ease-out both;
+  }
+}
+
+@keyframes question-table-open {
+  from { opacity: 0; transform: translateY(8px) scale(.99); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes question-table-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
