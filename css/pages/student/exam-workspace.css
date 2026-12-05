@@ -27,3 +27,38 @@
   align-self: center;
   width: min(100%, 760px);
 }
+
+.exam-question-area .exam-case-background,
+.exam-question-area .exam-case-tasks {
+  width: min(100%, 920px);
+  margin-bottom: 16px;
+}
+
+.exam-case-background {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.exam-case-background h2 {
+  margin-bottom: 10px;
+  font-size: 1.1rem;
+}
+
+.exam-case-background summary {
+  margin-bottom: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.exam-case-tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.exam-case-tasks [aria-current="step"] {
+  background: var(--red-50);
+  box-shadow: inset 0 -2px var(--red-400);
+}

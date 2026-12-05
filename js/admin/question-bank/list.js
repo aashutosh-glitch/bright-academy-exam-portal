@@ -44,6 +44,23 @@ function questionFolderCard(exam) {
   </button>`;
 }
 
+function questionFolderGroups(exams, folders) {
+  const groups = new Map(folders.map(folder => [folder.id, { name: folder.name, exams: [] }]));
+  const unfiled = { name: 'Unfiled', exams: [] };
+  for (const exam of exams) {
+    const group = groups.get(exam.folderId || exam.folder?.id) || unfiled;
+    group.exams.push(exam);
+  }
+  if (unfiled.exams.length) groups.set('', unfiled);
+  return Array.from(groups.values(), group => {
+    const count = group.exams.length;
+    return `<details class="question-folder-group" ${count ? 'open' : ''}>
+      <summary><strong>${escapeHTML(group.name)}</strong> <span class="muted-note">${count} ${count === 1 ? 'exam' : 'exams'}</span></summary>
+      ${count ? `<div class="question-folder-gallery">${group.exams.map(questionFolderCard).join('')}</div>` : '<p class="muted-note">No exams in this folder yet.</p>'}
+    </details>`;
+  }).join('');
+}
+
 function renderQuestionBank() {
   populateExamDropdowns();
   const exams = getExams();
@@ -89,9 +106,7 @@ function renderQuestionBank() {
       const card = event.target.closest('.question-folder-card');
       if (card) openQuestionFolder(card.dataset.examId);
     };
-    gallery.innerHTML = exams.length
-      ? exams.map(questionFolderCard).join('')
-      : `<div class="question-folder-gallery-empty">
+    gallery.innerHTML = questionFolderGroups(exams, getExamFolders()) || `<div class="question-folder-gallery-empty">
         <div class="question-folder-card-icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
         </div>
@@ -114,7 +129,7 @@ function renderQuestionBank() {
   if (titleEl) titleEl.textContent = selectedExam ? selectedExam.title : 'Exam folders';
   if (metaEl) metaEl.textContent = selectedExam
     ? `${selectedExam.subject} · ${selectedExam.timerEnabled === false ? 'No timer' : `${selectedExam.duration} min`} · ${Number(selectedExam.totalMarks || 100)} marks · pass ${Number(selectedExam.passMarks || 40)} · ${selectedExam.status}`
-    : 'Select an examination folder to view and manage its questions.';
+    : 'Exams are grouped by folder. Open an exam to manage its questions.';
   [addBtn, sectionBtn, previewBtn, editExamBtn, deleteExamBtn, countEl].forEach(el => {
     if (el) el.style.display = selectedExam ? '' : 'none';
   });
@@ -134,15 +149,19 @@ function renderQuestionBank() {
     return;
   }
 
+  const groups = examQuestionGroups(filtered);
   tbody.innerHTML = filtered.map((q,i) => {
+    const groupIndex = groups.findIndex(group => i <= group.end);
+    const group = groups[groupIndex];
     const type = normalizeQuestionType(q.type);
     const typeMeta = questionTypeMeta(type);
     const correctDisplay = correctAnswerSummary(q);
     const optionsDisplay = optionSummary(q);
     return `<tr>
-      <td class="mono-muted">${i+1}</td>
+      <td class="mono-muted">${groupIndex + 1}${group.caseId ? `<div>Task ${i - group.start + 1}</div>` : ''}</td>
       <td class="question-text-cell">
         ${q.options?.__sectionStart === 'A' || q.options?.__sectionStart === 'B' ? `<div class="question-asset-note">Starts Section ${q.options.__sectionStart}</div>` : ''}
+        ${q.options?.__caseTitle ? `<div class="question-asset-note">Case · ${escapeHTML(q.options.__caseTitle)}</div>` : ''}
         <div class="question-text-line">${formatQuestionText(q.text)}</div>
         ${q.imageData ? '<div class="question-asset-note">Question image attached</div>' : ''}
         <div class="question-options-line">${optionsDisplay}</div>
@@ -161,7 +180,7 @@ function renderQuestionBank() {
         ${q.remarkVideoUrl ? '<span class="question-asset-note">Review video attached</span>' : ''}
       </td>
       <td><div class="row-actions">
-        <button class="btn btn-ghost btn-sm" onclick="openEditQuestion('${q.examId}','${q.id}')">Edit</button>
+        ${!group.caseId || i === group.start ? `<button class="btn btn-ghost btn-sm" onclick="openEditQuestion('${q.examId}','${q.id}')">${group.caseId ? 'Edit case' : 'Edit'}</button>` : ''}
         <button class="btn btn-ghost btn-sm force-logout-btn" onclick="deleteQuestion('${q.examId}','${q.id}')">Delete</button>
       </div></td>
     </tr>`;
@@ -193,16 +212,18 @@ function openQuestionSections() {
   const status = document.getElementById('questionSectionsStatus');
   const next = document.getElementById('questionSectionNext');
   const save = form.querySelector('[type="submit"]');
-  const start = questions.find(question => question.options?.__sectionStart === 'B');
-  select.innerHTML = '<option value="">No Section B</option>' + questions.map((question, index) =>
-    `<option value="${escapeAttr(question.id)}">Q${index + 1} · ${escapeHTML((question.text || 'Image question').replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 90))}</option>`
+  const groups = examQuestionGroups(questions);
+  const sectionQuestions = groups.map(group => questions[group.start]);
+  const start = sectionQuestions.find(question => question.options?.__sectionStart === 'B');
+  select.innerHTML = '<option value="">No Section B</option>' + sectionQuestions.map((question, index) =>
+    `<option value="${escapeAttr(question.id)}">Q${index + 1} · ${escapeHTML((question.options?.__caseTitle || question.text || 'Image question').replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 90))}</option>`
   ).join('');
   select.value = start?.id || '';
   const range = (first, last) => first > last ? 'No questions' : first === last ? `Q${first}` : `Q${first}–Q${last}`;
   select.onchange = () => {
-    const index = questions.findIndex(question => question.id === select.value);
-    sectionA.textContent = range(1, index < 0 ? questions.length : index);
-    sectionB.textContent = index < 0 ? 'No questions' : range(index + 1, questions.length);
+    const index = sectionQuestions.findIndex(question => question.id === select.value);
+    sectionA.textContent = range(1, index < 0 ? sectionQuestions.length : index);
+    sectionB.textContent = index < 0 ? 'No questions' : range(index + 1, sectionQuestions.length);
   };
   select.onchange();
   status.textContent = '';
@@ -274,7 +295,7 @@ function showStudentPaperPreview(exam, questions) {
       questions
     }, '*');
   }, { once: true });
-  frame.src = 'paper-preview.html?v=20261204-visible-sections';
+  frame.src = 'paper-preview.html?v=20261205-visible-table-text';
   dialog.append(frame);
   dialog.addEventListener('close', () => frame.remove(), { once: true });
   dialog.showModal();

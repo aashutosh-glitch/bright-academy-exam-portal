@@ -10,39 +10,71 @@
     <div class="modal-body">
       <input type="hidden" id="editQuestionId">
       <input type="hidden" id="qExamAssign">
-      <div class="question-context-box" id="qExamContext">
-        Select an exam folder before adding a question.
+      <div class="question-editor-overview">
+        <div class="question-context-box" id="qExamContext">
+          Select an exam folder before adding a question.
+        </div>
+        <div class="input-group" id="questionAuthorSection" hidden>
+          <label class="input-label" for="qAuthorSection">Section</label>
+          <select class="input-field" id="qAuthorSection">
+            <option value="A">Section A</option>
+            <option value="B">Section B</option>
+          </select>
+        </div>
+        <div class="question-marks-summary" id="questionMarksSummary" aria-live="polite">
+          <div class="question-marks-stat">
+            <span>Marks assigned</span>
+            <strong id="questionMarksAssigned">0 / 100</strong>
+          </div>
+          <div class="question-marks-stat question-marks-remaining">
+            <span>Remaining marks</span>
+            <strong id="questionMarksRemaining">100</strong>
+          </div>
+          <div class="question-marks-progress" role="progressbar" aria-label="Question marks assigned" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span id="questionMarksProgress"></span>
+          </div>
+        </div>
       </div>
-      <div class="question-marks-summary" id="questionMarksSummary" aria-live="polite">
-        <div class="question-marks-stat">
-          <span>Marks assigned</span>
-          <strong id="questionMarksAssigned">0 / 100</strong>
-        </div>
-        <div class="question-marks-stat question-marks-remaining">
-          <span>Remaining marks</span>
-          <strong id="questionMarksRemaining">100</strong>
-        </div>
-        <div class="question-marks-progress" role="progressbar" aria-label="Question marks assigned" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-          <span id="questionMarksProgress"></span>
-        </div>
-      </div>
+      <dialog class="content-table-preview question-sections-dialog" id="convertQuestionDialog" aria-labelledby="convertQuestionTitle">
+        <header class="content-table-preview-head"><h2 id="convertQuestionTitle">Set up the case</h2></header>
+        <form class="content-table-preview-body" method="dialog">
+          <p>Where should the first draft’s prompt, photo, and reference tables go?</p>
+          <div class="row-actions">
+            <button class="btn btn-outline btn-sm" value="cancel">Cancel</button>
+            <button class="btn btn-outline btn-sm" value="background">Move to shared background</button>
+            <button class="btn btn-primary btn-sm" value="task">Keep with Task 1</button>
+          </div>
+        </form>
+      </dialog>
       <div class="question-draft-list" id="questionDraftList"></div>
+      <section class="question-task-actions" id="questionTaskActions" aria-labelledby="questionTaskActionsTitle" hidden>
+        <div>
+          <h3 id="questionTaskActionsTitle">Case tasks</h3>
+          <p class="muted-note" id="questionTaskActionsHint">Add a task to turn this question into a case.</p>
+        </div>
+        <button class="btn btn-outline" id="convertQuestionBtn" type="button">+ Add task</button>
+      </section>
 
-      <div class="security-notice">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        Correct answer key is stored securely and <strong>never</strong> sent to students during the exam. Remarks are visible only after a student submits.
+    </div>
+    <div class="question-editor-footer">
+      <div class="question-draft-navigation" id="questionDraftNavigation" aria-label="Draft question navigation">
+        <button class="btn btn-outline btn-sm" id="questionDraftPrevious" type="button" onclick="stepQuestionDraft(-1)">← Previous</button>
+        <select class="input-field" id="questionDraftJump" aria-label="Jump to draft question" onchange="showQuestionDraft(this.value, true)"></select>
+        <button class="btn btn-outline btn-sm" id="questionDraftNext" type="button" onclick="stepQuestionDraft(1)">Next →</button>
+        <span class="row-actions" id="caseDraftActions" hidden>
+          <output class="muted-note" id="caseDraftMarks" aria-live="polite"></output>
+          <button class="btn btn-outline btn-sm" type="button" id="caseTaskEarlier" onclick="moveCaseTask(-1)">Move earlier</button>
+          <button class="btn btn-outline btn-sm" type="button" id="caseTaskLater" onclick="moveCaseTask(1)">Move later</button>
+          <button class="btn btn-outline btn-sm" type="button" onclick="duplicateCaseTask()">Duplicate task</button>
+        </span>
+        <button class="btn btn-outline btn-sm" id="addQuestionDraftBtn" type="button" onclick="addQuestionDraft()">+ Add question</button>
       </div>
-    </div>
-    <div class="question-draft-navigation" id="questionDraftNavigation" aria-label="Draft question navigation">
-      <button class="btn btn-outline btn-sm" id="questionDraftPrevious" type="button" onclick="stepQuestionDraft(-1)">← Previous</button>
-      <select class="input-field" id="questionDraftJump" aria-label="Jump to draft question" onchange="showQuestionDraft(this.value, true)"></select>
-      <button class="btn btn-outline btn-sm" id="questionDraftNext" type="button" onclick="stepQuestionDraft(1)">Next →</button>
-      <button class="btn btn-outline btn-sm" id="addQuestionDraftBtn" type="button" onclick="addQuestionDraft()">+ Add question</button>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModal('questionModal')">Cancel</button>
-      <button class="btn btn-outline" type="button" onclick="previewActiveQuestionDraft()">Preview</button>
-      <button class="btn btn-primary" id="saveQuestionBtn" onclick="saveQuestion()">Save Question</button>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('questionModal')">Cancel</button>
+        <button class="btn btn-outline" type="button" id="previewQuestionDraft" onclick="previewActiveQuestionDraft()">Preview</button>
+        <button class="btn btn-outline" type="button" id="previewCaseDraft" onclick="previewActiveQuestionDraft(true)" hidden>Preview case</button>
+        <button class="btn btn-primary" id="saveQuestionBtn" onclick="saveQuestion()">Save Question</button>
+      </div>
     </div>
   </div>
 </div>

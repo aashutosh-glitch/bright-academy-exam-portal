@@ -321,14 +321,6 @@
   margin-top: 12px;
 }
 
-.question-image-editor.compact-upload {
-  margin-top: 0;
-}
-
-.question-image-editor.compact-upload .input-label {
-  display: none;
-}
-
 .question-dropzone {
   border: 1.5px dashed var(--grey-300);
   border-radius: var(--radius-md);
@@ -497,7 +489,7 @@
 
 .content-table-edit-body .content-table-card[hidden],
 .content-table-edit-body [data-content-table-preview-body][hidden],
-.content-table-card.is-previewing > :is(.content-table-head, .content-table-edit-workspace, .content-table-follow-up-field),
+.content-table-card.is-previewing > :is(.content-table-head, .content-table-edit-workspace),
 .content-table-card.is-previewing .content-table-tool-group {
   display: none;
 }
@@ -557,4 +549,8 @@
 @keyframes question-table-backdrop-in {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+.question-table-entry {
+  margin-bottom: 12px;
 }

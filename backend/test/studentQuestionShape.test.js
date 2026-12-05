@@ -119,3 +119,22 @@ test('student paper keeps a valid section boundary on a scenario', () => {
   question.options.__sectionStart = 'invalid';
   assert.equal(studentQuestionShape(question).options.__sectionStart, undefined);
 });
+
+test('case metadata is public and fill-in task answer keys stay private', () => {
+  const question = {
+    ...baseQuestion,
+    type: 'TABLE',
+    options: {
+      __caseId: 'case-id', __caseTitle: 'Trial balance', __caseBackground: 'Use the reference figures.',
+      __caseImage: 'data:image/png;base64,iVBORw0KGgo=', __caseImageFollowUp: 'Amounts in thousands.',
+      __contentTables: [{ id: 'task', columns: ['Amount'], rows: [['']], answerCells: [{ row: 0, column: 0, type: 'number', answer: '42', weight: 4.5 }] }]
+    }
+  };
+  const result = studentQuestionShape(question);
+  assert.equal(result.options.__caseTitle, 'Trial balance');
+  assert.equal(result.options.__caseBackground, 'Use the reference figures.');
+  assert.equal(result.options.__caseImage, question.options.__caseImage);
+  assert.equal(result.options.__caseImageFollowUp, 'Amounts in thousands.');
+  assert.equal(result.points, 4.5);
+  assert.equal(result.options.__contentTables[0].answerCells[0].answer, undefined);
+});

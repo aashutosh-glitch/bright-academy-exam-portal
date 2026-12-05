@@ -133,24 +133,9 @@
   margin-bottom: 10px;
 }
 
-.response-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.advanced-panel-head:has(.response-actions) {
+.matrix-editor .advanced-panel-head {
   flex-wrap: wrap;
   align-items: center;
-}
-
-.matrix-statements-head {
-  margin-top: 16px;
-}
-
-.matrix-row-item > .btn {
-  grid-column: 2;
-  grid-row: 1;
 }
 
 .true-false-choice:has(input:checked) {
@@ -177,50 +162,73 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
 }
 
-.advanced-grid.matrix-column-editor {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+.matrix-editor-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.matrix-editor-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--white);
+}
+
+.matrix-editor-table :is(th, td) {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.matrix-editor-table th:first-child {
+  width: 100%;
+  min-width: 12rem;
+  text-align: left;
+}
+
+.matrix-editor-table tbody tr:last-child > * {
+  border-bottom: 0;
 }
 
 .matrix-column-control {
   display: flex;
   align-items: center;
-  gap: 8px;
+  min-width: 7rem;
+  gap: 4px;
 }
 
-.matrix-column-control .input-field {
-  min-width: 0;
+.matrix-column-input {
+  text-align: center;
 }
 
+.matrix-row-correct label {
+  display: grid;
+  min-height: 40px;
+  place-items: center;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.matrix-row-correct label:has(input:checked) {
+  background: var(--red-50);
+}
+
+.matrix-row-correct input {
+  accent-color: var(--red-500);
+}
+
+.matrix-editor-table tr:only-child .matrix-remove-statement {
+  visibility: hidden;
+}
+
+.matrix-add-statement,
 .question-add-option {
   margin-top: 10px;
 }
 
-.matrix-row-editor,
 .scenario-part-editor {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.matrix-row-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: end;
-  padding: 10px;
-  border: 1px solid var(--grey-200);
-  border-radius: var(--radius-sm);
-  background: var(--grey-50);
-}
-
-.matrix-row-correct {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding-bottom: 2px;
 }
 
 .scenario-part-item {

@@ -232,6 +232,14 @@ window.BrightAPI = {
     return result;
   },
 
+  async saveCaseQuestions(examId, questions, { savedTasks, section } = {}) {
+    await requireBackendAuth();
+    return apiRequest(`/exams/${encodeURIComponent(examId)}/case-questions`, {
+      method: 'POST',
+      body: { questions: questions.map(questionPayload), savedTasks, section }
+    });
+  },
+
   async saveQuestionSections(examId, questionId) {
     await requireBackendAuth();
     await apiRequest(`/exams/${encodeURIComponent(examId)}/question-sections`, {

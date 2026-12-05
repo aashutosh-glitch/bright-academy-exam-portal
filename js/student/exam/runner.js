@@ -13,14 +13,46 @@ function questionOptionHTML(key, text, selected, type, label=key) {
 function renderQuestion() {
   const q = activeExam.questions[currentQ];
   const section = examSectionAt(activeExam.questions, currentQ);
-  const markText = Number(q.points || 1) === 1 ? '1 mark' : `${Number(q.points || 1)} marks`;
+  const groups = examQuestionGroups(activeExam.questions);
+  const groupIndex = groups.findIndex(group => currentQ <= group.end);
+  const group = groups[groupIndex];
+  const tasks = activeExam.questions.slice(group.start, group.end + 1);
+  const points = Number(tasks.reduce((sum, task) => sum + Number(task.points || 1), 0).toFixed(2));
+  const markText = points === 1 ? '1 mark' : `${points} marks`;
+  const caseBackground = document.getElementById('examCaseBackground');
+  const caseTasks = document.getElementById('examCaseTasks');
+  if (caseBackground && caseTasks) {
+    caseBackground.classList.toggle('is-hidden', !group.caseId);
+    caseTasks.classList.toggle('is-hidden', !group.caseId);
+    if (group.caseId) {
+      const first = tasks[0];
+      if (caseBackground.dataset.caseId !== group.caseId) {
+        caseBackground.dataset.caseId = group.caseId;
+        const references = questionContentTables(first).filter(table => table.reference ?? !table.answerCells?.length);
+        caseBackground.innerHTML = `<h2>${escapeHTML(first.options.__caseTitle || 'Case question')}</h2>
+          <details open><summary>Background</summary>
+          <div>${formatQuestionText(first.options.__caseBackground || '')}</div>
+          ${first.options.__caseImage ? `<img class="question-asset-image" src="${escapeAttr(first.options.__caseImage)}" alt="Case background attachment">` : ''}
+          ${tableFollowUpHTML(first.options.__caseImageFollowUp)}
+          ${questionContentTablesHTML({ ...first, type: 'written', options: { __contentTables: references } })}
+          </details>`;
+      }
+      caseTasks.innerHTML = tasks.map((task, index) =>
+        `<button class="btn btn-outline btn-sm" type="button" data-task-index="${group.start + index}" ${currentQ === group.start + index ? 'aria-current="step"' : ''}>Task ${index + 1} · ${Number(task.points || 1)} mark${Number(task.points || 1) === 1 ? '' : 's'}</button>`
+      ).join('');
+      caseTasks.onclick = event => {
+        const button = event.target.closest('[data-task-index]');
+        if (button) jumpToQuestion(Number(button.dataset.taskIndex));
+      };
+    }
+  }
   const sectionEl = document.getElementById('examSection');
   if (sectionEl) {
     sectionEl.textContent = section ? `Section ${section}` : '';
     sectionEl.classList.toggle('is-hidden', !section);
   }
-  document.getElementById('questionNumber').textContent = `Question ${currentQ+1} of ${activeExam.questions.length} · ${markText}`;
-  document.getElementById('questionBackground')?.classList.toggle('is-hidden', section !== 'B');
+  document.getElementById('questionNumber').textContent = `Question ${groupIndex + 1} of ${groups.length} · ${markText}`;
+  document.getElementById('questionBackground')?.classList.toggle('is-hidden', section !== 'B' || Boolean(group.caseId));
   document.getElementById('questionText').innerHTML = formatQuestionText(q.text);
   const imageWrap = document.getElementById('questionImageWrap');
   if (imageWrap) {
@@ -29,7 +61,10 @@ function renderQuestion() {
     imageWrap.classList.toggle('is-hidden', !imageWrap.innerHTML);
     imageWrap.style.display = imageWrap.innerHTML ? 'block' : 'none';
   }
-  renderQuestionContentTables(q);
+  const questionForTables = group.caseId && currentQ === group.start
+    ? { ...q, options: { ...q.options, __contentTables: questionContentTables(q).filter(table => !(table.reference ?? !table.answerCells?.length)) } }
+    : q;
+  renderQuestionContentTables(questionForTables);
   document.getElementById('totalCount').textContent = activeExam.questions.length;
   document.getElementById('answeredCount').textContent = Object.keys(answers).filter(k => {
     const a = answers[k]; return Array.isArray(a) ? a.length > 0 : !!a;
@@ -248,7 +283,7 @@ function renderQuestionContentTables(question={}) {
     wrap.className = 'question-content-tables-wrap';
     anchor.insertAdjacentElement('afterend', wrap);
   }
-  const html = questionContentTablesHTML(question);
+  const html = questionContentTablesHTML(question) + tableFollowUpHTML(question.options?.__tablesFollowUpText);
   wrap.innerHTML = html;
   for (const input of wrap.querySelectorAll('[data-table-id]')) {
     const save = () => writeTableCellAnswer(question.id, input.dataset.tableId, input.dataset.row, input.dataset.column, input.value);
@@ -327,20 +362,22 @@ function renderQuestionNavigatorRows() {
   const body = document.getElementById('questionNavigatorRows');
   if (!body || !activeExam) return;
   let section = examSectionAt(activeExam.questions, 0);
-  body.innerHTML = activeExam.questions.map((q, index) => {
+  body.innerHTML = examQuestionGroups(activeExam.questions).map(({ start: index, end }, number) => {
+    const q = activeExam.questions[index];
     const boundary = q.options?.__sectionStart;
     const nextSection = boundary === 'A' || boundary === 'B' ? boundary : section;
     const heading = nextSection && (index === 0 || nextSection !== section)
       ? `<h3 class="question-nav-section">Section ${nextSection}</h3>`
       : '';
     section = nextSection;
-    const current = index === currentQ;
-    const answered = answerComplete(q.id);
-    const flagged = flaggedQuestions.has(q.id);
+    const tasks = activeExam.questions.slice(index, end + 1);
+    const current = index <= currentQ && currentQ <= end;
+    const answered = tasks.every(task => answerComplete(task.id));
+    const flagged = tasks.some(task => flaggedQuestions.has(task.id));
     const status = current ? 'current' : answered ? 'answered' : 'unanswered';
-    const label = `Question ${index + 1}, ${current ? 'current' : answered ? 'answered' : 'unanswered'}${flagged ? ', flagged for review' : ''}`;
+    const label = `Question ${number + 1}, ${current ? 'current' : answered ? 'answered' : 'unanswered'}${flagged ? ', flagged for review' : ''}`;
     return `${heading}<button class="q-nav-btn ${status}${flagged ? ' flagged' : ''}" type="button" aria-label="${label}" ${current ? 'aria-current="step"' : ''} title="${label}" onclick="jumpFromNavigator(${index})">
-      ${index + 1}${flagged ? '<span class="q-nav-flag" aria-hidden="true">⚑</span>' : ''}
+      ${number + 1}${flagged ? '<span class="q-nav-flag" aria-hidden="true">⚑</span>' : ''}
     </button>`;
   }).join('');
 }

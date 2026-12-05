@@ -34,7 +34,8 @@ function normalizeQuestion(question) {
     remarkImageData: question.remarkImageData || '',
     remarkVideoUrl: question.remarkVideoUrl || '',
     points: question.points || 1,
-    sortOrder: question.sortOrder || 0
+    sortOrder: question.sortOrder || 0,
+    updatedAt: question.updatedAt
   };
 }
 
@@ -95,6 +96,7 @@ function questionPayload(question) {
     points: question.points || 1
   };
   if (question.sortOrder !== undefined) payload.sortOrder = Number(question.sortOrder);
+  if (question.authorSection) payload.authorSection = question.authorSection;
   return payload;
 }
 

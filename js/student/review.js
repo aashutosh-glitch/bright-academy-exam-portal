@@ -209,6 +209,7 @@ function reviewQuestionCardHTML(q, i, sub) {
       ${questionImageHTML}
       ${tableFollowUpHTML(q.options?.__imageFollowUpText)}
       ${reviewQuestionContentTablesHTML(q, Array.isArray(studentAns) ? studentAns : [])}
+      ${tableFollowUpHTML(q.options?.__tablesFollowUpText)}
       <div class="review-options">${optionsHTML}</div>
       ${remarkHTML}
     </div>`;

@@ -34,9 +34,15 @@ function videoDataSchema() {
 }
 
 function validateCorrectKeys(body) {
-  if (body.type !== 'TABLE' && !Number.isInteger(body.points)) throw badRequest('Question marks must be a whole number from 1 to 100');
+  if (body.type !== 'TABLE') {
+    if (body.options?.__caseId && Number(body.points.toFixed(2)) !== body.points) throw badRequest('Case task marks support up to two decimal places');
+    if (!body.options?.__caseId && !Number.isInteger(body.points)) throw badRequest('Question marks must be a whole number from 1 to 100');
+  }
   const contentTables = Array.isArray(body.options?.__contentTables) ? body.options.__contentTables : [];
   for (const [index, table] of contentTables.entries()) {
+    if (table?.reference === true && table.answerCells?.length) {
+      throw badRequest(`Reference table ${index + 1} cannot contain answer cells`);
+    }
     const text = table?.followUpText;
     if (text !== undefined && (typeof text !== 'string' || text.length > 4000)) {
       throw badRequest(`Text below table ${index + 1} must be at most 4000 characters`);
@@ -46,15 +52,40 @@ function validateCorrectKeys(body) {
   if (imageFollowUpText !== undefined && (typeof imageFollowUpText !== 'string' || imageFollowUpText.length > 4000)) {
     throw badRequest('Text below the image must be at most 4000 characters');
   }
+  const tablesFollowUpText = body.options?.__tablesFollowUpText;
+  if (tablesFollowUpText !== undefined && (typeof tablesFollowUpText !== 'string' || tablesFollowUpText.length > 4000)) {
+    throw badRequest('Text below the table must be at most 4000 characters');
+  }
   const sectionStart = body.options?.__sectionStart;
   if (sectionStart !== undefined && sectionStart !== 'A' && sectionStart !== 'B') {
     throw badRequest('Exam section must be A or B');
   }
+  const { __caseId, __caseTitle, __caseBackground, __caseImage, __caseImageFollowUp } = body.options || {};
+  if (__caseId !== undefined && (typeof __caseId !== 'string' || !/^[a-f0-9]{32}$/i.test(__caseId))) {
+    throw badRequest('Invalid case identifier');
+  }
+  if (__caseTitle !== undefined && (!__caseId || typeof __caseTitle !== 'string' || !__caseTitle.trim() || __caseTitle.length > 120)) {
+    throw badRequest('Enter a case title of up to 120 characters');
+  }
+  if (__caseBackground !== undefined && (!__caseTitle || typeof __caseBackground !== 'string' || __caseBackground.length > 8000)) {
+    throw badRequest('Case background must be at most 8,000 characters');
+  }
+  if (__caseImage && (!__caseTitle || !imageDataSchema().safeParse(__caseImage).success)) {
+    throw badRequest('Background photo must be PNG, JPG, JPEG, or WEBP within the image size limit');
+  }
+  if (__caseImageFollowUp && (!__caseTitle || typeof __caseImageFollowUp !== 'string' || __caseImageFollowUp.length > 4000)) {
+    throw badRequest('Text below the background photo must be at most 4,000 characters');
+  }
   const withContentTables = (options) => ({
+    ...(__caseImage ? { __caseImage } : {}),
+    ...(__caseImageFollowUp ? { __caseImageFollowUp } : {}),
+    ...(__caseId ? { __caseId } : {}),
+    ...(__caseTitle ? { __caseTitle, __caseBackground: __caseBackground || '' } : {}),
     ...(sectionStart ? { __sectionStart: sectionStart } : {}),
     ...options,
     ...(contentTables.length ? { __contentTables: contentTables } : {}),
-    ...(imageFollowUpText ? { __imageFollowUpText: imageFollowUpText } : {})
+    ...(imageFollowUpText ? { __imageFollowUpText: imageFollowUpText } : {}),
+    ...(tablesFollowUpText ? { __tablesFollowUpText: tablesFollowUpText } : {})
   });
 
   if (body.type === 'WRITTEN') {
@@ -169,6 +200,20 @@ function validateQuestionPrompt(body) {
   }
 }
 
+async function insertQuestionOrder(tx, examId, existing, count, section, firstOptions) {
+  const sectionB = existing.find(question => question.options?.__sectionStart === 'B');
+  if (section === 'A' && sectionB) {
+    const start = sectionB.sortOrder;
+    await tx.question.updateMany({ where: { examId, sortOrder: { gte: start } }, data: { sortOrder: { increment: count } } });
+    delete firstOptions.__sectionStart;
+    return start;
+  }
+  if (section === 'B' && !sectionB) firstOptions.__sectionStart = 'B';
+  else if (section === 'A' && firstOptions.__caseId && !existing.some(question => question.options?.__sectionStart === 'A')) firstOptions.__sectionStart = 'A';
+  else if (section) delete firstOptions.__sectionStart;
+  return (existing.at(-1)?.sortOrder ?? -1) + 1;
+}
+
 export async function registerQuestionRoutes(app, opts={}) {
   const adminWriteRateLimit = { max: env.adminWriteRateLimitPerMinute, timeWindow: '1 minute' };
   app.get(`${opts.prefix}/exams/:examId/questions`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
@@ -184,15 +229,76 @@ export async function registerQuestionRoutes(app, opts={}) {
     return { questions };
   });
 
+  app.post(`${opts.prefix}/exams/:examId/case-questions`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+    const { questions, savedTasks: revisions, section } = validate(z.object({
+      questions: z.array(questionSchema).min(1).max(30),
+      savedTasks: z.array(z.object({ id: z.string().min(1), updatedAt: z.string().datetime() }).nullable()).max(30).optional(),
+      section: z.enum(['A', 'B']).default('B')
+    }), request.body);
+    const taskIds = revisions?.map(task => task?.id || null);
+    if (taskIds && taskIds.length !== questions.length) throw badRequest('Task identifiers must match the case tasks');
+    const examId = request.params.examId;
+    const caseId = questions[0].options.__caseId;
+    if (!caseId || !questions[0].options.__caseTitle || questions.some((question, index) =>
+      question.options.__caseId !== caseId || (index > 0 && (question.options.__caseTitle || question.options.__sectionStart))
+    )) throw badRequest('A case needs one background followed by its tasks');
+    for (const question of questions) {
+      validateQuestionPrompt(question);
+      validateCorrectKeys(question);
+    }
+
+    const saved = await prisma.$transaction(async tx => {
+      const exam = await tx.exam.findUnique({ where: { id: examId } });
+      assertTeacherOwnsExam(request.auth.user, exam);
+      const existing = await tx.question.findMany({ where: { examId }, orderBy: { sortOrder: 'asc' } });
+      const matching = existing.filter(question => question.options?.__caseId === caseId);
+      if (!taskIds && matching.length) return matching;
+      let start;
+      if (taskIds) {
+        const ids = taskIds.filter(Boolean);
+        if (!matching.length || ids.length !== matching.length || new Set(ids).size !== ids.length ||
+          !matching.every(question => revisions.some(task => task?.id === question.id && task.updatedAt === question.updatedAt.toISOString()))) {
+          throw badRequest('This case changed while open. Reopen it before saving.');
+        }
+        start = matching[0].sortOrder;
+        delete questions[0].options.__sectionStart;
+        if (matching[0].options.__sectionStart) questions[0].options.__sectionStart = matching[0].options.__sectionStart;
+        const added = questions.length - matching.length;
+        if (added) {
+          await tx.question.updateMany({
+            where: { examId, sortOrder: { gt: matching.at(-1).sortOrder } },
+            data: { sortOrder: { increment: added } }
+          });
+        }
+      } else {
+        start = await insertQuestionOrder(tx, examId, existing, questions.length, section, questions[0].options);
+      }
+      const savedTasks = [];
+      for (const [index, question] of questions.entries()) {
+        const data = { ...question, examId, sortOrder: start + index };
+        const id = taskIds?.[index];
+        savedTasks.push(id ? await tx.question.update({ where: { id }, data }) : await tx.question.create({ data }));
+      }
+      return savedTasks;
+    }, { isolationLevel: 'Serializable' });
+
+    await audit({ actorId: request.auth.user.id, action: taskIds ? 'QUESTION_CASE_UPDATED' : 'QUESTION_CASE_CREATED', entityType: 'Exam', entityId: examId, request, after: { caseId, taskCount: saved.length } });
+    return { questions: saved };
+  });
+
   app.patch(`${opts.prefix}/exams/:examId/question-sections`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const { questionId } = validate(z.object({ questionId: z.string().min(1).nullable() }), request.body);
     const examId = request.params.examId;
     await prisma.$transaction(async (tx) => {
       const exam = await tx.exam.findUnique({ where: { id: examId } });
       assertTeacherOwnsExam(request.auth.user, exam);
-      const questions = await tx.question.findMany({ where: { examId }, select: { id: true, options: true } });
+      const questions = await tx.question.findMany({ where: { examId }, select: { id: true, options: true, sortOrder: true } });
       if (questionId && !questions.some(question => question.id === questionId)) {
         throw badRequest('Choose a question from this exam');
+      }
+      const boundary = questions.find(question => question.id === questionId);
+      if (boundary?.options?.__caseId && !boundary.options.__caseTitle) {
+        throw badRequest('Start the section at the first task of the case');
       }
       for (const question of questions) {
         const { __sectionStart, ...options } = question.options || {};
@@ -209,28 +315,40 @@ export async function registerQuestionRoutes(app, opts={}) {
   });
 
   app.post(`${opts.prefix}/exams/:examId/questions`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
-    const body = validate(questionSchema, request.body);
+    const { authorSection, ...body } = validate(questionSchema.extend({ authorSection: z.enum(['A', 'B']).optional() }), request.body);
     validateQuestionPrompt(body);
     validateCorrectKeys(body);
     const exam = await prisma.exam.findUnique({ where: { id: request.params.examId } });
     assertTeacherOwnsExam(request.auth.user, exam);
 
-    const recentDuplicate = await prisma.question.findFirst({
-      where: {
-        examId: exam.id,
-        type: body.type,
-        text: body.text,
-        options: { equals: body.options },
-        correctKeys: { equals: body.correctKeys },
-        createdAt: { gte: new Date(Date.now() - 30_000) }
-      },
-      orderBy: { createdAt: 'desc' }
-    });
-    if (recentDuplicate) return { question: recentDuplicate, duplicateSuppressed: true };
-
-    const question = await prisma.question.create({
-      data: { ...body, examId: exam.id }
-    });
+    const create = async tx => {
+      const existing = authorSection ? await tx.question.findMany({
+        where: { examId: exam.id }, orderBy: { sortOrder: 'asc' }, select: { sortOrder: true, options: true }
+      }) : [];
+      const sectionB = existing.find(question => question.options?.__sectionStart === 'B');
+      const { __sectionStart, ...plainOptions } = body.options;
+      const recentDuplicate = authorSection === 'B' && !sectionB ? null : await tx.question.findFirst({
+        where: {
+          examId: exam.id,
+          type: body.type,
+          text: body.text,
+          OR: authorSection ? [{ options: { equals: plainOptions } }, { options: { equals: { ...plainOptions, __sectionStart: authorSection } } }] : [{ options: { equals: body.options } }],
+          ...(sectionB ? { sortOrder: authorSection === 'A' ? { lt: sectionB.sortOrder } : { gte: sectionB.sortOrder } } : {}),
+          correctKeys: { equals: body.correctKeys },
+          createdAt: { gte: new Date(Date.now() - 30_000) }
+        },
+        orderBy: { createdAt: 'desc' }
+      });
+      if (recentDuplicate) return { question: recentDuplicate, duplicateSuppressed: true };
+      const sortOrder = authorSection
+        ? await insertQuestionOrder(tx, exam.id, existing, 1, authorSection, body.options)
+        : body.sortOrder;
+      const question = await tx.question.create({ data: { ...body, examId: exam.id, sortOrder } });
+      return { question };
+    };
+    const result = authorSection ? await prisma.$transaction(create, { isolationLevel: 'Serializable' }) : await create(prisma);
+    if (result.duplicateSuppressed) return result;
+    const { question } = result;
     await audit({ actorId: request.auth.user.id, action: 'QUESTION_CREATED', entityType: 'Question', entityId: question.id, request, after: question });
     return { question };
   });
@@ -263,6 +381,9 @@ export async function registerQuestionRoutes(app, opts={}) {
     });
     if (!existing) throw notFound('Question not found');
     assertTeacherOwnsExam(request.auth.user, existing.exam);
+    if (existing.options?.__caseTitle && await prisma.question.count({
+      where: { examId: existing.examId, id: { not: existing.id }, options: { path: ['__caseId'], equals: existing.options.__caseId } }
+    })) throw badRequest('Remove the other tasks before deleting the case background');
     await prisma.question.delete({ where: { id: request.params.id } });
     await audit({ actorId: request.auth.user.id, action: 'QUESTION_DELETED', entityType: 'Question', entityId: existing.id, severity: 'WARNING', request, before: existing });
     return { ok: true };

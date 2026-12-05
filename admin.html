@@ -24,16 +24,16 @@
 <link rel="stylesheet" href="css/common/utilities/helpers.css?v=e19b3826f54d">
 <link rel="stylesheet" href="css/common/components/matrix.css?v=707cb1d1e9fd">
 <link rel="stylesheet" href="css/pages/admin/exams.css?v=835d65686d9b">
-<link rel="stylesheet" href="css/pages/admin/question-editor/builder.css?v=1d1a69355916">
-<link rel="stylesheet" href="css/pages/admin/question-editor/content.css?v=ea7ba639acdb">
-<link rel="stylesheet" href="css/pages/admin/question-editor/answers.css?v=12188849055d">
-<link rel="stylesheet" href="css/pages/admin/question-editor/refinements.css?v=41efdb99a0dd">
+<link rel="stylesheet" href="css/pages/admin/question-editor/builder.css?v=67feea93566e">
+<link rel="stylesheet" href="css/pages/admin/question-editor/content.css?v=4dd86bbcb0f2">
+<link rel="stylesheet" href="css/pages/admin/question-editor/answers.css?v=fd36aeb57086">
+<link rel="stylesheet" href="css/pages/admin/question-editor/refinements.css?v=30ef4ebbf7b9">
 <link rel="stylesheet" href="css/pages/admin/proctor.css?v=135ca7b5d9b9">
 <link rel="stylesheet" href="css/pages/admin/analytics.css?v=0191836b0035">
 <link rel="stylesheet" href="css/pages/admin/access-groups/setup.css?v=1ee9c8367a8f">
 <link rel="stylesheet" href="css/pages/admin/access-groups/assignments.css?v=7a34d24a804a">
 <link rel="stylesheet" href="css/pages/admin/question-bank/folders.css?v=395d6976fc22">
-<link rel="stylesheet" href="css/pages/admin/question-bank/questions.css?v=f5cf4430a680">
+<link rel="stylesheet" href="css/pages/admin/question-bank/questions.css?v=c477304af50b">
 <link rel="stylesheet" href="css/pages/admin/records/question-review.css?v=2c5e41372984">
 <link rel="stylesheet" href="css/pages/admin/records/student-registry.css?v=92cd8930f405">
 <link rel="stylesheet" href="css/pages/admin/records/admin-summary.css?v=5b1a442ec001">
@@ -167,7 +167,7 @@
       <div class="page-header">
         <div>
           <div class="page-title">Question Bank</div>
-          <p class="muted-note">Open an exam folder, then add questions directly to it.</p>
+          <p class="muted-note">Open an exam to view and manage its questions.</p>
         </div>
       </div>
       <div class="page-body">
@@ -987,39 +987,71 @@
     <div class="modal-body">
       <input type="hidden" id="editQuestionId">
       <input type="hidden" id="qExamAssign">
-      <div class="question-context-box" id="qExamContext">
-        Select an exam folder before adding a question.
+      <div class="question-editor-overview">
+        <div class="question-context-box" id="qExamContext">
+          Select an exam folder before adding a question.
+        </div>
+        <div class="input-group" id="questionAuthorSection" hidden>
+          <label class="input-label" for="qAuthorSection">Section</label>
+          <select class="input-field" id="qAuthorSection">
+            <option value="A">Section A</option>
+            <option value="B">Section B</option>
+          </select>
+        </div>
+        <div class="question-marks-summary" id="questionMarksSummary" aria-live="polite">
+          <div class="question-marks-stat">
+            <span>Marks assigned</span>
+            <strong id="questionMarksAssigned">0 / 100</strong>
+          </div>
+          <div class="question-marks-stat question-marks-remaining">
+            <span>Remaining marks</span>
+            <strong id="questionMarksRemaining">100</strong>
+          </div>
+          <div class="question-marks-progress" role="progressbar" aria-label="Question marks assigned" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span id="questionMarksProgress"></span>
+          </div>
+        </div>
       </div>
-      <div class="question-marks-summary" id="questionMarksSummary" aria-live="polite">
-        <div class="question-marks-stat">
-          <span>Marks assigned</span>
-          <strong id="questionMarksAssigned">0 / 100</strong>
-        </div>
-        <div class="question-marks-stat question-marks-remaining">
-          <span>Remaining marks</span>
-          <strong id="questionMarksRemaining">100</strong>
-        </div>
-        <div class="question-marks-progress" role="progressbar" aria-label="Question marks assigned" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-          <span id="questionMarksProgress"></span>
-        </div>
-      </div>
+      <dialog class="content-table-preview question-sections-dialog" id="convertQuestionDialog" aria-labelledby="convertQuestionTitle">
+        <header class="content-table-preview-head"><h2 id="convertQuestionTitle">Set up the case</h2></header>
+        <form class="content-table-preview-body" method="dialog">
+          <p>Where should the first draft’s prompt, photo, and reference tables go?</p>
+          <div class="row-actions">
+            <button class="btn btn-outline btn-sm" value="cancel">Cancel</button>
+            <button class="btn btn-outline btn-sm" value="background">Move to shared background</button>
+            <button class="btn btn-primary btn-sm" value="task">Keep with Task 1</button>
+          </div>
+        </form>
+      </dialog>
       <div class="question-draft-list" id="questionDraftList"></div>
+      <section class="question-task-actions" id="questionTaskActions" aria-labelledby="questionTaskActionsTitle" hidden>
+        <div>
+          <h3 id="questionTaskActionsTitle">Case tasks</h3>
+          <p class="muted-note" id="questionTaskActionsHint">Add a task to turn this question into a case.</p>
+        </div>
+        <button class="btn btn-outline" id="convertQuestionBtn" type="button">+ Add task</button>
+      </section>
 
-      <div class="security-notice">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        Correct answer key is stored securely and <strong>never</strong> sent to students during the exam. Remarks are visible only after a student submits.
+    </div>
+    <div class="question-editor-footer">
+      <div class="question-draft-navigation" id="questionDraftNavigation" aria-label="Draft question navigation">
+        <button class="btn btn-outline btn-sm" id="questionDraftPrevious" type="button" onclick="stepQuestionDraft(-1)">← Previous</button>
+        <select class="input-field" id="questionDraftJump" aria-label="Jump to draft question" onchange="showQuestionDraft(this.value, true)"></select>
+        <button class="btn btn-outline btn-sm" id="questionDraftNext" type="button" onclick="stepQuestionDraft(1)">Next →</button>
+        <span class="row-actions" id="caseDraftActions" hidden>
+          <output class="muted-note" id="caseDraftMarks" aria-live="polite"></output>
+          <button class="btn btn-outline btn-sm" type="button" id="caseTaskEarlier" onclick="moveCaseTask(-1)">Move earlier</button>
+          <button class="btn btn-outline btn-sm" type="button" id="caseTaskLater" onclick="moveCaseTask(1)">Move later</button>
+          <button class="btn btn-outline btn-sm" type="button" onclick="duplicateCaseTask()">Duplicate task</button>
+        </span>
+        <button class="btn btn-outline btn-sm" id="addQuestionDraftBtn" type="button" onclick="addQuestionDraft()">+ Add question</button>
       </div>
-    </div>
-    <div class="question-draft-navigation" id="questionDraftNavigation" aria-label="Draft question navigation">
-      <button class="btn btn-outline btn-sm" id="questionDraftPrevious" type="button" onclick="stepQuestionDraft(-1)">← Previous</button>
-      <select class="input-field" id="questionDraftJump" aria-label="Jump to draft question" onchange="showQuestionDraft(this.value, true)"></select>
-      <button class="btn btn-outline btn-sm" id="questionDraftNext" type="button" onclick="stepQuestionDraft(1)">Next →</button>
-      <button class="btn btn-outline btn-sm" id="addQuestionDraftBtn" type="button" onclick="addQuestionDraft()">+ Add question</button>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModal('questionModal')">Cancel</button>
-      <button class="btn btn-outline" type="button" onclick="previewActiveQuestionDraft()">Preview</button>
-      <button class="btn btn-primary" id="saveQuestionBtn" onclick="saveQuestion()">Save Question</button>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('questionModal')">Cancel</button>
+        <button class="btn btn-outline" type="button" id="previewQuestionDraft" onclick="previewActiveQuestionDraft()">Preview</button>
+        <button class="btn btn-outline" type="button" id="previewCaseDraft" onclick="previewActiveQuestionDraft(true)" hidden>Preview case</button>
+        <button class="btn btn-primary" id="saveQuestionBtn" onclick="saveQuestion()">Save Question</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1203,22 +1235,22 @@
 <script defer src="js/branding.js?v=20261204-audit-fixes"></script>
 <script defer src="js/api/http.js?v=20261204-audit-fixes"></script>
 <script defer src="js/api/user-normalizers.js?v=20260725-student-sections-1"></script>
-<script defer src="js/api/payloads.js?v=20261204-audit-fixes"></script>
+<script defer src="js/api/payloads.js?v=20261205-unified-authoring"></script>
 <script defer src="js/api/attempt-normalizers.js?v=20261203-summary"></script>
-<script defer src="js/api/client.js?v=20261204-section-navigator"></script>
-<script defer src="js/shared/portal-format.js?v=20261204-exam-sections"></script>
+<script defer src="js/api/client.js?v=20261205-unified-authoring"></script>
+<script defer src="js/shared/portal-format.js?v=20261204-case-workspace"></script>
 <script defer src="js/admin/core.js?v=20261204-visible-sections"></script>
 <script defer src="js/admin/profile.js?v=20261125-question-bank-timeout-1"></script>
 <script defer src="js/admin/dashboard.js?v=20261202-class-tests"></script>
 <script defer src="js/admin/groups.js?v=20261204-security"></script>
 <script defer src="js/admin/exams.js?v=20261203-performance"></script>
 <script defer src="js/admin/question-bank/state.js?v=20261125-image-only-question-1"></script>
-<script defer src="js/admin/question-bank/list.js?v=20261204-section-save-feedback"></script>
-<script defer src="js/admin/question-bank/question-data.js?v=20261204-option-labels"></script>
-<script defer src="js/admin/question-bank/editor-templates.js?v=20261204-section-navigator"></script>
-<script defer src="js/admin/question-bank/editor-controls.js?v=20261204-question-paste-only"></script>
-<script defer src="js/admin/question-bank/draft-editor.js?v=20261204-exam-sections"></script>
-<script defer src="js/admin/question-bank/actions.js?v=20261204-section-shortcut"></script>
+<script defer src="js/admin/question-bank/list.js?v=20261205-folder-groups"></script>
+<script defer src="js/admin/question-bank/question-data.js?v=20261205-shared-grid"></script>
+<script defer src="js/admin/question-bank/editor-templates.js?v=20261205-editor-workspace"></script>
+<script defer src="js/admin/question-bank/editor-controls.js?v=20261205-photo-drop-zone"></script>
+<script defer src="js/admin/question-bank/draft-editor.js?v=20261205-task-actions-row"></script>
+<script defer src="js/admin/question-bank/actions.js?v=20261205-task-actions-row"></script>
 <script defer src="js/admin/review-settings.js?v=20260721-action-guard-1"></script>
 <script defer src="js/admin/users/state.js?v=20260725-student-sections-1"></script>
 <script defer src="js/admin/users/registry.js?v=20261204-security"></script>
@@ -1227,7 +1259,7 @@
 <script defer src="js/admin/users/bulk-import.js?v=20260725-student-sections-1"></script>
 <script defer src="js/admin/proctor.js?v=20261204-audit-fixes"></script>
 <script defer src="js/admin/grades.js?v=20261204-audit-fixes"></script>
-<script defer src="js/admin/attempt-review.js?v=20261204-option-labels"></script>
+<script defer src="js/admin/attempt-review.js?v=20261205-visible-table-text"></script>
 <script defer src="js/admin/audit.js?v=20260629-2"></script>
 <script defer src="js/admin/branding.js?v=20260725-preview-decoration-1"></script>
 <script defer src="js/admin/ui.js?v=20260629-2"></script>

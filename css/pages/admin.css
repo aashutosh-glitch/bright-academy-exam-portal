@@ -1,10 +1,10 @@
 /* Admin CSS index. */
 @import url("admin/exams.css?v=20261202-folder-label");
-@import url("admin/question-editor.css?v=20261204-section-popup");
+@import url("admin/question-editor.css?v=20261205-centered-editor");
 @import url("admin/proctor.css?v=20260724-proctor-limit-1");
 @import url("admin/analytics.css?v=20260724-hardest-analytics-1");
 @import url("admin/access-groups.css?v=20261128-css-organization-1");
-@import url("admin/question-bank.css?v=20261204-section-popup");
+@import url("admin/question-bank.css?v=20261205-folder-groups");
 @import url("admin/records.css?v=20261128-css-organization-1");
 @import url("admin/answer-review.css?v=20260724-proctor-events-detail-1");
 @import url("admin/toggles.css");

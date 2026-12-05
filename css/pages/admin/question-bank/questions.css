@@ -273,3 +273,23 @@
 .question-sections-dialog [role="status"]:empty {
   display: none;
 }
+
+.question-folder-group {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+}
+
+.question-folder-group > summary {
+  cursor: pointer;
+}
+
+.question-folder-group > summary .muted-note {
+  margin-inline-start: 8px;
+}
+
+.question-folder-group > .question-folder-gallery {
+  padding: 12px 0 0;
+}

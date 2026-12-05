@@ -168,11 +168,13 @@ test('teacher preview accepts its parent paper and never submits on the last que
 test('Question Bank opens a folder and adds a question to the selected exam', () => {
   const ctx = browserScripts('js/admin/question-bank/list.js');
   const elements = new Map();
-  const exam = { id: 'exam-1', title: 'Taxation', questions: [] };
+  const exam = { id: 'exam-1', title: 'Taxation', folderId: 'folder-1', questions: [] };
+  const unfiled = { id: 'exam-2', title: 'Practice', questions: [] };
   let editing;
   Object.assign(ctx, {
     qFilter: '',
-    getExams: () => [exam],
+    getExams: () => [exam, unfiled],
+    getExamFolders: () => [{ id: 'folder-1', name: 'Finance & Tax' }],
     statusBadge: () => '',
     document: { getElementById(id) {
       if (!elements.has(id)) elements.set(id, { style: {}, classList: { toggle() {} } });
@@ -183,6 +185,11 @@ test('Question Bank opens a folder and adds a question to the selected exam', ()
   ctx.renderQuestionBank();
   const gallery = elements.get('questionFolderGallery');
   assert.match(gallery.innerHTML, /<button type="button" class="question-folder-card" data-exam-id="exam-1">/);
+  const groups = gallery.innerHTML.split('</details>');
+  assert.match(groups[0], /Finance &amp; Tax/);
+  assert.match(groups[0], /data-exam-id="exam-1"/);
+  assert.match(groups[1], /Unfiled/);
+  assert.match(groups[1], /data-exam-id="exam-2"/);
   assert.equal(elements.get('qBankAddBtn').style.display, 'none');
   ctx.openQuestionFolder = id => { ctx.qFilter = id; ctx.renderQuestionBank(); };
   gallery.onclick({ target: { closest: () => ({ dataset: { examId: exam.id } }) } });
@@ -509,4 +516,89 @@ test('section navigator previews a new split and saves only the selected boundar
   await elements.questionSectionsForm.onsubmit({ preventDefault() {} });
   assert.equal(closed, false);
   assert.match(elements.questionSectionsStatus.textContent, /Restart it with the updated code/);
+});
+
+test('case tasks share a navigator entry and keep ordinary question indices', () => {
+  const ctx = browserScripts('js/student/exam/runner.js');
+  const questions = [
+    { id: 'short' },
+    { id: 'table', options: { __caseId: 'case', __sectionStart: 'B' } },
+    { id: 'grid', options: { __caseId: 'case' } },
+    { id: 'choice', options: { __caseId: 'case' } },
+    { id: 'next', options: { __caseId: 'other' } }
+  ];
+  const rows = {};
+  Object.assign(ctx, {
+    activeExam: { questions }, currentQ: 2, answers: {}, flaggedQuestions: new Set(),
+    document: { getElementById: () => rows }
+  });
+  ctx.renderQuestionNavigatorRows();
+  assert.equal((rows.innerHTML.match(/class="q-nav-btn/g) || []).length, 3);
+  assert.match(rows.innerHTML, /Question 2, current/);
+  assert.match(rows.innerHTML, /Section B/);
+  assert.match(rows.innerHTML, /jumpFromNavigator\(4\)/);
+});
+
+test('moving the first case task keeps background and reference tables at the case start', () => {
+  const ctx = browserScripts('js/admin/question-bank/draft-editor.js');
+  const tasks = [
+    { text: 'Fill the table', options: {
+      __caseId: 'case', __caseTitle: 'Trial balance', __caseBackground: 'Read the figures.',
+      __sectionStart: 'B', __contentTables: [{ id: 'reference' }, { id: 'answers', answerCells: [{ row: 0 }] }]
+    } },
+    { text: 'Pick a choice', options: { __caseId: 'case' } }
+  ];
+  let rendered;
+  Object.assign(ctx, {
+    questionDraftIds: ['first', 'second'],
+    document: { getElementById: () => null },
+    collectQuestionDraftValues: () => tasks,
+    renderQuestionDrafts: values => { rendered = values; }
+  });
+  ctx.showQuestionDraft('first');
+  ctx.moveCaseTask(1);
+  assert.equal(rendered[0].text, 'Pick a choice');
+  assert.equal(rendered[0].options.__caseTitle, 'Trial balance');
+  assert.equal(rendered[0].options.__sectionStart, 'B');
+  assert.equal(rendered[0].options.__contentTables[0].id, 'reference');
+  assert.equal(rendered[1].options.__caseTitle, undefined);
+  assert.equal(rendered[1].options.__contentTables[0].id, 'answers');
+});
+
+test('classification editor starts with one statement and retains legacy True/False editing', () => {
+  const ctx = browserScripts('js/admin/question-bank/question-data.js', 'js/admin/question-bank/editor-templates.js', 'js/admin/question-bank/editor-controls.js');
+  ctx.questionDraftIds = ['draft'];
+  const grid = ctx.matrixAnswerTemplate('draft', { options: { __caseId: 'case' } });
+  assert.equal(grid, ctx.matrixAnswerTemplate('draft'));
+  assert.match(grid, /<table class="matrix-editor-table"/);
+  assert.match(grid, /aria-label="Answer column 1"[^>]+value="Yes"/);
+  assert.equal((grid.match(/class="matrix-row-item"/g) || []).length, 1);
+  assert.doesNotMatch(ctx.questionDraftTemplate('draft', 1), /<option value="true_false"/);
+  assert.match(ctx.questionDraftTemplate('draft', 1, { type: 'true_false' }), /<option value="true_false" selected>/);
+});
+
+test('converting a blank question creates Task 1 without an extra task', () => {
+  const ctx = browserScripts('js/admin/question-bank/draft-editor.js');
+  const original = { text: '', imageData: '', options: {} };
+  let rendered;
+  Object.assign(ctx, {
+    crypto: { getRandomValues: array => array.fill(5) },
+    questionDraftIds: ['draft'],
+    collectQuestionDraftValues: () => [original],
+    renderQuestionDrafts: values => { rendered = values; },
+    document: { getElementById: () => ({ focus() {} }) }
+  });
+  ctx.startQuestionCase();
+  assert.equal(rendered.length, 1);
+  assert.equal(rendered[0].options.__caseTitle, '');
+  assert.match(rendered[0].options.__caseId, /^[a-f0-9]{32}$/);
+});
+
+test('text below tables is available before the first table is added', () => {
+  const ctx = browserScripts('js/admin/question-bank/question-data.js', 'js/admin/question-bank/editor-templates.js', 'js/admin/question-bank/draft-editor.js');
+  const html = ctx.questionContentTablesTemplate('draft');
+  assert.match(html, /Add table<\/button>[\s\S]*id="tablesFollowUp_draft"[\s\S]*<dialog/);
+  const fields = { qType_draft: { value: 'written' }, tablesFollowUp_draft: { value: 'Use the figures above.' } };
+  ctx.document = { getElementById: id => fields[id], querySelectorAll: () => [] };
+  assert.equal(ctx.getDraftQuestionData('draft', 0, { allowPartial: true }).options.__tablesFollowUpText, 'Use the figures above.');
 });

@@ -15,22 +15,23 @@ function boldQuestionSelection(draftId) {
 }
 
 function questionImageUploadTemplate(draftId, field, label, value='') {
-  const options = typeof arguments[4] === 'object' ? arguments[4] : {};
   const inputId = `${field}_${draftId}`;
   const fileId = `${field}File_${draftId}`;
   const hasImage = Boolean(value);
-  const compactClass = options.compact ? 'question-image-editor compact-upload' : 'question-image-editor';
-  return `<div class="input-group ${compactClass}">
-    <label class="input-label">${label}</label>
+  return `<div class="question-image-editor">
     <input type="hidden" id="${inputId}" value="${escapeAttr(value)}">
     <input class="is-hidden" type="file" accept="image/png,image/jpeg,image/webp" id="${fileId}" onchange="handleQuestionImageFile('${draftId}','${field}',this.files && this.files[0])">
-    <div class="question-dropzone ${hasImage ? 'has-image' : ''}" onclick="document.getElementById('${fileId}').click()" ondragover="event.preventDefault();this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="handleQuestionImageDrop(event,'${draftId}','${field}')">
-      <div class="question-upload-icon" aria-hidden="true">+</div>
-      <div>
-        <div class="question-dropzone-copy">${hasImage ? 'Replace photo' : 'Select photo'}</div>
-        <div class="question-dropzone-sub">PNG, JPG, WEBP. Use for tables and diagrams.</div>
-      </div>
-    </div>
+    <button class="question-dropzone ${hasImage ? 'has-image' : ''}" type="button" id="${field}Choose_${draftId}"
+      onclick="document.getElementById('${fileId}').click()"
+      ondragover="event.preventDefault();this.classList.add('drag-over')"
+      ondragleave="this.classList.remove('drag-over')"
+      ondrop="handleQuestionImageDrop(event,'${draftId}','${field}')">
+      <span class="question-upload-icon" aria-hidden="true">+</span>
+      <span>
+        <span class="question-dropzone-copy">${hasImage ? 'Replace photo' : 'Select photo'}</span>
+        <span class="question-dropzone-sub">Drop a PNG, JPG, or WEBP here.</span>
+      </span>
+    </button>
     <div class="question-image-preview" id="${field}Preview_${draftId}" style="${hasImage ? '' : 'display:none'}">
       ${hasImage ? `<img src="${escapeAttr(value)}" alt="${escapeHTML(label)}">` : ''}
       <button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="clearQuestionImage('${draftId}','${field}')">Remove image</button>
@@ -88,6 +89,11 @@ function setQuestionImage(draftId, field, dataUrl) {
   const input = document.getElementById(`${field}_${draftId}`);
   const preview = document.getElementById(`${field}Preview_${draftId}`);
   if (input) input.value = dataUrl;
+  const choose = document.getElementById(`${field}Choose_${draftId}`);
+  if (choose) {
+    choose.querySelector('.question-dropzone-copy').textContent = dataUrl ? 'Replace photo' : 'Select photo';
+    choose.classList.toggle('has-image', Boolean(dataUrl));
+  }
   if (preview) {
     preview.style.display = dataUrl ? 'flex' : 'none';
     preview.innerHTML = dataUrl

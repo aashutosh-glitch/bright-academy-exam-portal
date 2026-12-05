@@ -79,6 +79,7 @@ async function openAttemptReview(examId, attemptId) {
       ${questionImageHTML}
       ${tableFollowUpHTML(q.options?.__imageFollowUpText)}
       ${questionContentTablesHTML(q, studentKeys)}
+      ${tableFollowUpHTML(q.options?.__tablesFollowUpText)}
       <div class="answer-review-options">${optionsHTML}</div>
       ${remarkHTML}
     </div>`;

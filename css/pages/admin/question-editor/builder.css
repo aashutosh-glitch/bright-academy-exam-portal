@@ -103,10 +103,6 @@
   transition: width .15s ease;
 }
 
-:root[data-theme="dark"] .question-marks-progress span {
-  background: #ff7779;
-}
-
 .question-marks-summary.is-over-budget .question-marks-remaining strong {
   color: var(--red-600);
 }
@@ -115,12 +111,16 @@
   color: #ff7779;
 }
 
+#questionModal {
+  padding: 10px;
+}
+
 .question-builder-modal {
   display: flex;
   flex-direction: column;
-  max-width: min(1440px, calc(100vw - 32px));
-  max-height: min(96vh, 1080px);
-  max-height: min(96dvh, 1080px);
+  width: min(94vw, 1380px);
+  max-width: 100%;
+  max-height: calc(100dvh - 20px);
   overflow: hidden;
 }
 

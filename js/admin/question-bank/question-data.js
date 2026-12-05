@@ -52,16 +52,15 @@ function correctAnswerSummary(question) {
 function matrixRows(options={}) {
   const rows = Array.isArray(options.rows) ? options.rows : [];
   return rows.length ? rows : [
-    { id: 'r1', text: '' },
-    { id: 'r2', text: '' }
+    { id: 'r1', text: '' }
   ];
 }
 
 function matrixColumns(options={}) {
   const columns = Array.isArray(options.columns) ? options.columns : [];
   return columns.length ? columns : [
-    { id: 'c1', label: 'True' },
-    { id: 'c2', label: 'False' }
+    { id: 'c1', label: 'Yes' },
+    { id: 'c2', label: 'No' }
   ];
 }
 
@@ -79,6 +78,7 @@ function questionContentTables(questionOrOptions={}) {
   return tables
     .map((table, index) => ({
       id: table.id || `table${index + 1}`,
+      reference: table.reference ?? (Object.hasOwn(source, '__caseTitle') && !table.answerCells?.length),
       caption: String(table.caption || ''),
       followUpText: String(table.followUpText || ''),
       columns: Array.isArray(table.columns) && table.columns.length ? table.columns.map(column => String(column || '')) : ['Particulars', 'Amount'],

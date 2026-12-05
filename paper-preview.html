@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="css/common/utilities/helpers.css?v=e19b3826f54d">
 <link rel="stylesheet" href="css/common/components/matrix.css?v=707cb1d1e9fd">
 <link rel="stylesheet" href="css/pages/student/exam-topbar.css?v=00b2b9aa853d">
-<link rel="stylesheet" href="css/pages/student/exam-workspace.css?v=5e70a002938a">
+<link rel="stylesheet" href="css/pages/student/exam-workspace.css?v=4cb7bdd27ae6">
 <link rel="stylesheet" href="css/pages/student/exam-navigation.css?v=d16649768d80">
 <link rel="stylesheet" href="css/pages/student/exam-questions.css?v=f2a7adf9bb9a">
 <link rel="stylesheet" href="css/pages/student/exam-entry.css?v=01c43e7c31ad">
@@ -73,6 +73,8 @@
 
     <div class="exam-body">
       <div class="exam-question-area">
+        <section class="exam-case-background is-hidden" id="examCaseBackground" aria-label="Case background"></section>
+        <nav class="exam-case-tasks is-hidden" id="examCaseTasks" aria-label="Case tasks"></nav>
         <h2 id="questionBackground" class="question-background-heading is-hidden">Background</h2>
         <div class="question-text" id="questionText">Loading…</div>
         <div class="question-image-wrap is-hidden" id="questionImageWrap"></div>
@@ -104,8 +106,8 @@
   <button class="btn btn-outline btn-sm" type="button" onclick="closeQuestionNavigator()">Close navigator</button>
 </nav>
 <link rel="stylesheet" href="css/pages/student/paper-preview.css?v=20261204">
-<script defer src="js/shared/portal-format.js?v=20261204-exam-sections"></script>
-<script defer src="js/student/exam/runner.js?v=20261204-visible-sections"></script>
+<script defer src="js/shared/portal-format.js?v=20261204-case-workspace"></script>
+<script defer src="js/student/exam/runner.js?v=20261205-visible-table-text"></script>
 <script defer src="js/student/exam/paper-preview.js?v=20261204"></script>
 </body>
 </html>

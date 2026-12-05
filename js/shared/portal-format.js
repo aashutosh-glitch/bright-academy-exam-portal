@@ -46,6 +46,20 @@ function matrixQuestionHTML(question, selected=[]) {
   </div>`;
 }
 
+function examQuestionGroups(questions) {
+  const groups = [];
+  questions.forEach((question, index) => {
+    const caseId = question.options?.__caseId;
+    const previous = groups.at(-1);
+    if (caseId && previous?.caseId === caseId) {
+      previous.end = index;
+      return;
+    }
+    groups.push({ caseId, start: index, end: index });
+  });
+  return groups;
+}
+
 function examSectionAt(questions, index) {
   for (let i = index; i >= 0; i--) {
     const section = questions[i]?.options?.__sectionStart;

@@ -8,8 +8,12 @@ function openQuestionModal(preselectedExamId, sectionStart) {
   populateExamDropdowns();
   document.getElementById('qExamAssign').value = examId;
   document.getElementById('qExamContext').innerHTML = `<strong>${exam.title}</strong><span>${exam.subject} · ${exam.status}</span>`;
-  document.getElementById('addQuestionDraftBtn').style.display = 'inline-flex';
   document.getElementById('saveQuestionBtn').textContent = 'Save Question';
+  const section = document.getElementById('qAuthorSection');
+  section.value = sectionStart || (exam.questions?.some(question => question.options?.__sectionStart === 'B') ? 'B' : 'A');
+  document.getElementById('questionAuthorSection').hidden = false;
+  section.onchange = () => renderQuestionDrafts(collectQuestionDraftValues({ allowPartial: true }));
+  editedCaseTasks = new Map();
   renderQuestionDrafts(sectionStart === 'B' ? [{ options: { __sectionStart: 'B' } }] : []);
   document.getElementById('questionModal').style.display = 'flex';
   setTimeout(()=>focusField(questionDraftIds[0] ? `qText_${questionDraftIds[0]}` : ''), 50);
@@ -21,16 +25,21 @@ function openEditQuestion(examId, qId) {
   const q = exam.questions.find(q=>q.id===qId);
   if (!q) return;
 
-  questionDraftIds = [`draft${++questionDraftCounter}`];
-  document.getElementById('qModalTitle').textContent = 'Edit Question';
+  const caseId = q.options?.__caseId;
+  const tasks = caseId ? exam.questions.filter(question => question.options?.__caseId === caseId) : [q];
+  questionDraftIds = tasks.map(() => `draft${++questionDraftCounter}`);
+  editedCaseTasks = caseId ? new Map(tasks.map((task, index) => [questionDraftIds[index], { id: task.id, updatedAt: task.updatedAt }])) : new Map();
+  activeQuestionDraftId = questionDraftIds[tasks.indexOf(q)];
+  document.getElementById('questionAuthorSection').hidden = true;
+  document.getElementById('qAuthorSection').value = examSectionAt(exam.questions, exam.questions.indexOf(q)) || 'A';
+  document.getElementById('qModalTitle').textContent = caseId ? 'Edit case' : 'Edit Question';
   document.getElementById('editQuestionId').value = qId;
 
   populateExamDropdowns();
   document.getElementById('qExamAssign').value = examId;
   document.getElementById('qExamContext').innerHTML = `<strong>${exam.title}</strong><span>${exam.subject} · ${exam.status}</span>`;
-  document.getElementById('addQuestionDraftBtn').style.display = 'none';
   document.getElementById('saveQuestionBtn').textContent = 'Save Question';
-  renderQuestionDrafts([q]);
+  renderQuestionDrafts(tasks);
   document.getElementById('questionModal').style.display = 'flex';
   setTimeout(()=>focusField(`qText_${questionDraftIds[0]}`), 50);
 }
@@ -64,27 +73,40 @@ async function saveQuestion() {
     }
     const baseOrder = Number(exam.questionCount || exam.questions?.length || 0);
     let savedCount = 0;
-    for (const [index, question] of draftQuestions.entries()) {
+    const isCase = Boolean(draftQuestions[0].options.__caseId);
+    const section = document.getElementById('qAuthorSection').value;
+    if (isCase) {
+      const savedTasks = editId ? questionDraftIds.map(id => editedCaseTasks.get(id) || null) : undefined;
+      const result = await window.BrightAPI.saveCaseQuestions(examId, draftQuestions, { savedTasks, section });
+      for (const question of result.questions) upsertQuestionLocal(examId, question);
+      savedCount = result.questions.length;
+    }
+    for (const [index, question] of (isCase ? [] : draftQuestions).entries()) {
       const result = await window.BrightAPI.saveQuestion({
         examId,
         questionId: editId || undefined,
         question: {
           ...question,
-          sortOrder: editId ? undefined : baseOrder + index
+          sortOrder: editId ? undefined : baseOrder + index,
+          authorSection: editId ? undefined : section
         }
       });
       const savedQuestion = upsertQuestionLocal(examId, result.question);
       addAuditEntry(editId ? 'QUESTION_UPDATED' : 'QUESTION_CREATED', savedQuestion.id);
       savedCount++;
     }
-    await syncExamsFromApiIfReady();
-    await loadExamQuestions(examId);
     closeModal('questionModal');
     qFilter = examId;
-    refreshAll();
-    showToast(editId
+    showToast(isCase ? 'Case saved.' : editId
       ? 'Question updated.'
       : `${savedCount} question${savedCount!==1?'s':''} added to "${exam.title}".`, 'success');
+    try {
+      await syncExamsFromApiIfReady();
+      await loadExamQuestions(examId, { force: true });
+      refreshAll();
+    } catch {
+      showToast('Saved successfully. Refresh the Question Bank to see the changes.', 'error');
+    }
   } catch(e) {
     showToast(e.message || 'Could not save question.', 'error');
   } finally {

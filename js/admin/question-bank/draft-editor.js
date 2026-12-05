@@ -2,11 +2,22 @@ function questionDraftNumberOffset() {
   const examId = document.getElementById('qExamAssign')?.value;
   const exam = getExams().find(item => item.id === examId);
   const editId = document.getElementById('editQuestionId')?.value;
-  if (editId) return Math.max(0, exam?.questions?.findIndex(question => question.id === editId) ?? -1);
+  const questions = exam?.questions || [];
+  const section = document.getElementById('qAuthorSection')?.value;
+  const startsB = questions.findIndex(question => question.options?.__sectionStart === 'B');
+  if (!editId && section === 'A' && startsB >= 0) return examQuestionGroups(questions.slice(0, startsB)).length;
+  if (questions.some(question => question.options?.__caseId)) {
+    const groups = examQuestionGroups(questions);
+    if (!editId) return groups.length;
+    const index = questions.findIndex(question => question.id === editId);
+    return Math.max(0, groups.findIndex(group => index >= group.start && index <= group.end));
+  }
+  if (editId) return Math.max(0, questions.findIndex(question => question.id === editId));
   return Number(exam?.questionCount ?? exam?.questions?.length ?? 0);
 }
 
 let activeQuestionDraftId;
+let editedCaseTasks = new Map();
 
 function showQuestionDraft(draftId, focus = false) {
   const index = questionDraftIds.indexOf(draftId);
@@ -22,11 +33,38 @@ function showQuestionDraft(draftId, focus = false) {
     for (const [position, option] of Array.from(jump.options || []).entries()) {
       const text = document.getElementById(`qText_${option.value}`)?.value.trim().replace(/\s+/g, ' ');
       const snippet = text && (text.length > 36 ? `${text.slice(0, 36)}…` : text);
-      option.textContent = `Question ${offset + position + 1} · ${snippet || 'Draft'}`;
+      const isCaseTask = Boolean(document.getElementById(`qCaseId_${option.value}`)?.value);
+      const label = isCaseTask ? `Task ${position + 1}` : `Question ${offset + position + 1}`;
+      const type = document.getElementById(`qType_${option.value}`);
+      const marks = document.getElementById(`qCalculatedMarks_${option.value}`);
+      const value = marks && !marks.hidden ? marks.value : document.getElementById(`qPoints_${option.value}`)?.value;
+      option.textContent = isCaseTask
+        ? `${label} · ${type.selectedOptions[0].textContent} · ${value || '0'} mark${Number(value) === 1 ? '' : 's'}`
+        : `${label} · ${snippet || 'Draft'}`;
     }
     jump.value = draftId;
     document.getElementById('questionDraftPrevious').disabled = index === 0;
     document.getElementById('questionDraftNext').disabled = index === questionDraftIds.length - 1;
+  }
+  const preview = document.getElementById('previewQuestionDraft');
+  const previewCase = document.getElementById('previewCaseDraft');
+  const isCase = Boolean(document.getElementById(`qCaseId_${draftId}`)?.value);
+  if (preview) preview.textContent = isCase ? 'Preview task' : 'Preview';
+  if (previewCase) previewCase.hidden = !isCase;
+  const editing = Boolean(document.getElementById('editQuestionId')?.value);
+  const taskActions = document.getElementById('questionTaskActions');
+  if (taskActions) {
+    taskActions.hidden = editing && !isCase;
+    document.getElementById('questionTaskActionsHint').hidden = isCase;
+    document.getElementById('convertQuestionBtn').onclick = isCase ? () => addQuestionDraft() : startQuestionCase;
+  }
+  const add = document.getElementById('addQuestionDraftBtn');
+  if (add) add.hidden = isCase || editing;
+  const caseActions = document.getElementById('caseDraftActions');
+  if (caseActions) {
+    caseActions.hidden = !isCase;
+    document.getElementById('caseTaskEarlier').disabled = index === 0;
+    document.getElementById('caseTaskLater').disabled = index === questionDraftIds.length - 1;
   }
   if (focus) {
     const body = document.querySelector('#questionModal .modal-body');
@@ -47,8 +85,17 @@ function renderQuestionDrafts(questions=[]) {
     const field = document.getElementById(`optionPaste_${draftId}`);
     return field && { value: field.value, open: field.closest('details').open };
   });
+  const inactivePanels = questionDraftIds.flatMap(draftId => {
+    if (!document.getElementById(`qCaseId_${draftId}`)?.value) return [];
+    return ['answerOptionsUI', 'trueFalseKeyUI', 'numericKeyUI', 'matrixKeyUI', 'scenarioKeyUI']
+      .map(prefix => document.getElementById(`${prefix}_${draftId}`))
+      .filter(panel => panel?.style.display === 'none');
+  });
   const offset = questionDraftNumberOffset();
   list.innerHTML = questionDraftIds.map((draftId, index) => questionDraftTemplate(draftId, offset + index + 1, questions[index] || {})).join('');
+  for (const panel of inactivePanels) document.getElementById(panel.id)?.replaceWith(panel);
+  const background = list.querySelector?.('.question-case-background');
+  if (background) list.prepend(background);
   questionDraftIds.forEach((draftId, index) => {
     const savedPaste = pasteDrafts[index];
     if (savedPaste) {
@@ -66,13 +113,14 @@ function renderQuestionDrafts(questions=[]) {
   const editId = document.getElementById('editQuestionId')?.value;
   const jump = document.getElementById('questionDraftJump');
   if (jump) {
+    const isCase = Boolean(questions[0]?.options?.__caseId);
     jump.innerHTML = questionDraftIds.map((id, index) =>
-      `<option value="${id}">Question ${offset + index + 1} · ${index + 1} of ${questionDraftIds.length} drafts</option>`
+      `<option value="${id}">${isCase ? `Task ${index + 1}` : `Question ${offset + index + 1} · ${index + 1} of ${questionDraftIds.length} drafts`}</option>`
     ).join('');
-    document.getElementById('questionDraftNavigation').hidden = Boolean(editId);
+    document.getElementById('questionDraftNavigation').hidden = Boolean(editId) && !isCase;
   }
   showQuestionDraft(questionDraftIds.includes(activeQuestionDraftId) ? activeQuestionDraftId : questionDraftIds[0]);
-  if (saveBtn) saveBtn.textContent = editId || questionDraftIds.length === 1 ? 'Save Question' : 'Save Questions';
+  if (saveBtn) saveBtn.textContent = questions[0]?.options?.__caseId ? 'Save case' : editId || questionDraftIds.length === 1 ? 'Save Question' : 'Save Questions';
   updateQuestionMarksSummary();
 }
 
@@ -111,6 +159,10 @@ function updateQuestionMarksSummary() {
     if (calculatedMarks) calculatedMarks.value = formatMarks(points);
     return sum + points;
   }, 0);
+  const caseMarks = document.getElementById('caseDraftMarks');
+  if (caseMarks && questionDraftIds[0] && document.getElementById(`qCaseId_${questionDraftIds[0]}`)?.value) {
+    caseMarks.textContent = `Case total · ${formatMarks(drafts)} marks`;
+  }
   const assigned = existing - editedPoints + drafts;
   const remaining = total - assigned;
   const summary = document.getElementById('questionMarksSummary');
@@ -122,19 +174,118 @@ function updateQuestionMarksSummary() {
   progress.setAttribute('aria-valuemax', String(total));
   progress.setAttribute('aria-valuenow', String(Math.max(0, Math.min(total, assigned))));
   summary.classList.toggle('is-over-budget', remaining < 0);
+  if (caseMarks && !document.getElementById('caseDraftActions')?.hidden) showQuestionDraft(activeQuestionDraftId);
+}
+
+function startQuestionCase() {
+  const tasks = collectQuestionDraftValues({ allowPartial: true });
+  if (!tasks.length || tasks[0].options.__caseId) return;
+  if (tasks.length > 30) {
+    showToast('A case supports up to 30 tasks.', 'error');
+    return;
+  }
+  const first = tasks[0];
+  const tables = first.options.__contentTables || [];
+  const referenceTables = tables.filter(table => !table.answerCells?.length);
+  const convert = mode => {
+    const caseId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+    for (const task of tasks) task.options.__caseId = caseId;
+    first.options.__caseTitle = '';
+    first.options.__caseBackground = '';
+    if (mode === 'background') {
+      first.options.__caseBackground = first.text;
+      first.options.__caseImage = first.imageData;
+      first.options.__caseImageFollowUp = first.options.__imageFollowUpText;
+      first.options.__contentTables = tables.map(table => ({ ...table, reference: referenceTables.includes(table) }));
+      first.text = '';
+      first.imageData = '';
+      delete first.options.__imageFollowUpText;
+    }
+    document.getElementById('qModalTitle').textContent = 'Create case';
+    activeQuestionDraftId = questionDraftIds[0];
+    renderQuestionDrafts(tasks);
+    document.getElementById(`qType_${activeQuestionDraftId}`)?.focus();
+  };
+  if (!first.text && !first.imageData && !referenceTables.length) {
+    convert('task');
+    return;
+  }
+  const dialog = document.getElementById('convertQuestionDialog');
+  dialog.returnValue = '';
+  dialog.addEventListener('close', () => {
+    if (['task', 'background'].includes(dialog.returnValue)) convert(dialog.returnValue);
+  }, { once: true });
+  dialog.showModal();
 }
 
 function addQuestionDraft(question={}) {
-  const draftId = `draft${++questionDraftCounter}`;
   const values = collectQuestionDraftValues({ allowPartial:true });
+  if (values[0]?.options.__caseId && values.length >= 30) {
+    showToast('A case supports up to 30 tasks.', 'error');
+    return;
+  }
+  const draftId = `draft${++questionDraftCounter}`;
   questionDraftIds.push(draftId);
   activeQuestionDraftId = draftId;
-  renderQuestionDrafts([...values, question]);
+  const caseId = values[0]?.options.__caseId;
+  renderQuestionDrafts([...values, caseId ? { ...question, options: { ...question.options, __caseId: caseId } } : question]);
   showQuestionDraft(draftId, true);
+  if (caseId) document.getElementById(`qType_${draftId}`)?.focus();
+}
+
+function moveCaseTask(direction) {
+  const index = questionDraftIds.indexOf(activeQuestionDraftId);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= questionDraftIds.length) return;
+  const tasks = collectQuestionDraftValues({ allowPartial: true });
+  const first = tasks[0].options;
+  const { __caseTitle, __caseBackground, __caseImage, __caseImageFollowUp, __sectionStart } = first;
+  if (!first.__caseId) return;
+  const references = (first.__contentTables || []).filter(table => table.reference ?? !table.answerCells?.length);
+  if (target === 0 || index === 0) {
+    first.__contentTables = (first.__contentTables || []).filter(table => !(table.reference ?? !table.answerCells?.length));
+    delete first.__caseTitle;
+    delete first.__caseBackground;
+    delete first.__caseImage;
+    delete first.__caseImageFollowUp;
+    delete first.__sectionStart;
+  }
+  [tasks[index], tasks[target]] = [tasks[target], tasks[index]];
+  [questionDraftIds[index], questionDraftIds[target]] = [questionDraftIds[target], questionDraftIds[index]];
+  if (target === 0 || index === 0) {
+    const newFirst = tasks[0].options;
+    // Reference tables belong to the case, so they follow its background.
+    const tables = newFirst.__contentTables || [];
+    const tableIds = new Set(tables.map(table => table.id));
+    const uniqueReferences = references.map(table => {
+      let id = table.id;
+      while (tableIds.has(id)) id += '_ref';
+      tableIds.add(id);
+      return { ...table, id };
+    });
+    Object.assign(newFirst, {
+      __caseTitle, __caseBackground, __caseImage, __caseImageFollowUp,
+      ...(__sectionStart ? { __sectionStart } : {}),
+      __contentTables: [...uniqueReferences, ...tables]
+    });
+  }
+  renderQuestionDrafts(tasks);
+}
+
+function duplicateCaseTask() {
+  const index = questionDraftIds.indexOf(activeQuestionDraftId);
+  if (index < 0) return;
+  const task = getDraftQuestionData(activeQuestionDraftId, index, { allowPartial: true });
+  if (!task.options.__caseId) return;
+  const { __caseTitle, __caseBackground, __caseImage, __caseImageFollowUp, __sectionStart, ...options } = task.options;
+  if (__caseTitle !== undefined && options.__contentTables) {
+    options.__contentTables = options.__contentTables.filter(table => !(table.reference ?? !table.answerCells?.length));
+  }
+  addQuestionDraft({ ...task, options });
 }
 
 function removeQuestionDraft(draftId) {
-  if (questionDraftIds.length <= 1) return;
+  if (questionDraftIds.length <= 1 || editedCaseTasks.has(draftId)) return;
   const values = collectQuestionDraftValues({ allowPartial:true });
   const removeIndex = questionDraftIds.indexOf(draftId);
   questionDraftIds = questionDraftIds.filter(id => id !== draftId);
@@ -184,12 +335,20 @@ function addMatrixRow(draftId) {
   const rowId = `r${rowsEl.children.length + 1}_${Math.floor(Math.random() * 10000)}`;
   const columns = Array.from(document.querySelectorAll(`#matrixColumns_${draftId} .matrix-column-input`)).map(input => ({ id: input.dataset.columnId, label: input.value.trim() }));
   rowsEl.insertAdjacentHTML('beforeend', matrixRowTemplate(draftId, { id: rowId, text: '' }, rowsEl.children.length, columns, ''));
+  document.getElementById(`matrixRowText_${draftId}_${rowId}`)?.focus();
 }
 
 function removeMatrixRow(draftId, rowId) {
   const rowsEl = document.getElementById(`matrixRows_${draftId}`);
   const rowEl = Array.from(rowsEl?.children || []).find(child => child.dataset.rowId === rowId);
-  if (rowEl && rowsEl.children.length > 1) rowEl.remove();
+  if (!rowEl || rowsEl.children.length <= 1) return;
+  const focusRow = rowEl.nextElementSibling || rowEl.previousElementSibling;
+  rowEl.remove();
+  Array.from(rowsEl.children).forEach((row, index) => {
+    row.querySelector('.matrix-statement-input').setAttribute('aria-label', `Statement ${index + 1}`);
+    row.querySelector('.matrix-remove-statement').setAttribute('aria-label', `Remove statement ${index + 1}`);
+  });
+  focusRow?.querySelector('.matrix-statement-input')?.focus();
 }
 
 function addMatrixColumn(draftId) {
@@ -294,9 +453,10 @@ function collectContentTablesFromDraft(draftId, opts={}) {
       indent: cell.dataset.indent === 'true'
     }] : []);
     return {
+      ...(card.dataset.referenceTable !== undefined ? { reference: true } : { reference: false }),
       id: card.dataset.tableId || `table${tableIndex + 1}_${Math.floor(Math.random() * 10000)}`,
       caption: card.querySelector('.content-table-caption')?.value.trim() || '',
-      followUpText: card.querySelector('.content-table-follow-up-input')?.value.trim() || '',
+      followUpText: document.getElementById?.(`tableFollowUp_${draftId}_${tableIndex}`)?.value.trim() || '',
       columns,
       rows,
       answerCells,
@@ -320,11 +480,13 @@ function renderContentTablesForDraft(draftId, tables) {
   for (const card of list.children) card.hidden = Number(card.dataset.tableIndex) !== activeIndex;
   if (!dialog.open) {
     document.getElementById(`tableSummaries_${draftId}`).innerHTML = contentTableSummaries(draftId, tables);
+    const references = document.getElementById(`referenceTables_${draftId}`);
+    if (references) references.innerHTML = contentTableSummaries(draftId, tables, true);
   }
   updateCorrectKeyUI(draftId);
 }
 
-function openContentTableEditor(draftId, tableIndex, create = false) {
+function openContentTableEditor(draftId, tableIndex, create = false, reference = false) {
   const dialog = document.getElementById(`tableEditor_${draftId}`);
   if (!dialog || dialog.open) return;
   const original = collectContentTablesFromDraft(draftId, { allowEmpty: true });
@@ -335,6 +497,7 @@ function openContentTableEditor(draftId, tableIndex, create = false) {
   const fallback = opener?.dataset.editTable !== undefined ? `[data-edit-table="${tableIndex}"]` : '[data-add-table]';
   const tables = create ? [...original, {
     id: `table${original.length + 1}_${Math.floor(Math.random() * 10000)}`,
+    reference,
     columns: ['Particulars', 'Amount'],
     rows: [['', '']]
   }] : original;
@@ -354,16 +517,9 @@ function openContentTableEditor(draftId, tableIndex, create = false) {
   contentTableCard(draftId, tableIndex)?.querySelector('.content-table-caption')?.focus();
 }
 
-function addContentTable(draftId) {
+function addContentTable(draftId, reference = false) {
   const count = document.getElementById(`contentTables_${draftId}`)?.children.length || 0;
-  openContentTableEditor(draftId, count, true);
-}
-
-function editResponseTable(draftId) {
-  const tables = collectContentTablesFromDraft(draftId, { allowEmpty: true });
-  if (!tables.length) return addContentTable(draftId);
-  const index = tables.findIndex(table => table.answerCells.length > 0);
-  openContentTableEditor(draftId, Math.max(0, index));
+  openContentTableEditor(draftId, count, true, reference);
 }
 
 function removeContentTable(draftId, tableIndex) {
@@ -424,10 +580,25 @@ function getDraftQuestionData(draftId, index, opts={}) {
   const type = useTableAnswers(draftId) ? 'table' : normalizeQuestionType(document.getElementById(`qType_${draftId}`)?.value || 'single');
   const contentTables = collectContentTablesFromDraft(draftId);
   const imageFollowUpText = document.getElementById(`imageFollowUp_${draftId}`)?.value.trim() || '';
+  const tablesFollowUpText = document.getElementById(`tablesFollowUp_${draftId}`)?.value.trim() || '';
   const sectionStart = document.getElementById(`qSection_${draftId}`)?.value;
+  const caseId = document.getElementById(`qCaseId_${draftId}`)?.value;
+  const caseTitle = document.getElementById(`qCaseTitle_${draftId}`);
+  const caseBackground = document.getElementById(`qCaseBackground_${draftId}`);
+  if (caseTitle && !opts.allowPartial && !caseTitle.value.trim()) throw new Error('Enter a title for the Section B case.');
   const withQuestionContent = options => ({
-    ...attachContentTables(options, contentTables, imageFollowUpText),
-    ...(sectionStart ? { __sectionStart: sectionStart } : {})
+    ...attachContentTables(options, caseId && type !== 'table' && !opts.allowPartial
+      ? contentTables.map(table => ({ ...table, answerCells: [] }))
+      : contentTables, imageFollowUpText),
+    ...(tablesFollowUpText ? { __tablesFollowUpText: tablesFollowUpText } : {}),
+    ...(sectionStart ? { __sectionStart: sectionStart } : {}),
+    ...(caseId ? { __caseId: caseId } : {}),
+    ...(caseTitle ? {
+      __caseTitle: caseTitle.value.trim(),
+      __caseBackground: caseBackground.value.trim(),
+      __caseImage: document.getElementById(`caseImage_${draftId}`)?.value || '',
+      __caseImageFollowUp: document.getElementById(`caseImageFollowUp_${draftId}`)?.value.trim() || ''
+    } : {})
   });
   const points = type === 'table'
     ? tableAnswerPoints(contentTables)
@@ -508,7 +679,10 @@ function getDraftQuestionData(draftId, index, opts={}) {
 
   const label = `Question ${questionDraftNumberOffset() + index + 1}`;
   if (text.length < 3 && !imageData && !(type === 'table' && contentTables.length > 0)) throw new Error(`${label}: enter question text, add a question photo, or add table content.`);
-  if (type !== 'table' && (!Number.isInteger(points) || points < 1 || points > 100)) throw new Error(`${label}: marks must be a whole number from 1 to 100.`);
+  if (type !== 'table' && caseId && (!Number.isFinite(points) || Number(points.toFixed(2)) !== points || points < 0.01 || points > 100)) {
+    throw new Error(`${label}: task marks must be from 0.01 to 100 with at most two decimal places.`);
+  }
+  if (type !== 'table' && !caseId && (!Number.isInteger(points) || points < 1 || points > 100)) throw new Error(`${label}: marks must be a whole number from 1 to 100.`);
   if (type === 'table' && (!Number.isFinite(points) || points < 0.01 || points > 100)) throw new Error(`${label}: table answer marks must total from 0.01 to 100.`);
 
   if (type === 'table') {
@@ -595,28 +769,47 @@ function collectQuestionDraftValues(opts={}) {
 }
 
 
-function previewActiveQuestionDraft() {
+function previewActiveQuestionDraft(wholeCase = false) {
   try {
     const index = questionDraftIds.indexOf(activeQuestionDraftId);
     if (index < 0) return;
-    const { text, type, imageData, points, options } = getDraftQuestionData(activeQuestionDraftId, index, { allowPartial: true });
-    const previewOptions = ['single', 'multi'].includes(type) ? answerOptionEntries(options) : {};
-    if (options.__optionLabelStyle === 'roman') previewOptions.__optionLabelStyle = 'roman';
-    if (options.__imageFollowUpText) previewOptions.__imageFollowUpText = options.__imageFollowUpText;
-    if (options.__sectionStart) previewOptions.__sectionStart = options.__sectionStart;
-    if (type === 'matrix') Object.assign(previewOptions, { rows: options.rows, columns: options.columns });
-    if (type === 'scenario') {
-      previewOptions.parts = options.parts.map(({ id, prompt, responseType, points }) => ({ id, prompt, responseType, points }));
-    }
-    if (options.__contentTables) {
-      previewOptions.__contentTables = options.__contentTables.map(({ answerCells, ...table }) => ({
-        ...table,
-        answerCells: answerCells.map(({ row, column, type, choices }) => ({ row, column, type, choices }))
-      }));
-    }
+    const activeDraft = getDraftQuestionData(activeQuestionDraftId, index, { allowPartial: true });
     const examId = document.getElementById('qExamAssign').value;
     const exam = getExams().find(item => item.id === examId);
-    showStudentPaperPreview(exam, [{ id: activeQuestionDraftId, text, type, imageData, points, options: previewOptions }]);
+    const caseId = activeDraft.options.__caseId;
+    const drafts = wholeCase && caseId
+      ? questionDraftIds.map((id, i) => ({ id, ...getDraftQuestionData(id, i, { allowPartial: true }) }))
+      : [{ id: activeQuestionDraftId, ...activeDraft }];
+    const previews = drafts.map(({ id, text, type, imageData, points, options }, draftIndex) => {
+      const previewOptions = ['single', 'multi'].includes(type) ? answerOptionEntries(options) : {};
+      if (options.__optionLabelStyle === 'roman') previewOptions.__optionLabelStyle = 'roman';
+      if (options.__imageFollowUpText) previewOptions.__imageFollowUpText = options.__imageFollowUpText;
+      if (options.__tablesFollowUpText) previewOptions.__tablesFollowUpText = options.__tablesFollowUpText;
+      if (options.__sectionStart) previewOptions.__sectionStart = options.__sectionStart;
+      if (wholeCase && options.__caseId) {
+        previewOptions.__caseId = options.__caseId;
+        if (draftIndex === 0) previewOptions.__sectionStart = document.getElementById('qAuthorSection')?.value || options.__sectionStart || 'B';
+        if (options.__caseTitle) previewOptions.__caseTitle = options.__caseTitle;
+        if (options.__caseBackground) previewOptions.__caseBackground = options.__caseBackground;
+        if (options.__caseImage) previewOptions.__caseImage = options.__caseImage;
+        if (options.__caseImageFollowUp) previewOptions.__caseImageFollowUp = options.__caseImageFollowUp;
+      }
+      if (type === 'matrix') Object.assign(previewOptions, { rows: options.rows, columns: options.columns });
+      if (type === 'scenario') {
+        previewOptions.parts = options.parts.map(({ id, prompt, responseType, points }) => ({ id, prompt, responseType, points }));
+      }
+      if (options.__contentTables) {
+        const tables = !wholeCase && caseId && Object.hasOwn(options, '__caseTitle')
+          ? options.__contentTables.filter(table => !(table.reference ?? !table.answerCells?.length))
+          : options.__contentTables;
+        previewOptions.__contentTables = tables.map(({ answerCells, ...table }) => ({
+          ...table,
+          answerCells: answerCells.map(({ row, column, type, choices }) => ({ row, column, type, choices }))
+        }));
+      }
+      return { id, text, type, imageData, points, options: previewOptions };
+    });
+    showStudentPaperPreview(exam, previews);
   } catch (error) {
     showToast(error.message || 'Could not preview this draft.', 'error');
   }
