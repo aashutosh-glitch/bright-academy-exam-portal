@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="css/common/components/buttons.css?v=95017b534a7b">
 <link rel="stylesheet" href="css/common/components/cards.css?v=5402a18814c4">
 <link rel="stylesheet" href="css/common/components/forms.css?v=86d735e09702">
-<link rel="stylesheet" href="css/common/components/tables.css?v=5cd6e2dcfe30">
+<link rel="stylesheet" href="css/common/components/tables.css?v=8f34bcde1634">
 <link rel="stylesheet" href="css/common/components/toasts.css?v=54dce00766ae">
 <link rel="stylesheet" href="css/common/layout/app-shell.css?v=64d731dea025">
 <link rel="stylesheet" href="css/common/components/modals.css?v=79d8fc94b582">
@@ -23,10 +23,10 @@
 <link rel="stylesheet" href="css/common/components/checkbox.css?v=349b0e742ef5">
 <link rel="stylesheet" href="css/common/utilities/helpers.css?v=e19b3826f54d">
 <link rel="stylesheet" href="css/common/components/matrix.css?v=707cb1d1e9fd">
-<link rel="stylesheet" href="css/pages/student/exam-topbar.css?v=00b2b9aa853d">
-<link rel="stylesheet" href="css/pages/student/exam-workspace.css?v=4cb7bdd27ae6">
-<link rel="stylesheet" href="css/pages/student/exam-navigation.css?v=d16649768d80">
-<link rel="stylesheet" href="css/pages/student/exam-questions.css?v=f2a7adf9bb9a">
+<link rel="stylesheet" href="css/pages/student/exam-topbar.css?v=c2df3d000ea6">
+<link rel="stylesheet" href="css/pages/student/exam-workspace.css?v=02be256a9a9d">
+<link rel="stylesheet" href="css/pages/student/exam-navigation.css?v=789770485bdd">
+<link rel="stylesheet" href="css/pages/student/exam-questions.css?v=eb51edfafa32">
 <link rel="stylesheet" href="css/pages/student/exam-entry.css?v=01c43e7c31ad">
 <link rel="stylesheet" href="css/pages/student/submission.css?v=3cfffd74cfdc">
 <link rel="stylesheet" href="css/pages/student/access-groups.css?v=e845665cf198">
@@ -34,7 +34,7 @@
 <link rel="stylesheet" href="css/pages/student/review.css?v=3dba0a44365b">
 <link rel="stylesheet" href="css/pages/student/generated-states.css?v=3b56be333398">
 <link rel="stylesheet" href="css/pages/student/portal.css?v=50fe9f97c7c4">
-<link rel="stylesheet" href="css/pages/student/responsive.css?v=3839bf66ed1b">
+<link rel="stylesheet" href="css/pages/student/responsive.css?v=4d647a204e10">
 </head>
 <body class="student-portal-page">
 
@@ -140,29 +140,29 @@
 <div id="examModal" class="exam-modal-shell is-hidden">
   <div class="exam-modal-inner">
     <div class="exam-topbar">
-      <div class="exam-topbar-left">
-        <img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" class="exam-brand-mark" alt="">
-        <div class="exam-question-position">
-          <span class="exam-section-label is-hidden" id="examSection" aria-live="polite"></span>
-          <div class="question-number" id="questionNumber">Question 1</div>
+      <span class="exam-preview-control exam-preview-label">Teacher preview</span>
+      <div class="exam-topbar-details">
+        <div class="exam-topbar-left">
+          <img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" class="exam-brand-mark" alt="">
+        </div>
+        <div class="exam-topbar-center">
+          <div class="exam-timer" id="examTimer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span id="timerDisplay">--:--</span>
+          </div>
+        </div>
+        <div class="exam-topbar-right">
+          <div class="exam-topbar-context">
+            <div class="exam-topbar-title" id="examRunnerTitle">Loading…</div>
+            <span class="badge exam-subject-chip" id="examRunnerSubject">—</span>
+          </div>
+          <div class="violation-indicator" id="violationIndicator">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+            <span id="violationCount">0</span>/<span id="violationLimit">3</span>
+          </div>
         </div>
       </div>
-      <div class="exam-topbar-center">
-        <div class="exam-timer" id="examTimer">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-          <span id="timerDisplay">--:--</span>
-        </div>
-      </div>
-      <div class="exam-topbar-right">
-        <div class="exam-topbar-context">
-          <div class="exam-topbar-title" id="examRunnerTitle">Loading…</div>
-          <span class="badge exam-subject-chip" id="examRunnerSubject">—</span>
-        </div>
-        <div class="violation-indicator" id="violationIndicator">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
-          <span id="violationCount">0</span>/<span id="violationLimit">3</span>
-        </div>
-      </div>
+      <button class="btn btn-outline btn-sm exam-preview-control" type="button" onclick="closePaperPreview()">Close preview</button>
     </div>
     <div class="violation-banner is-hidden" id="violationBanner">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
@@ -170,20 +170,33 @@
     </div>
     <div class="exam-progress-bar"><div class="exam-progress-fill exam-progress-empty" id="examProgress"></div></div>
 
+    <div class="exam-question-position" aria-live="polite" aria-atomic="true">
+      <h2 class="question-number" id="questionNumber">Question 1</h2>
+      <div class="exam-question-meta">
+        <span class="exam-section-label is-hidden" id="examSection"></span>
+        <span id="examTaskPosition" class="is-hidden"></span>
+        <span id="examQuestionMarks"></span>
+      </div>
+    </div>
+
     <div class="exam-body">
       <div class="exam-question-area">
         <section class="exam-case-background is-hidden" id="examCaseBackground" aria-label="Case background"></section>
-        <nav class="exam-case-tasks is-hidden" id="examCaseTasks" aria-label="Case tasks"></nav>
-        <h2 id="questionBackground" class="question-background-heading is-hidden">Background</h2>
-        <div class="question-text" id="questionText">Loading…</div>
-        <div class="question-image-wrap is-hidden" id="questionImageWrap"></div>
-        <div class="question-type-hint is-hidden" id="questionTypeHint"></div>
-        <div class="options-list" id="optionsList"></div>
+        <div class="exam-case-task-pane">
+          <nav class="exam-case-tasks is-hidden" id="examCaseTasks" aria-label="Case tasks"></nav>
+          <h2 id="questionBackground" class="question-background-heading is-hidden">Background</h2>
+          <div class="question-text" id="questionText">Loading…</div>
+          <div class="question-image-wrap is-hidden" id="questionImageWrap"></div>
+          <div class="question-type-hint is-hidden" id="questionTypeHint"></div>
+          <div class="options-list" id="optionsList"></div>
+        </div>
       </div>
     </div>
 
     <div class="exam-footer">
-      <div class="exam-footer-status"><span><span id="answeredCount">0</span> of <span id="totalCount">0</span> answered</span><span class="autosave-note">Auto-saved <span id="lastSaved">—</span></span></div>
+      <div class="exam-footer-status"><span><span id="answeredCount">0</span> of <span id="totalCount">0</span> answered</span><span class="autosave-note">Auto-saved <span id="lastSaved">—</span></span>
+        <button class="btn btn-outline btn-sm" id="examThemeToggle" type="button" onclick="toggleStudentThemeMode()">Dark mode</button>
+      </div>
       <div class="exam-nav-btns" aria-label="Exam question navigation">
         <button class="btn btn-outline" id="prevBtn" onclick="prevQuestion()">← Previous</button>
         <button class="btn btn-primary" id="nextBtn" onclick="nextQuestion()">Next →</button>
@@ -198,30 +211,6 @@
       <button class="btn btn-primary btn-lg" onclick="confirmSubmit()">Submit Exam</button>
     </div>
   </div>
-</div>
-
-<!-- Pre-exam instructions -->
-<div id="preExamModal" class="pre-exam-shell is-hidden" role="dialog" aria-modal="true" aria-labelledby="preExamTitle">
-  <header class="pre-exam-topbar">
-    <img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" class="exam-brand-mark" alt="Bright Academy">
-    <span id="preExamStep">Instructions 1 of 3</span>
-    <strong class="pre-exam-exam-title" id="preExamExamTitle"></strong>
-  </header>
-  <main class="pre-exam-main">
-    <div class="pre-exam-intro"><h1 id="preExamTitle"></h1><p>Please read each page, then use the navigation buttons to continue.</p></div>
-    <div id="preExamContent" class="pre-exam-content" aria-live="polite"></div>
-    <section id="preExamReady" class="pre-exam-ready is-hidden" aria-live="polite">
-      <p>You have reviewed the instructions for <strong id="preExamReadyExamTitle"></strong>.</p>
-      <p>When you are ready, start your exam. The timer and proctoring will begin then.</p>
-      <button id="preExamStart" class="btn btn-primary btn-lg pre-exam-start-btn" type="button">Start Exam</button>
-    </section>
-  </main>
-  <footer class="pre-exam-footer">
-    <div class="pre-exam-footer-actions">
-      <button id="preExamBack" class="pre-exam-round-action pre-exam-back is-hidden" type="button"><span class="pre-exam-round-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></span><span>Previous</span></button>
-      <button id="preExamNext" class="pre-exam-round-action pre-exam-next" type="button"><span class="pre-exam-round-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span><span>Next</span></button>
-    </div>
-  </footer>
 </div>
 
 <!-- Question navigator -->
@@ -261,6 +250,30 @@
       <button class="btn btn-primary" id="confirmSubmission" onclick="finalSubmit()">Confirm &amp; Submit</button>
     </div>
   </div>
+</div>
+
+<!-- Pre-exam instructions -->
+<div id="preExamModal" class="pre-exam-shell is-hidden" role="dialog" aria-modal="true" aria-labelledby="preExamTitle">
+  <header class="pre-exam-topbar">
+    <img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" class="exam-brand-mark" alt="Bright Academy">
+    <span id="preExamStep">Instructions 1 of 3</span>
+    <strong class="pre-exam-exam-title" id="preExamExamTitle"></strong>
+  </header>
+  <main class="pre-exam-main">
+    <div class="pre-exam-intro"><h1 id="preExamTitle"></h1><p>Please read each page, then use the navigation buttons to continue.</p></div>
+    <div id="preExamContent" class="pre-exam-content" aria-live="polite"></div>
+    <section id="preExamReady" class="pre-exam-ready is-hidden" aria-live="polite">
+      <p>You have reviewed the instructions for <strong id="preExamReadyExamTitle"></strong>.</p>
+      <p>When you are ready, start your exam. The timer and proctoring will begin then.</p>
+      <button id="preExamStart" class="btn btn-primary btn-lg pre-exam-start-btn" type="button">Start Exam</button>
+    </section>
+  </main>
+  <footer class="pre-exam-footer">
+    <div class="pre-exam-footer-actions">
+      <button id="preExamBack" class="pre-exam-round-action pre-exam-back is-hidden" type="button"><span class="pre-exam-round-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></span><span>Previous</span></button>
+      <button id="preExamNext" class="pre-exam-round-action pre-exam-next" type="button"><span class="pre-exam-round-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></span><span>Next</span></button>
+    </div>
+  </footer>
 </div>
 
 <!-- Submitted success -->
@@ -333,19 +346,19 @@
 <script defer src="js/api/attempt-normalizers.js?v=20261203-summary"></script>
 <script defer src="js/api/client.js?v=20261204-paper-preview"></script>
 <script defer src="js/shared/portal-format.js?v=20261204-case-workspace"></script>
-<script defer src="js/student/core.js?v=20261203-performance"></script>
+<script defer src="js/student/core.js?v=20261206-theme-label"></script>
 <script defer src="js/student/profile.js?v=20261203-secure-profile"></script>
 <script defer src="js/student/data.js?v=20261203-summary"></script>
 <script defer src="js/student/results.js?v=20261203-performance"></script>
 <script defer src="js/student/dashboard.js?v=20261204-security"></script>
 <script defer src="js/student/exam/state.js?v=20261203-submit"></script>
-<script defer src="js/student/exam/entry.js?v=20261203-submit"></script>
-<script defer src="js/student/exam/runner.js?v=20261205-visible-table-text"></script>
+<script defer src="js/student/exam/entry.js?v=20261206-group-navigation"></script>
+<script defer src="js/student/exam/runner.js?v=20261206-group-navigation"></script>
 <script defer src="js/student/timer-autosave.js?v=20261203-submit"></script>
 <script defer src="js/student/proctor.js?v=20260724-proctor-limit-1"></script>
-<script defer src="js/student/grading.js?v=20261129-fractional-table-marks-1"></script>
-<script defer src="js/student/submission.js?v=20261203-submit"></script>
-<script defer src="js/student/review.js?v=20261205-visible-table-text"></script>
+<script defer src="js/student/grading.js?v=20261206-grouped-choices"></script>
+<script defer src="js/student/submission.js?v=20261206-preview-parity"></script>
+<script defer src="js/student/review.js?v=20261206-group-prompt-bold"></script>
 <script defer src="js/student/ui.js?v=20260629-2"></script>
 </body>
 </html>

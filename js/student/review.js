@@ -161,7 +161,7 @@ function reviewQuestionCardHTML(q, i, sub) {
       if (isStudentPick) cls += ' student-picked';
       return `<div class="review-option${cls}">
         <div class="review-option-key">${escapeHTML(questionOptionLabel(key, q.options))}</div>
-        <div class="review-option-text">${escapeHTML(text)}</div>
+        <div class="review-option-text">${formatQuestionText(text)}</div>
         ${isCorrect ? '<span class="review-label-correct">✓ Correct</span>' : ''}
         ${isStudentPick && !isCorrect ? '<span class="review-label-wrong">✗ Your answer</span>' : ''}
       </div>`;
@@ -179,7 +179,7 @@ function reviewQuestionCardHTML(q, i, sub) {
     const remarkHTML = q.remark || q.remarkImageData || q.remarkVideoUrl ? `
       <div class="review-remark-box">
         <div class="review-remark-label">Teacher's explanation / remark</div>
-        ${q.remark ? `<div class="review-remark-text">${escapeHTML(q.remark)}</div>` : ''}
+        ${q.remark ? `<div class="review-remark-text">${formatQuestionText(q.remark)}</div>` : ''}
         ${remarkImageHTML}
         ${remarkVideoHTML}
       </div>` : '';
@@ -315,6 +315,11 @@ function scenarioReviewState(parts=[], studentAns=[]) {
       return;
     }
     numericCount++;
+    if (['SINGLE', 'MULTI'].includes(part.responseType)) {
+      const picked = (values.get(part.id) || '').split(',').sort().join(',');
+      if (picked && picked === (part.correctChoices || []).slice().sort().join(',')) correctCount++;
+      return;
+    }
     const value = Number(values.get(part.id));
     const answer = Number(part.answer);
     const tolerance = Number(part.tolerance || 0);
@@ -333,9 +338,18 @@ function scenarioReviewHTML(question, studentAns=[]) {
     ${parts.map((part, index) => {
       const type = String(part.responseType || 'NUMERIC').toUpperCase();
       const value = values.get(part.id) || '';
+      if (['SINGLE', 'MULTI'].includes(type)) {
+        const names = keys => keys.map(key => part.choices?.[key]).filter(Boolean).join(', ');
+        return `<div class="review-scenario-part">
+          <div class="review-written-label">Group ${index + 1} · ${Number(part.points || 1)} marks</div>
+          ${part.prompt ? `<div>${formatQuestionText(part.prompt)}</div>` : ''}
+          <div>Your answer: ${formatQuestionText(names(value ? value.split(',') : []) || 'No answer entered.')}</div>
+          <div>Correct answer: ${formatQuestionText(names(part.correctChoices || []))}</div>
+        </div>`;
+      }
       return `<div class="review-scenario-part">
         <div class="review-written-label">Part ${index + 1} · ${Number(part.points || 1)} mark${Number(part.points || 1)!==1?'s':''}</div>
-        <div class="review-written-text"><strong>${escapeHTML(part.prompt)}</strong></div>
+        <div class="review-written-text"><strong>${formatQuestionText(part.prompt)}</strong></div>
         <div class="review-written-label mt-sm">Student response</div>
         <div class="review-written-text">${value ? escapeHTML(value) : 'No answer entered.'}</div>
         ${type === 'NUMERIC' ? `<div class="review-written-label mt-sm">Correct answer</div><div class="review-written-text">${escapeHTML(part.answer)}${Number(part.tolerance || 0) ? ` ± ${part.tolerance}` : ''}</div>` : ''}

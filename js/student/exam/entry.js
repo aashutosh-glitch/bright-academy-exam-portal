@@ -73,6 +73,7 @@ async function startExamAttempt(examId) {
   const data = getSharedData() || {};
   activeExam = (data.exams || []).find(e => e.id === examId);
   if (!activeExam) { showToast('This exam could not be loaded. Refresh the page and try again.', 'error'); return; }
+  scenarioGroupIndex = 0;
   currentQ = 0; answers = {}; violations = 0; activeAttempt = null; flaggedQuestions = new Set();
 
   if (!await window.BrightAPI.isReady()) {

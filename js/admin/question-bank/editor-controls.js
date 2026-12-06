@@ -1,17 +1,23 @@
-function boldQuestionSelection(draftId) {
-  const field = document.getElementById(`qText_${draftId}`);
+function boldQuestionSelection(fieldId) {
+  const field = document.getElementById(fieldId);
   if (!field) return;
-  if (field.selectionStart === field.selectionEnd) {
-    field.focus();
-    showToast('Select the question text you want to make bold.');
+  const hasSelection = field.selectionStart !== field.selectionEnd;
+  const start = hasSelection ? field.selectionStart : 0;
+  const end = hasSelection ? field.selectionEnd : field.value.length;
+  const selected = field.value.slice(start, end);
+  field.focus();
+  if (!selected.trim()) return;
+
+  const text = selected.replace(/\*\*([\s\S]+?)\*\*/g, '$1');
+  const replacement = `**${text}**`;
+  if (replacement === selected
+    || (hasSelection && field.value.slice(Math.max(0, start - 2), start) === '**' && field.value.slice(end, end + 2) === '**')) return;
+  if (field.maxLength >= 0 && field.value.length - selected.length + replacement.length > field.maxLength) {
+    showToast('Shorten the text before applying bold.');
     return;
   }
-  const start = field.selectionStart;
-  const end = field.selectionEnd;
-  const selected = field.value.slice(start, end);
-  field.setRangeText(`**${selected}**`, start, end, 'select');
-  field.setSelectionRange(start + 2, start + 2 + selected.length);
-  field.focus();
+  field.setRangeText(replacement, start, end, 'select');
+  field.setSelectionRange(start + 2, start + 2 + text.length);
 }
 
 function questionImageUploadTemplate(draftId, field, label, value='') {
@@ -187,12 +193,28 @@ function fillQuestionOptions(draftId) {
   }
   const inputs = [...document.querySelectorAll(`#questionOptions_${draftId} .question-option-input`)];
   const style = document.getElementById(`optionLabelStyle_${draftId}`)?.value;
-  const options = { __optionLabelStyle: style };
-  const byLabel = new Map(inputs.map(input => [
-    questionOptionLabel(input.closest('[data-option-key]').dataset.optionKey, options).toLowerCase(), input
-  ]));
-  const label = /^(?:\(([a-z]|[ivxlcdm]+)\)|([a-z]|[ivxlcdm]+)[.)])\s+/i;
+  const byKey = new Map(inputs.map(input => [input.closest('[data-option-key]').dataset.optionKey, input]));
+  const keys = [...byKey.keys()];
+  for (let index = 0; keys.length < Math.max(lines.length, 26); index++) {
+    const key = contentTableColumnLabel(index);
+    if (!keys.includes(key)) keys.push(key);
+  }
+  const label = /^(?:\(([a-z]|[ivxlcdm]+|[1-9]\d*)\)|([a-z]|[ivxlcdm]+|[1-9]\d*)[.)])\s+/i;
   const labelled = label.test(lines[0]);
+  const pastedLabels = labelled ? lines.flatMap(line => {
+    const match = line.match(label);
+    return match ? [(match[1] || match[2]).toLowerCase()] : [];
+  }) : [];
+  const alphabeticalKeys = [...keys].sort((a, b) => a.length - b.length || a.localeCompare(b));
+  const byLabel = [style === 'roman' ? 'roman' : 'letters', style === 'roman' ? 'letters' : 'roman', 'numbered']
+    .map(labelStyle => new Map(alphabeticalKeys.map((key, index) => [
+      labelStyle === 'numbered' ? String(index + 1) : questionOptionLabel(key, { __optionLabelStyle: labelStyle }).toLowerCase(), key
+    ])))
+    .find(labels => pastedLabels.every(value => labels.has(value)));
+  if (!byLabel) {
+    status.textContent = 'Use one consistent label style in the pasted list.';
+    return;
+  }
   const choices = new Map();
   let key;
   for (const [index, line] of lines.entries()) {
@@ -201,21 +223,24 @@ function fillQuestionOptions(draftId) {
       choices.set(key, `${choices.get(key)} ${line}`);
       continue;
     }
-    const input = labelled ? byLabel.get((match[1] || match[2]).toLowerCase()) : inputs[index];
-    if (match && !input) {
-      status.textContent = 'Pasted labels must match the selected choice style and the available boxes.';
-      return;
-    }
-    if (!input || choices.has(input)) {
+    const choiceKey = labelled ? byLabel.get((match[1] || match[2]).toLowerCase()) : keys[index];
+    if (choices.has(choiceKey)) {
       status.textContent = 'Each pasted answer needs a separate matching choice box.';
       return;
     }
-    key = input;
-    choices.set(input, labelled ? line.slice(match[0].length) : line);
+    key = choiceKey;
+    choices.set(choiceKey, labelled ? line.slice(match[0].length) : line);
   }
-  for (const [input, value] of choices) input.value = value;
   source.value = '';
-  status.textContent = `Filled ${choices.size} answer choice${choices.size === 1 ? '' : 's'}.`;
+  if ([...choices.keys()].some(key => !byKey.has(key))) {
+    const drafts = collectQuestionDraftValues({ allowPartial: true });
+    const draft = drafts[questionDraftIds.indexOf(draftId)];
+    Object.assign(draft.options, Object.fromEntries(choices));
+    renderQuestionDrafts(drafts);
+  } else {
+    for (const [key, value] of choices) byKey.get(key).value = value;
+  }
+  document.getElementById(`optionPasteStatus_${draftId}`).textContent = `Filled ${choices.size} answer choice${choices.size === 1 ? '' : 's'}.`;
 }
 
 function pasteQuestionWithBold(event) {

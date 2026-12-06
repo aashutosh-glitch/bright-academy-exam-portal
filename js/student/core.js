@@ -69,6 +69,8 @@ function toggleStudentThemeMode() {
 }
 
 function updateStudentThemeToggle(mode) {
+  const examToggle = document.getElementById('examThemeToggle');
+  if (examToggle) examToggle.textContent = mode === 'dark' ? 'Light mode' : 'Dark mode';
   const label = document.getElementById('studentThemeLabel');
   const icon = document.getElementById('studentThemeIcon');
   if (label) label.textContent = mode === 'dark' ? 'Light Mode' : 'Dark Mode';

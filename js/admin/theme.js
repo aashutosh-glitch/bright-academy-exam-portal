@@ -53,3 +53,4 @@ function updateAdminThemeToggle(mode) {
 }
 
 document.addEventListener('DOMContentLoaded', applyAdminThemePreference);
+document.addEventListener('branding:ready', applyAdminThemePreference);

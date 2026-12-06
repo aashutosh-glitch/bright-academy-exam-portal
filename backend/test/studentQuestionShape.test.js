@@ -138,3 +138,11 @@ test('case metadata is public and fill-in task answer keys stay private', () => 
   assert.equal(result.points, 4.5);
   assert.equal(result.options.__contentTables[0].answerCells[0].answer, undefined);
 });
+
+test('publishes grouped options without their correct selections', () => {
+  const question = studentQuestionShape({ ...baseQuestion, type: 'SCENARIO', options: { parts: [
+    { id: 'p1', responseType: 'MULTI', points: 2, choices: ['A', 'B', 'C'], correctChoices: ['0', '1'] }
+  ] } });
+  assert.deepEqual(question.options.parts[0].choices, ['A', 'B', 'C']);
+  assert.equal(question.options.parts[0].correctChoices, undefined);
+});

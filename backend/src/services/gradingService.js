@@ -41,6 +41,11 @@ export function gradeAttempt(exam, answers) {
       }));
       for (const part of parts) {
         if (part.responseType === 'WRITTEN') continue;
+        if (['SINGLE', 'MULTI'].includes(part.responseType)) {
+          const picked = (byPart.get(part.id) || '').split(',').sort().join(',');
+          if (picked && picked === (part.correctChoices || []).slice().sort().join(',')) earned += Number(part.points || 1);
+          continue;
+        }
         const value = Number(byPart.get(part.id));
         const answer = Number(part.answer);
         const tolerance = Number(part.tolerance || 0);
@@ -57,15 +62,16 @@ export function gradeAttempt(exam, answers) {
         const [prefix, tableId, row, column, ...rest] = String(item).split(':');
         return [`${prefix}:${tableId}:${row}:${column}`, rest.join(':')];
       }));
-      const possibleWeight = cells.reduce((sum, cell) => sum + Number(cell.weight || 1), 0);
+      const possibleWeight = cells.reduce((sum, cell) => sum + Number(cell.weight ?? 1), 0);
       if (!possibleWeight) continue;
       const earnedWeight = cells.reduce((sum, cell) => {
+        if (Number(cell.weight) === 0) return sum;
         const value = responses.get(`tc:${cell.tableId}:${cell.row}:${cell.column}`);
         if (value === undefined) return sum;
         const correct = cell.type === 'number'
           ? Number.isFinite(Number(value)) && Math.abs(Number(value) - Number(cell.answer)) <= Number(cell.tolerance || 0)
           : value === cell.answer;
-        return sum + (correct ? Number(cell.weight || 1) : 0);
+        return sum + (correct ? Number(cell.weight ?? 1) : 0);
       }, 0);
       earned += points * earnedWeight / possibleWeight;
       continue;

@@ -1,20 +1,39 @@
+const pendingTableDrafts = new Map();
+
+function closeQuestionEditor() {
+  if (questionSaveInFlight) return;
+  const examId = document.getElementById('qExamAssign').value;
+  if (!document.getElementById('editQuestionId').value) {
+    const questions = collectQuestionDraftValues({ allowPartial: true });
+    if (questions.some(question => question.options.__contentTables?.length)) {
+      const section = document.getElementById('qAuthorSection').value;
+      pendingTableDrafts.set(examId, { questions, section, activeIndex: questionDraftIds.indexOf(activeQuestionDraftId) });
+    } else {
+      pendingTableDrafts.delete(examId);
+    }
+  }
+  closeModal('questionModal');
+}
+
 function openQuestionModal(preselectedExamId, sectionStart) {
   const examId = preselectedExamId || qFilter;
   const exam = getExams().find(e=>e.id===examId);
   if (!exam) { showToast('Open an exam folder before adding a question.','error'); return; }
-  questionDraftIds = [`draft${++questionDraftCounter}`];
-  document.getElementById('qModalTitle').textContent = sectionStart === 'B' ? 'Start Section B' : 'Add Questions';
+  const pending = !sectionStart && pendingTableDrafts.get(examId);
+  questionDraftIds = (pending?.questions || [{}]).map(() => `draft${++questionDraftCounter}`);
+  activeQuestionDraftId = questionDraftIds[pending?.activeIndex ?? 0];
+  document.getElementById('qModalTitle').textContent = sectionStart === 'B' ? 'Start Section B' : pending ? 'Resume question draft' : 'Add Questions';
   document.getElementById('editQuestionId').value = '';
   populateExamDropdowns();
   document.getElementById('qExamAssign').value = examId;
   document.getElementById('qExamContext').innerHTML = `<strong>${exam.title}</strong><span>${exam.subject} · ${exam.status}</span>`;
   document.getElementById('saveQuestionBtn').textContent = 'Save Question';
   const section = document.getElementById('qAuthorSection');
-  section.value = sectionStart || (exam.questions?.some(question => question.options?.__sectionStart === 'B') ? 'B' : 'A');
+  section.value = sectionStart || pending?.section || (exam.questions?.some(question => question.options?.__sectionStart === 'B') ? 'B' : 'A');
   document.getElementById('questionAuthorSection').hidden = false;
   section.onchange = () => renderQuestionDrafts(collectQuestionDraftValues({ allowPartial: true }));
   editedCaseTasks = new Map();
-  renderQuestionDrafts(sectionStart === 'B' ? [{ options: { __sectionStart: 'B' } }] : []);
+  renderQuestionDrafts(pending?.questions || (sectionStart === 'B' ? [{ options: { __sectionStart: 'B' } }] : []));
   document.getElementById('questionModal').style.display = 'flex';
   setTimeout(()=>focusField(questionDraftIds[0] ? `qText_${questionDraftIds[0]}` : ''), 50);
 }
@@ -95,6 +114,7 @@ async function saveQuestion() {
       addAuditEntry(editId ? 'QUESTION_UPDATED' : 'QUESTION_CREATED', savedQuestion.id);
       savedCount++;
     }
+    if (!editId) pendingTableDrafts.delete(examId);
     closeModal('questionModal');
     qFilter = examId;
     showToast(isCase ? 'Case saved.' : editId

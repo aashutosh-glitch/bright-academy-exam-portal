@@ -17,6 +17,8 @@ function contentTableEditorTemplate(draftId, table, tableIndex) {
       <div class="content-table-tool-actions">
         <div class="content-table-tool-group" role="group" aria-label="Table structure"><button class="btn btn-ghost btn-sm" type="button" onclick="addContentTableRow('${draftId}',${tableIndex})">+ Row</button><button class="btn btn-ghost btn-sm" type="button" onclick="addContentTableColumn('${draftId}',${tableIndex})">+ Column</button></div>
         <div class="content-table-tool-group" role="group" aria-label="Cell formatting"><button class="btn btn-ghost btn-sm" type="button" data-cell-format="bold" aria-pressed="false" disabled onclick="toggleContentTableCellFormat(this,'${draftId}',${tableIndex},'bold')">Bold</button><button class="btn btn-ghost btn-sm" type="button" data-cell-format="indent" aria-pressed="false" disabled onclick="toggleContentTableCellFormat(this,'${draftId}',${tableIndex},'indent')">Indent</button></div>
+        ${!table.reference ? `<button class="btn btn-outline btn-sm" type="button" data-enable-table-answers onclick="enableContentTableAnswers('${draftId}', ${tableIndex})">Enable answer cells</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-table-key-toggle aria-expanded="false" onclick="toggleTableAnswerKey(this)">Answer key &amp; marks</button>` : ''}
         <button class="btn btn-ghost btn-sm" type="button" data-preview-trigger aria-expanded="false" onclick="openContentTablePreview('${draftId}',${tableIndex})">Preview</button>
       </div>
     </div>
@@ -42,7 +44,7 @@ function contentTableEditorTemplate(draftId, table, tableIndex) {
               const answer = answerCell(rowIndex, columnIndex);
               const style = cellStyle(rowIndex, columnIndex);
               const styleClasses = [style.bold ? 'is-bold' : '', style.indent ? 'is-indented' : ''].filter(Boolean).join(' ');
-              return `<td class="content-table-editor-cell ${styleClasses}" data-row-index="${rowIndex}" data-column-index="${columnIndex}" data-answer-type="${escapeAttr(answer.type || '')}" data-answer="${escapeAttr(answer.answer ?? '')}" data-choices="${escapeAttr(JSON.stringify(answer.choices || []))}" data-tolerance="${escapeAttr(answer.tolerance || 0)}" data-weight="${escapeAttr(answer.weight || 1)}" data-bold="${style.bold ? 'true' : 'false'}" data-indent="${style.indent ? 'true' : 'false'}" onclick="if(!event.target.closest('.content-table-cell, .content-table-answer-editor')) clearContentTableCellSelection(this,'${draftId}',${tableIndex})">
+              return `<td class="content-table-editor-cell ${styleClasses}" data-row-index="${rowIndex}" data-column-index="${columnIndex}" data-answer-type="${escapeAttr(answer.type || '')}" data-answer="${escapeAttr(answer.answer ?? '')}" data-choices="${escapeAttr(JSON.stringify(answer.choices || []))}" data-tolerance="${escapeAttr(answer.tolerance || 0)}" data-weight="${escapeAttr(answer.weight ?? 1)}" data-bold="${style.bold ? 'true' : 'false'}" data-indent="${style.indent ? 'true' : 'false'}" onclick="if(!event.target.closest('.content-table-cell, .content-table-answer-editor')) clearContentTableCellSelection(this,'${draftId}',${tableIndex})">
                 <input class="input-field content-table-cell" onpaste="pasteQuestionWithBold(event)" data-column-index="${columnIndex}" value="${escapeAttr(row[columnIndex] || '')}" placeholder="Type here" aria-label="Row ${rowIndex + 1}, column ${columnIndex + 1}" onfocus="selectContentTableCell(this,'${draftId}',${tableIndex})" onkeydown="handleContentTableEnter(event)">
                 <div data-cell-answer-preview>${answer.type ? contentTableAnswerPreviewHTML(answer) : ''}</div>
               </td>`;
@@ -61,13 +63,100 @@ function contentTableEditorTemplate(draftId, table, tableIndex) {
                     <label>Correct answer<span data-editor-answer-control></span></label>
                     <div class="content-table-answer-choices-field is-hidden"><span>Dropdown choices, one per box</span><div class="content-table-choice-list" data-editor-choice-list></div><button class="btn btn-ghost btn-sm" type="button" onclick="addContentTableChoice('${draftId}',${tableIndex})">+ Add choice</button></div>
                     <label class="content-table-answer-tolerance-field is-hidden">Accepted tolerance<input class="input-field" data-editor-answer-tolerance type="number" min="0" step="any" value="0" oninput="syncContentTableAnswer('${draftId}',${tableIndex})"></label>
-                    <label>Marks<input class="input-field" data-editor-answer-weight type="number" min="0.01" step="0.01" value="1" oninput="syncContentTableAnswer('${draftId}',${tableIndex})"></label>
+                    <label>Marks<input class="input-field" data-editor-answer-weight type="number" min="0" step="0.01" value="0" oninput="syncContentTableAnswer('${draftId}',${tableIndex})"></label>
                   </div>
                 </div>
     </aside>
     </div>
     <div class="content-table-preview-body" data-content-table-preview-body hidden></div>
+    <section data-table-key aria-label="Answer key and marks" hidden></section>
   </div>`;
+}
+
+function toggleTableAnswerKey(button) {
+  const card = button.closest('.content-table-card');
+  const panel = card.querySelector('[data-table-key]');
+  panel.hidden = !panel.hidden;
+  card.querySelector('.content-table-edit-workspace').hidden = !panel.hidden;
+  button.setAttribute('aria-expanded', String(!panel.hidden));
+  button.textContent = panel.hidden ? 'Answer key & marks' : 'Back to table';
+  if (!panel.hidden) renderTableAnswerKey(card);
+}
+
+function renderTableAnswerKey(card) {
+  const panel = card.querySelector('[data-table-key]');
+  const columns = [...card.querySelectorAll('.content-table-column')];
+  const rows = [...card.querySelectorAll('.content-table-edit-workspace tbody tr')];
+  panel.innerHTML = `<p class="muted-note">Make blank cells editable by column, then enter expected answers and marks. Set marks to 0 for working cells.</p>
+    <div class="content-table-scroll"><table class="table-key-grid"><thead><tr>${columns.map((column, index) => `<th scope="col">
+      ${formatQuestionText(column.value || contentTableColumnLabel(index))}
+      <button class="btn btn-ghost btn-sm" type="button" onclick="enableTableAnswerColumn(this, ${index})">Make blanks editable</button>
+    </th>`).join('')}<th scope="col">Row marks</th></tr></thead>
+    <tbody>${rows.map((row, rowIndex) => `<tr>${[...row.querySelectorAll('.content-table-editor-cell')].map((cell, columnIndex) => {
+      const name = `row ${rowIndex + 1}, column ${columns[columnIndex].value || columnIndex + 1}`;
+      const { answerType, answer, weight } = cell.dataset;
+      if (!answerType) return `<td>${formatQuestionText(cell.querySelector('.content-table-cell').value)}</td>`;
+      return `<td><div class="table-key-fields">
+        ${answerType === 'select' ? `<select class="input-field" data-key-answer aria-label="Expected answer for ${escapeAttr(name)}"><option value="">Choose…</option>${JSON.parse(cell.dataset.choices || '[]').map(choice => `<option value="${escapeAttr(choice)}" ${choice === answer ? 'selected' : ''}>${escapeHTML(choice)}</option>`).join('')}</select>` : `<input class="input-field" data-key-answer type="number" step="any" aria-label="Expected answer for ${escapeAttr(name)}" placeholder="Answer" value="${escapeAttr(answer)}">`}
+        <input class="input-field" data-key-weight type="number" min="0" step="0.01" aria-label="Marks for ${escapeAttr(name)}" value="${escapeAttr(weight ?? 1)}">
+      </div></td>`;
+    }).join('')}<td data-key-row-marks></td></tr>`).join('')}</tbody></table></div>
+    <p class="muted-note">Table total <output data-key-total></output> marks</p>`;
+  panel.oninput = event => {
+    const field = event.target;
+    const td = field.closest('td');
+    if (!td) return;
+    const cell = rows[td.parentElement.sectionRowIndex].querySelectorAll('.content-table-editor-cell')[td.cellIndex];
+    if (field.matches('[data-key-answer]')) cell.dataset.answer = field.value;
+    if (field.matches('[data-key-weight]')) cell.dataset.weight = field.value || '0';
+    updateContentTableCellAnswer(cell);
+    updateTableKeyTotals(card);
+  };
+  panel.onpaste = event => {
+    if (!event.target.matches('input[data-key-answer]')) return;
+    const text = event.clipboardData?.getData('text/plain').trimEnd();
+    if (!text || !/[\t\n]/.test(text)) return;
+    event.preventDefault();
+    const startCell = event.target.closest('td');
+    const keyRows = panel.querySelectorAll('tbody tr');
+    const updates = text.split(/\r?\n/).flatMap((line, row) => line.split('\t').map((value, column) => ({
+      field: keyRows[startCell.parentElement.sectionRowIndex + row]?.cells[startCell.cellIndex + column]?.querySelector('input[data-key-answer]'),
+      value: value.trim().replace(/^\(([\d,.]+)\)$/, '-$1').replace(/,(?=\d{3}(?:\D|$))/g, '')
+    })));
+    if (updates.some(({ field, value }) => value && (!field || !Number.isFinite(Number(value))))) {
+      showToast('Paste numbers into editable numeric answer cells.', 'error');
+      return;
+    }
+    for (const { field, value } of updates) {
+      if (!field) continue;
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  };
+  updateTableKeyTotals(card);
+}
+
+function enableTableAnswerColumn(button, column) {
+  const card = button.closest('.content-table-card');
+  for (const cell of card.querySelectorAll(`.content-table-editor-cell[data-column-index="${column}"]`)) {
+    const row = cell.closest('tr');
+    if (cell.dataset.answerType || row.dataset.rowStyle === 'section' || cell.querySelector('.content-table-cell').value.trim()) continue;
+    if (![...row.querySelectorAll('.content-table-cell')].some(input => input.value.trim())) continue;
+    cell.dataset.answerType = 'number';
+    cell.dataset.weight = '0';
+    updateContentTableCellAnswer(cell);
+  }
+  renderTableAnswerKey(card);
+  card.querySelectorAll('[data-table-key] thead button')[column]?.focus();
+}
+
+function updateTableKeyTotals(card) {
+  const totals = [...card.querySelectorAll('.content-table-edit-workspace tbody tr')]
+    .map(row => [...row.querySelectorAll('.content-table-editor-cell[data-answer-type]:not([data-answer-type=""])')]
+      .reduce((sum, cell) => sum + Number(cell.dataset.weight ?? 1), 0));
+  card.querySelectorAll('[data-key-row-marks]').forEach((cell, index) => { cell.textContent = formatMarks(totals[index]); });
+  card.querySelector('[data-key-total]').value = formatMarks(totals.reduce((sum, marks) => sum + marks, 0));
+  updateQuestionMarksSummary();
 }
 
 function openContentTablePreview(draftId, tableIndex) {
@@ -86,7 +175,8 @@ function openContentTablePreview(draftId, tableIndex) {
   }
   table.className = '';
   const tablePreview = document.createElement('div');
-  tablePreview.className = 'question-content-table';
+  tablePreview.className = table.querySelector('[data-answer-type]:not([data-answer-type=""])')
+    ? 'question-content-table table-with-answers' : 'question-content-table';
   const caption = card.querySelector('.content-table-caption')?.value.trim();
   if (caption) {
     const title = document.createElement('div');
@@ -117,6 +207,7 @@ function openContentTablePreview(draftId, tableIndex) {
         content.append(promptText);
       }
       cell.append(content);
+      if (!prompt) cell.classList.add('table-answer-cell');
     } else if (textInput) {
       cell.innerHTML = formatQuestionText(prompt);
     }
@@ -124,7 +215,7 @@ function openContentTablePreview(draftId, tableIndex) {
       const select = document.createElement('select');
       select.className = 'table-answer-select';
       select.setAttribute('aria-label', 'Dropdown answer preview');
-      select.add(new Option('Choose…', ''));
+      select.add(new Option('', ''));
       JSON.parse(cell.dataset.choices || '[]').forEach(choice => select.add(new Option(choice, choice)));
       cell.querySelector('.table-answer-cell-content').append(select);
     } else if (cell.dataset.answerType === 'number') {
@@ -351,6 +442,20 @@ function handleContentTableChoiceEnter(event, draftId, tableIndex) {
   }
 }
 
+function enableContentTableAnswers(draftId, tableIndex) {
+  const card = contentTableCard(draftId, tableIndex);
+  const field = document.getElementById(`qType_${draftId}`);
+  if (!card || !field || card.hasAttribute('data-reference-table')) return;
+  if (!Array.from(field.options).some(option => option.value === 'table')) {
+    const option = new Option('Fill-in table', 'table');
+    option.hidden = true;
+    field.add(option);
+  }
+  field.value = 'table';
+  updateCorrectKeyUI(draftId);
+  card.querySelector('tr:not([data-row-style="section"]) .content-table-cell')?.focus();
+}
+
 function setContentTableAnswerType(select, draftId, tableIndex) {
   const card = contentTableCard(draftId, tableIndex);
   const cell = selectedContentTableCell(draftId, tableIndex);
@@ -364,7 +469,7 @@ function setContentTableAnswerType(select, draftId, tableIndex) {
     cell.dataset.answer = '';
     cell.dataset.choices = '[]';
     cell.dataset.tolerance = '0';
-    cell.dataset.weight = '1';
+    if (previousType === 'text') cell.dataset.weight = '0';
   }
   if (select.value === 'text') {
     delete cell.dataset.answerType;
@@ -377,7 +482,7 @@ function setContentTableAnswerType(select, draftId, tableIndex) {
     cell.dataset.answer ||= '';
     cell.dataset.choices ||= '[]';
     cell.dataset.tolerance ||= '0';
-    cell.dataset.weight ||= '1';
+    cell.dataset.weight ||= '0';
   }
   fillContentTableToolbar(card, cell);
   updateContentTableCellAnswer(cell);
@@ -394,7 +499,7 @@ function syncContentTableAnswer(draftId, tableIndex) {
   cell.dataset.answer = cell.dataset.answerType === 'select' && !choices.includes(correctAnswer) ? '' : correctAnswer;
   cell.dataset.choices = JSON.stringify(choices);
   cell.dataset.tolerance = editor.querySelector('[data-editor-answer-tolerance]').value || '0';
-  cell.dataset.weight = editor.querySelector('[data-editor-answer-weight]').value || '1';
+  cell.dataset.weight = editor.querySelector('[data-editor-answer-weight]').value || '0';
   if (cell.dataset.answerType === 'select') updateContentTableCorrectAnswer(editor, 'select', choices, cell.dataset.answer, draftId, tableIndex);
   updateContentTableCellAnswer(cell);
   updateQuestionMarksSummary();
@@ -449,20 +554,38 @@ function handleContentTableEnter(event) {
 }
 
 function contentTableSummaries(draftId, tables, reference = false) {
-  return tables.map((table, index) => Boolean(table.reference) !== reference ? '' : `<div class="question-table-entry">
+  return tables.map((table, index) => {
+    if (Boolean(table.reference) !== reference) return '';
+    const cells = table.answerCells || [];
+    const cellStyles = new Map((table.cellStyles || []).map(style => [`${style.row}:${style.column}`, style]));
+    const marks = Number(cells.reduce((sum, cell) => sum + Number(cell.weight ?? 1), 0).toFixed(2));
+    return `<div class="question-table-entry">
   <div class="question-table-summary">
     <div><strong>${formatQuestionText(table.caption || `Table ${index + 1}`)}</strong>
-    <span class="muted-note">${table.rows.length} rows × ${table.columns.length} columns</span></div>
+    <span class="muted-note">${table.rows.length} rows × ${table.columns.length} columns${cells.length ? ` · ${marks} ${marks === 1 ? 'mark' : 'marks'}` : ''}</span></div>
     <div class="row-actions">
+      ${cells.length ? `<button class="btn btn-outline btn-sm" type="button" onclick="openContentTableEditor('${draftId}', ${index}, false, false, true)">Answer key &amp; marks</button>` : ''}
       <button class="btn btn-outline btn-sm" type="button" data-edit-table="${index}" onclick="openContentTableEditor('${draftId}', ${index})">Edit table</button>
       <button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="removeContentTable('${draftId}', ${index})">Remove</button>
     </div>
   </div>
-    <label class="content-table-follow-up-field">
-      <span>Text under this table <small>(optional)</small></span>
+    <div class="question-content-table table-with-answers">
+      <div class="question-content-table-scroll" role="region" aria-label="${escapeAttr(table.caption || `Table ${index + 1}`)}" tabindex="0">
+        <table>
+          <thead><tr>${table.columns.map(column => `<th scope="col">${formatQuestionText(column)}</th>`).join('')}</tr></thead>
+          <tbody>${table.rows.map((row, rowIndex) => `<tr class="table-row-${escapeAttr(table.rowStyles?.[rowIndex] || 'normal')}">${table.columns.map((_, columnIndex) => {
+            const style = cellStyles.get(`${rowIndex}:${columnIndex}`);
+            return `<td class="${style?.bold ? 'table-cell-bold' : ''} ${style?.indent ? 'table-cell-indent' : ''}">${formatQuestionText(row[columnIndex])}</td>`;
+          }).join('')}</tr>`).join('')}</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="content-table-follow-up-field">
+      <div class="question-toolbar-actions"><label for="tableFollowUp_${draftId}_${index}">Text under this table <small>(optional)</small></label> ${questionBoldButton(`tableFollowUp_${draftId}_${index}`, 'text under this table')}</div>
       <textarea class="input-field content-table-follow-up-input" id="tableFollowUp_${draftId}_${index}" onpaste="pasteQuestionWithBold(event)" rows="3" maxlength="4000" placeholder="Add a question or instruction about this table">${escapeHTML(table.followUpText || '')}</textarea>
-    </label>
-  </div>`).join('');
+    </div>
+  </div>`;
+  }).join('');
 }
 
 function questionContentTablesTemplate(draftId, question={}) {
@@ -470,10 +593,10 @@ function questionContentTablesTemplate(draftId, question={}) {
   return `<div class="question-content-table-panel">
     <div id="tableSummaries_${draftId}">${contentTableSummaries(draftId, tables)}</div>
     <button class="btn btn-outline btn-sm" type="button" data-add-table onclick="addContentTable('${draftId}')">+ Add table</button>
-    <label class="content-table-follow-up-field">
-      <span>Text below table <small>(optional)</small></span>
+    <div class="content-table-follow-up-field">
+      <div class="question-toolbar-actions"><label for="tablesFollowUp_${draftId}">Text below table <small>(optional)</small></label> ${questionBoldButton(`tablesFollowUp_${draftId}`, 'text below table')}</div>
       <textarea class="input-field content-table-follow-up-input" id="tablesFollowUp_${draftId}" rows="1" maxlength="4000" onpaste="pasteQuestionWithBold(event)" placeholder="Add text after the table or table photo">${escapeHTML(question.options?.__tablesFollowUpText || '')}</textarea>
-    </label>
+    </div>
     <dialog class="content-table-edit-dialog" id="tableEditor_${draftId}" aria-labelledby="tableEditorTitle_${draftId}">
       <header class="content-table-preview-head"><h2 id="tableEditorTitle_${draftId}">Edit table</h2></header>
       <div id="contentTables_${draftId}" class="content-table-list content-table-edit-body">
@@ -568,14 +691,14 @@ function scenarioAnswerTemplate(draftId, question={}) {
   return `<div id="scenarioKeyUI_${draftId}" class="advanced-answer-panel is-hidden">
     <div class="advanced-panel-head">
       <div>
-        <div class="options-editor-label">Scenario answer parts</div>
+        <div class="options-editor-label">Answer groups</div>
         <p class="advanced-panel-note">Set the response type and marks for each part.</p>
       </div>
-      <button class="btn btn-outline btn-sm" type="button" onclick="addScenarioPart('${draftId}')">+ Part</button>
     </div>
     <div class="scenario-part-editor" id="scenarioParts_${draftId}">
       ${parts.map((part, index) => scenarioPartTemplate(draftId, part, index)).join('')}
     </div>
+      <button class="btn btn-outline btn-sm" type="button" onclick="addScenarioPart('${draftId}')">+ Add answer group</button>
   </div>`;
 }
 
@@ -584,24 +707,29 @@ function scenarioPartTemplate(draftId, part, index) {
   const responseType = String(part.responseType || 'NUMERIC').toUpperCase();
   return `<div class="scenario-part-item" data-part-id="${escapeAttr(partId)}">
     <div class="scenario-part-head">
-      <strong>Part ${index + 1}</strong>
+      <strong data-scenario-group-title>Group ${index + 1}</strong>
       <button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="removeScenarioPart('${draftId}', this.closest('[data-part-id]').dataset.partId)">Remove</button>
     </div>
     <div class="input-group">
-      <label class="input-label" for="scenarioPrompt_${draftId}_${escapeAttr(partId)}">Prompt *</label>
-      <input class="input-field" id="scenarioPrompt_${draftId}_${escapeAttr(partId)}" value="${escapeAttr(part.prompt || '')}" placeholder="Example: Enter closing inventory value">
+      <div class="question-toolbar-actions">
+        <label class="input-label" for="scenarioPrompt_${draftId}_${escapeAttr(partId)}">Group prompt</label>
+        ${questionBoldButton(`scenarioPrompt_${draftId}_${partId}`, `group ${index + 1} prompt`)}
+      </div>
+      <input class="input-field" id="scenarioPrompt_${draftId}_${escapeAttr(partId)}" value="${escapeAttr(part.prompt || '')}" placeholder="Optional for choice groups">
     </div>
     <div class="advanced-grid four">
       <div class="input-group">
         <label class="input-label" for="scenarioType_${draftId}_${escapeAttr(partId)}">Response</label>
         <select class="input-field" id="scenarioType_${draftId}_${escapeAttr(partId)}" onchange="toggleScenarioPartAnswer('${draftId}', this.closest('[data-part-id]').dataset.partId)">
+          <option value="SINGLE" ${responseType === 'SINGLE' ? 'selected' : ''}>Single answer</option>
+          <option value="MULTI" ${responseType === 'MULTI' ? 'selected' : ''}>Multiple answers</option>
           <option value="NUMERIC" ${responseType === 'NUMERIC' ? 'selected' : ''}>Numeric</option>
           <option value="WRITTEN" ${responseType === 'WRITTEN' ? 'selected' : ''}>Written</option>
         </select>
       </div>
       <div class="input-group">
-        <label class="input-label" for="scenarioPoints_${draftId}_${escapeAttr(partId)}">Marks</label>
-        <input class="input-field" id="scenarioPoints_${draftId}_${escapeAttr(partId)}" type="number" min="1" max="100" value="${Number(part.points || 1)}">
+        <label class="input-label" for="scenarioPoints_${draftId}_${escapeAttr(partId)}">Group marks</label>
+        <input class="input-field" id="scenarioPoints_${draftId}_${escapeAttr(partId)}" type="number" min="0.01" step="0.01" max="100" value="${Number(part.points || 1)}">
       </div>
       <div class="input-group scenario-answer-field" id="scenarioAnswerWrap_${draftId}_${escapeAttr(partId)}">
         <label class="input-label" for="scenarioAnswer_${draftId}_${escapeAttr(partId)}">Answer</label>
@@ -612,6 +740,29 @@ function scenarioPartTemplate(draftId, part, index) {
         <input class="input-field" id="scenarioTolerance_${draftId}_${escapeAttr(partId)}" type="number" min="0" step="any" value="${escapeAttr(part.tolerance || 0)}">
       </div>
     </div>
+    <div data-scenario-choices hidden>
+      <p class="advanced-panel-note">Select the correct choice or choices.</p>
+      <details><summary onpointerdown="event.preventDefault()">Paste answer list</summary>
+        <label>Answer list<textarea class="input-field" rows="3"></textarea></label>
+        <button class="btn btn-outline btn-sm" type="button" onclick="fillScenarioChoices(this)">Fill choices</button>
+      </details>
+      <div data-scenario-choice-list>
+        ${(part.choices || ['', '']).map((choice, choiceIndex) => scenarioChoiceRow(choice, choiceIndex, part.correctChoices?.includes(String(choiceIndex)))).join('')}
+      </div>
+      <button class="btn btn-outline btn-sm" type="button" onclick="addScenarioChoice(this)">+ Add option</button>
+    </div>
+  </div>`;
+}
+
+function scenarioChoiceRow(choice, index, checked = false) {
+  const label = contentTableColumnLabel(index);
+  return `<div class="option-row">
+    <span class="opt-key">${label}</span>
+    <input class="input-field question-option-input" type="text" data-scenario-choice aria-label="Option ${label}" value="${escapeAttr(choice)}">
+    <label class="question-choice-key scenario-choice-key">
+      <input type="checkbox" data-scenario-correct aria-label="Mark option ${label} correct" ${checked ? 'checked' : ''}>
+      <span aria-hidden="true">Correct</span>
+    </label>
   </div>`;
 }
 
@@ -623,7 +774,7 @@ function questionDraftTemplate(draftId, number, question={}) {
   const remarkImageData = question.remarkImageData || '';
   const savedTableCells = (options.__contentTables || []).flatMap(table => table.answerCells || []);
   const points = type === 'table' && savedTableCells.length
-    ? savedTableCells.reduce((sum, cell) => sum + Number(cell.weight || 1), 0)
+    ? savedTableCells.reduce((sum, cell) => sum + Number(cell.weight ?? 1), 0)
     : Number(question.points || 1);
   const tableAnswersEnabled = type === 'table';
   const caseId = options.__caseId || '';
@@ -639,12 +790,15 @@ function questionDraftTemplate(draftId, number, question={}) {
     <div class="option-row" data-option-key="${escapeAttr(key)}">
       <span class="opt-key" data-option-label="${escapeAttr(key)}">${escapeHTML(questionOptionLabel(key, options))}</span>
       <input class="input-field question-option-input" id="opt_${draftId}_${escapeAttr(key)}" aria-label="Option ${escapeAttr(questionOptionLabel(key, options))}" placeholder="Option ${escapeAttr(questionOptionLabel(key, options))} text" value="${escapeHTML(options[key] || '')}">
+      ${questionBoldButton(`opt_${draftId}_${key}`, `option ${questionOptionLabel(key, options)}`)}
       <label class="question-choice-key" data-choice-mode="single">
         <input type="radio" aria-label="Correct choice ${escapeAttr(questionOptionLabel(key, options))}" name="singleCorrect_${draftId}" value="${escapeAttr(key)}" ${correctKeys[0] === key ? 'checked' : ''}>
-          </label>
+        <span aria-hidden="true">Correct</span>
+      </label>
       <label class="question-choice-key" data-choice-mode="multi">
         <input type="checkbox" aria-label="Correct choice ${escapeAttr(questionOptionLabel(key, options))}" id="ck_${draftId}_${escapeAttr(key)}" value="${escapeAttr(key)}" ${correctKeys.includes(key) ? 'checked' : ''}>
-          </label>
+        <span aria-hidden="true">Correct</span>
+      </label>
       ${optionKeys.length > 2 ? `<button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="removeQuestionOption('${draftId}', this.closest('[data-option-key]').dataset.optionKey)" aria-label="Remove option ${escapeAttr(key)}">Remove</button>` : ''}
     </div>
   `).join('');
@@ -658,8 +812,8 @@ function questionDraftTemplate(draftId, number, question={}) {
             <option value="written" ${type === 'written' ? 'selected' : ''}>Written response</option>
             ${type === 'true_false' ? '<option value="true_false" selected>True / False (existing question)</option>' : ''}
             <option value="matrix" ${type === 'matrix' ? 'selected' : ''}>Classification grid</option>
-            <option value="scenario" ${type === 'scenario' ? 'selected' : ''}>Scenario with multiple parts</option>
-            ${caseId || tableAnswersEnabled ? `<option value="table" ${tableAnswersEnabled ? 'selected' : ''}>${caseId ? 'Fill-in table' : 'Answers in table cells (existing question)'}</option>` : ''}
+            <option value="scenario" ${type === 'scenario' ? 'selected' : ''}>Grouped choices</option>
+            ${tableAnswersEnabled ? '<option value="table" hidden selected>Fill-in table</option>' : ''}
           </select>
         </div>
         <div class="input-group question-marks-field">
@@ -681,12 +835,12 @@ function questionDraftTemplate(draftId, number, question={}) {
     <input type="hidden" id="qCaseId_${draftId}" value="${escapeAttr(caseId)}">
     ${caseStart ? `<fieldset class="question-editor-block question-case-background">
       <legend>Shared background</legend>
-      <label class="input-label" for="qCaseTitle_${draftId}">Case title</label>
+      <div class="question-toolbar-actions"><label class="input-label" for="qCaseTitle_${draftId}">Case title</label> ${questionBoldButton(`qCaseTitle_${draftId}`, 'case title')}</div>
       <input class="input-field" id="qCaseTitle_${draftId}" maxlength="120" value="${escapeAttr(options.__caseTitle || '')}">
-      <label class="input-label" for="qCaseBackground_${draftId}">Background text</label>
+      <div class="question-toolbar-actions"><label class="input-label" for="qCaseBackground_${draftId}">Background text</label> ${questionBoldButton(`qCaseBackground_${draftId}`, 'background text')}</div>
       <textarea class="input-field" id="qCaseBackground_${draftId}" rows="5" maxlength="8000" onpaste="pasteQuestionWithBold(event)">${escapeHTML(options.__caseBackground || '')}</textarea>
       ${questionImageUploadTemplate(draftId, 'caseImage', 'Background photo', options.__caseImage || '')}
-      <label class="input-label" for="caseImageFollowUp_${draftId}">Text below background photo <small>(optional)</small></label>
+      <div class="question-toolbar-actions"><label class="input-label" for="caseImageFollowUp_${draftId}">Text below background photo <small>(optional)</small></label> ${questionBoldButton(`caseImageFollowUp_${draftId}`, 'text below background photo')}</div>
       <textarea class="input-field" id="caseImageFollowUp_${draftId}" rows="2" maxlength="4000" onpaste="pasteQuestionWithBold(event)">${escapeHTML(options.__caseImageFollowUp || '')}</textarea>
       <div id="referenceTables_${draftId}">${contentTableSummaries(draftId, questionContentTables(question), true)}</div>
       <button class="btn btn-outline btn-sm" type="button" onclick="addContentTable('${draftId}', true)">+ Add reference table</button>
@@ -700,7 +854,7 @@ function questionDraftTemplate(draftId, number, question={}) {
       <details class="question-editor-explanation" ${question.remark || remarkImageData || remarkVideoUrl ? 'open' : ''}>
         <summary>Review explanation <span class="muted-note">(optional)</span></summary>
         <div class="input-group">
-          <label class="input-label" for="qRemark_${draftId}">Teacher explanation</label>
+          <div class="question-toolbar-actions"><label class="input-label" for="qRemark_${draftId}">Teacher explanation</label> ${questionBoldButton(`qRemark_${draftId}`, 'teacher explanation')}</div>
           <textarea class="remark-editor-area" id="qRemark_${draftId}" placeholder="Write the solution method, reason, or examiner remark...">${escapeHTML(question.remark || '')}</textarea>
         </div>
         ${questionReviewMediaTemplate(draftId, remarkImageData, remarkVideoUrl)}
@@ -730,7 +884,7 @@ function questionDraftTemplate(draftId, number, question={}) {
             <summary>Paste answer list</summary>
             <label class="input-label" for="optionPaste_${draftId}">Answer list</label>
             <textarea class="input-field" id="optionPaste_${draftId}" rows="4" aria-describedby="optionPasteHint_${draftId}"></textarea>
-            <p class="muted-note" id="optionPasteHint_${draftId}">Use one answer per line, or label each answer using the selected style, followed by a period. Filling choices replaces the matching boxes.</p>
+            <p class="muted-note" id="optionPasteHint_${draftId}">Use one answer per line. Letter, Roman numeral, and number labels are optional. Click Fill choices to apply the list and add any extra boxes.</p>
             <button class="btn btn-outline btn-sm" type="button" onclick="fillQuestionOptions('${draftId}')">Fill choices</button>
             <p class="muted-note" id="optionPasteStatus_${draftId}" role="status"></p>
           </details>
@@ -767,23 +921,29 @@ function questionDraftTemplate(draftId, number, question={}) {
   </section>`;
 }
 
+function questionBoldButton(fieldId, label) {
+  return `<button class="btn btn-ghost btn-sm question-toolbar-btn" type="button"
+    data-bold-field="${escapeAttr(fieldId)}" aria-label="Bold ${escapeAttr(label)}"
+    onmousedown="event.preventDefault()" onclick="boldQuestionSelection(this.dataset.boldField)">
+    <strong aria-hidden="true">B</strong> Bold
+  </button>`;
+}
+
 function questionComposerTemplate(draftId, imageData, text='', imageFollowUpText='') {
   return `<div class="question-composer">
     <div class="question-composer-box">
       <div class="question-toolbar-actions">
         <label class="input-label" for="qText_${draftId}">Question text</label>
-        <button class="btn btn-ghost btn-sm question-toolbar-btn" type="button" onclick="boldQuestionSelection('${draftId}')">
-          <strong aria-hidden="true">B</strong> Bold
-        </button>
+        ${questionBoldButton(`qText_${draftId}`, 'question text')}
       </div>
       <textarea class="input-field question-composer-text" onpaste="pasteQuestionWithBold(event)" id="qText_${draftId}" rows="3" placeholder="Write the question here, or add a question photo. Add a table when needed.">${escapeHTML(text)}</textarea>
       ${questionImageUploadTemplate(draftId, 'imageData', 'Question photo', imageData)}
       <details class="question-editor-photo" ${imageFollowUpText ? 'open' : ''}>
         <summary>Text below photo (optional)</summary>
-      <label class="content-table-follow-up-field">
-        <span class="sr-only">Text below photo</span>
+      <div class="content-table-follow-up-field">
+        <div class="question-toolbar-actions"><label for="imageFollowUp_${draftId}" class="sr-only">Text below photo</label> ${questionBoldButton(`imageFollowUp_${draftId}`, 'text below photo')}</div>
         <textarea class="input-field content-table-follow-up-input" id="imageFollowUp_${draftId}" onpaste="pasteQuestionWithBold(event)" rows="3" maxlength="4000" placeholder="Add a question or instruction below the image">${escapeHTML(imageFollowUpText)}</textarea>
-      </label>
+      </div>
       </details>
     </div>
   </div>`;

@@ -3,7 +3,7 @@
   <div class="modal modal-wide question-builder-modal">
     <div class="modal-header">
       <h2 id="qModalTitle">Add Question</h2>
-      <button class="modal-close" aria-label="Close question editor" onclick="closeModal('questionModal')">
+      <button class="modal-close" aria-label="Close question editor" onclick="closeQuestionEditor()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
@@ -52,7 +52,8 @@
           <h3 id="questionTaskActionsTitle">Case tasks</h3>
           <p class="muted-note" id="questionTaskActionsHint">Add a task to turn this question into a case.</p>
         </div>
-        <button class="btn btn-outline" id="convertQuestionBtn" type="button">+ Add task</button>
+        <!-- Keep the expanded text field in place until the Add task click lands. -->
+        <button class="btn btn-outline" id="convertQuestionBtn" type="button" onpointerdown="event.preventDefault()">+ Add task</button>
       </section>
 
     </div>
@@ -70,7 +71,7 @@
         <button class="btn btn-outline btn-sm" id="addQuestionDraftBtn" type="button" onclick="addQuestionDraft()">+ Add question</button>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-outline" onclick="closeModal('questionModal')">Cancel</button>
+        <button class="btn btn-outline" onclick="closeQuestionEditor()">Close</button>
         <button class="btn btn-outline" type="button" id="previewQuestionDraft" onclick="previewActiveQuestionDraft()">Preview</button>
         <button class="btn btn-outline" type="button" id="previewCaseDraft" onclick="previewActiveQuestionDraft(true)" hidden>Preview case</button>
         <button class="btn btn-primary" id="saveQuestionBtn" onclick="saveQuestion()">Save Question</button>

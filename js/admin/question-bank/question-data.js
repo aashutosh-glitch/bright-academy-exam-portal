@@ -67,8 +67,8 @@ function matrixColumns(options={}) {
 function scenarioParts(options={}) {
   const parts = Array.isArray(options.parts) ? options.parts : [];
   return parts.length ? parts : [
-    { id: 'p1', prompt: '', responseType: 'NUMERIC', answer: '', tolerance: 0, points: 1 },
-    { id: 'p2', prompt: '', responseType: 'NUMERIC', answer: '', tolerance: 0, points: 1 }
+    { id: 'p1', prompt: '', responseType: 'SINGLE', answer: '', tolerance: 0, points: 1 },
+    { id: 'p2', prompt: '', responseType: 'SINGLE', answer: '', tolerance: 0, points: 1 }
   ];
 }
 
@@ -92,7 +92,7 @@ function questionContentTables(questionOrOptions={}) {
         choices: Array.isArray(cell.choices) ? cell.choices.map(String) : [],
         answer: String(cell.answer ?? ''),
         tolerance: Number(cell.tolerance || 0),
-        weight: Number(cell.weight || 1)
+        weight: Number(cell.weight ?? 1)
       })) : [],
       rowStyles: Array.isArray(table.rowStyles) ? table.rowStyles.map(String) : [],
       cellStyles: Array.isArray(table.cellStyles) ? table.cellStyles.map(cell => ({

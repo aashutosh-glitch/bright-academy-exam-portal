@@ -77,3 +77,25 @@ test('failed final save preserves B, resumes countdown, autosave and proctoring,
   await state.finalSubmit();
   assert.deepEqual(grades, [100]);
 });
+
+test('fill-in tables grade fractional marks independently and ignore working cells', () => {
+  const exam = { totalMarks: 2, questions: [{ id: 'schedule', type: 'TABLE', points: 2, options: {
+    __contentTables: [{ id: 'assets', answerCells: [
+      { row: 0, column: 1, type: 'number', answer: '400', weight: 1.5 },
+      { row: 0, column: 2, type: 'number', answer: '100', weight: 0.5 },
+      { row: 1, column: 1, type: 'number', answer: '', weight: 0 }
+    ] }]
+  } }] };
+  assert.equal(gradeAttempt(exam, [{ questionId: 'schedule', selected: [
+    'tc:assets:0:1:400', 'tc:assets:0:2:0', 'tc:assets:1:1:327'
+  ] }]), 75);
+});
+
+test('grouped choices earn marks independently and multi-answer groups require the full key', () => {
+  const exam = { totalMarks: 3, questions: [{ id: 'task', type: 'SCENARIO', points: 3, options: { parts: [
+    { id: 'a', responseType: 'SINGLE', correctChoices: ['1'], points: 1 },
+    { id: 'b', responseType: 'MULTI', correctChoices: ['0', '2'], points: 2 }
+  ] } }] };
+  assert.equal(gradeAttempt(exam, [{ questionId: 'task', selected: ['a:1', 'b:0'] }]), 33.33);
+  assert.equal(gradeAttempt(exam, [{ questionId: 'task', selected: ['a:1', 'b:2,0'] }]), 100);
+});

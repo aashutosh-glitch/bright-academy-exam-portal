@@ -101,6 +101,25 @@
     padding: 8px 12px;
   }
 
+  .exam-topbar-details {
+    display: contents;
+  }
+
+  .paper-preview .exam-topbar {
+    grid-template-areas: "label close" "details details";
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .paper-preview .exam-preview-label { grid-area: label; }
+  .paper-preview button.exam-preview-control { grid-area: close; }
+
+  .paper-preview .exam-topbar-details {
+    display: flex;
+    grid-area: details;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
   .exam-topbar-left {
     grid-area: identity;
     gap: 8px;
@@ -111,10 +130,6 @@
   .exam-topbar .exam-brand-mark {
     max-width: 72px;
     height: 22px;
-  }
-
-  .exam-topbar .question-number {
-    font-size: .68rem;
   }
 
   .exam-topbar-center {
@@ -203,8 +218,7 @@
 
   .exam-footer-status {
     align-items: flex-start;
-    flex-direction: column;
-    gap: 2px;
+    gap: 2px 8px;
     grid-column: 1;
     grid-row: 1;
   }

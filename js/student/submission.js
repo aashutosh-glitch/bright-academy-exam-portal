@@ -32,7 +32,7 @@ function setSubmitBusy(busy) {
 // See backend/test/submission.test.js for in-flight edits and rollback.
 async function finalSubmit() {
   closeSubmitModal();
-  await doSubmit();
+  if (!activeExam?.preview) await doSubmit();
 }
 async function autoSubmit() {
   await doSubmit();

@@ -141,50 +141,70 @@ function renderQuestionBank() {
   const tbody = document.getElementById('questionBankRows');
   if (!tbody) return;
   if (!selectedExam) {
-    tbody.innerHTML = '<tr><td colspan="7" class="table-empty-lg">Create an exam folder before adding questions.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="4" class="table-empty-lg">Create an exam folder before adding questions.</td></tr>';
     return;
   }
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="7" class="table-empty-lg">No questions in this exam yet. Click "+ Add Question" to build this paper.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="4" class="table-empty-lg">No questions in this exam yet. Click "+ Add Question" to build this paper.</td></tr>';
     return;
   }
 
   const groups = examQuestionGroups(filtered);
-  tbody.innerHTML = filtered.map((q,i) => {
-    const groupIndex = groups.findIndex(group => i <= group.end);
-    const group = groups[groupIndex];
-    const type = normalizeQuestionType(q.type);
-    const typeMeta = questionTypeMeta(type);
-    const correctDisplay = correctAnswerSummary(q);
-    const optionsDisplay = optionSummary(q);
-    return `<tr>
-      <td class="mono-muted">${groupIndex + 1}${group.caseId ? `<div>Task ${i - group.start + 1}</div>` : ''}</td>
-      <td class="question-text-cell">
-        ${q.options?.__sectionStart === 'A' || q.options?.__sectionStart === 'B' ? `<div class="question-asset-note">Starts Section ${q.options.__sectionStart}</div>` : ''}
-        ${q.options?.__caseTitle ? `<div class="question-asset-note">Case · ${escapeHTML(q.options.__caseTitle)}</div>` : ''}
-        <div class="question-text-line">${formatQuestionText(q.text)}</div>
-        ${q.imageData ? '<div class="question-asset-note">Question image attached</div>' : ''}
-        <div class="question-options-line">${optionsDisplay}</div>
-      </td>
-      <td><span class="badge ${typeMeta.badgeClass}">${typeMeta.label}</span></td>
-      <td><span class="badge badge-grey">${Number(q.points || 1)} mark${Number(q.points || 1)!==1?'s':''}</span></td>
-      <td>
-        <span class="correct-key-pill">${correctDisplay}</span>
-        <span class="admin-only-note">admin only</span>
-      </td>
-      <td class="question-remark-cell">
-        ${q.remark
-          ? `<span class="question-remark-preview" title="${q.remark}">${q.remark.substr(0,50)}…</span>`
-          : '<span class="question-no-remark">No remark</span>'}
-        ${q.remarkImageData ? '<span class="question-asset-note">Review image attached</span>' : ''}
-        ${q.remarkVideoUrl ? '<span class="question-asset-note">Review video attached</span>' : ''}
-      </td>
-      <td><div class="row-actions">
-        ${!group.caseId || i === group.start ? `<button class="btn btn-ghost btn-sm" onclick="openEditQuestion('${q.examId}','${q.id}')">${group.caseId ? 'Edit case' : 'Edit'}</button>` : ''}
-        <button class="btn btn-ghost btn-sm force-logout-btn" onclick="deleteQuestion('${q.examId}','${q.id}')">Delete</button>
-      </div></td>
-    </tr>`;
+  if (countEl) countEl.textContent = `${groups.length} question${groups.length === 1 ? '' : 's'}`;
+  let currentSection;
+  tbody.innerHTML = groups.map((group, index) => {
+    const questions = filtered.slice(group.start, group.end + 1);
+    const first = questions[0];
+    const explicitSection = first.options?.__sectionStart;
+    const section = explicitSection === 'A' || explicitSection === 'B' ? explicitSection : currentSection || examSectionAt(filtered, group.start);
+    let heading = '';
+    if (index === 0 || section !== currentSection) {
+      const next = groups.slice(index + 1).findIndex(item => ['A', 'B'].includes(filtered[item.start].options?.__sectionStart) && filtered[item.start].options.__sectionStart !== section);
+      const count = next < 0 ? groups.length - index : next + 1;
+      heading = `<tr class="question-section-row"><th colspan="4">${section ? `Section ${section}` : 'Questions'} <span>${count} question${count === 1 ? '' : 's'}</span></th></tr>`;
+    }
+    currentSection = section;
+    if (group.caseId) {
+      const marks = Number(questions.reduce((sum, question) => sum + Number(question.points ?? 1), 0).toFixed(2));
+      heading += `<tr class="question-case-row">
+        <th scope="row">Q${index + 1}</th>
+        <td><strong>${formatQuestionText(first.options?.__caseTitle || 'Case question')}</strong><div class="question-row-meta">${questions.length} task${questions.length === 1 ? '' : 's'}</div></td>
+        <td class="question-row-marks">${marks}</td>
+        <td><button class="btn btn-outline btn-sm" onclick="openEditQuestion('${escapeAttr(first.examId)}','${escapeAttr(first.id)}')">Edit case</button></td>
+      </tr>`;
+    }
+    return heading + questions.map((question, taskIndex) => questionBankRow(question, index + 1, group.caseId ? taskIndex + 1 : null)).join('');
   }).join('');
+}
+
+function questionBankRow(question, number, task) {
+  const type = normalizeQuestionType(question.type);
+  const typeLabel = ({
+    single: 'Single answer', multi: 'Multiple answers', matrix: 'Classification grid', table: 'Fill-in table',
+    scenario: question.options?.parts?.some(part => ['SINGLE', 'MULTI'].includes(part.responseType)) ? 'Grouped choices' : 'Scenario'
+  })[type] || questionTypeMeta(type).label;
+  const examId = escapeAttr(question.examId);
+  const id = escapeAttr(question.id);
+  return `<tr class="question-bank-item${task ? ' question-task-row' : ''}">
+    <th scope="row">${task ? `Task ${task}` : `Q${number}`}</th>
+    <td>
+      <div class="question-text-line">${formatQuestionText(question.text || (question.imageData ? 'Image question' : 'Question'))}</div>
+      <div class="question-row-meta">${typeLabel}${question.imageData ? ' · Image attached' : ''}</div>
+      <details class="question-row-details">
+        <summary>Answer &amp; details</summary>
+        <div><strong>Answer key</strong> ${escapeHTML(correctAnswerSummary(question) || '—')}</div>
+        <div>${formatQuestionText(optionSummary(question))}</div>
+        ${question.remark ? `<div><strong>Teacher remark</strong> ${formatQuestionText(question.remark)}</div>` : ''}
+        ${question.remarkImageData ? '<div>Review image attached</div>' : ''}
+        ${question.remarkVideoUrl ? '<div>Review video attached</div>' : ''}
+      </details>
+    </td>
+    <td class="question-row-marks">${Number(question.points ?? 1)}</td>
+    <td><div class="row-actions">
+      <button class="btn btn-ghost btn-sm" onclick="openEditQuestion('${examId}','${id}')">${task ? 'Edit task' : 'Edit'}</button>
+      <button class="btn btn-ghost btn-sm force-logout-btn" onclick="deleteQuestion('${examId}','${id}')">Delete</button>
+    </div></td>
+  </tr>`;
 }
 
 async function filterQuestions(val) {
@@ -291,12 +311,21 @@ function showStudentPaperPreview(exam, questions) {
       type: 'student-paper-preview',
       title: exam.title,
       subject: exam.subject,
+      duration: exam.duration,
+      timerEnabled: exam.timerEnabled,
       theme: document.documentElement.dataset.theme,
       questions
     }, '*');
   }, { once: true });
-  frame.src = 'paper-preview.html?v=20261205-visible-table-text';
+  frame.src = 'paper-preview.html?v=20261206-theme-label';
   dialog.append(frame);
-  dialog.addEventListener('close', () => frame.remove(), { once: true });
+  function closeFromPreview(event) {
+    if (event.source === frame.contentWindow && event.origin === 'null' && event.data === 'close-paper-preview') dialog.close();
+  }
+  window.addEventListener('message', closeFromPreview);
+  dialog.addEventListener('close', () => {
+    window.removeEventListener('message', closeFromPreview);
+    frame.remove();
+  }, { once: true });
   dialog.showModal();
 }

@@ -55,10 +55,18 @@ function validateAttemptAnswers(questions, answers) {
 
     if (question.type === 'SCENARIO') {
       const parts = Array.isArray(question.options?.parts) ? question.options.parts : [];
-      const partIds = new Set(parts.map(part => part.id));
+      const byId = new Map(parts.map(part => [part.id, part]));
+      const seen = new Set();
       answer.selected.forEach(value => {
-        const [partId] = String(value).split(':');
-        if (!partIds.has(partId)) throw badRequest(`Scenario response part not found: ${partId}`);
+        const [partId, ...rest] = String(value).split(':');
+        const part = byId.get(partId);
+        if (!part || seen.has(partId)) throw badRequest('Invalid or duplicate scenario response part');
+        seen.add(partId);
+        if (['SINGLE', 'MULTI'].includes(part.responseType)) {
+          const keys = rest.join(':').split(',');
+          if ((part.responseType === 'SINGLE' && keys.length !== 1) || new Set(keys).size !== keys.length
+            || keys.some(key => !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= part.choices.length)) throw badRequest('Invalid scenario choice');
+        }
       });
       continue;
     }

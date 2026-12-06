@@ -6,7 +6,7 @@ function gradeSubmission(exam, studentAnswers) {
     const type = String(q.type || 'single').toLowerCase();
     const tableCells = type === 'table' ? (q.options?.__contentTables || []).flatMap(table => (table.answerCells || []).map(cell => ({ ...cell, tableId: table.id }))) : [];
     const points = tableCells.length
-      ? Number(tableCells.reduce((sum, cell) => sum + Number(cell.weight || 1), 0).toFixed(2))
+      ? Number(tableCells.reduce((sum, cell) => sum + Number(cell.weight ?? 1), 0).toFixed(2))
       : Number(q.points || 1);
     questionPossible += points;
     if (type === 'written') return;
@@ -37,6 +37,11 @@ function gradeSubmission(exam, studentAnswers) {
       }));
       (q.options?.parts || []).forEach(part => {
         if (String(part.responseType || 'NUMERIC').toUpperCase() === 'WRITTEN') return;
+        if (['SINGLE', 'MULTI'].includes(part.responseType)) {
+          const picked = (selected.get(part.id) || '').split(',').sort().join(',');
+          if (picked && picked === (part.correctChoices || []).slice().sort().join(',')) earned += Number(part.points || 1);
+          return;
+        }
         const value = Number(selected.get(part.id));
         const answer = Number(part.answer);
         const tolerance = Number(part.tolerance || 0);
@@ -50,7 +55,7 @@ function gradeSubmission(exam, studentAnswers) {
         const [prefix, tableId, row, column, ...rest] = String(item).split(':');
         return [`${prefix}:${tableId}:${row}:${column}`, rest.join(':')];
       }));
-      const possibleWeight = tableCells.reduce((sum, cell) => sum + Number(cell.weight || 1), 0);
+      const possibleWeight = tableCells.reduce((sum, cell) => sum + Number(cell.weight ?? 1), 0);
       if (!possibleWeight) return;
       const earnedWeight = tableCells.reduce((sum, cell) => {
         const response = responses.get(`tc:${cell.tableId}:${cell.row}:${cell.column}`);
@@ -58,7 +63,7 @@ function gradeSubmission(exam, studentAnswers) {
         const correct = cell.type === 'number'
           ? Number.isFinite(Number(response)) && Math.abs(Number(response) - Number(cell.answer)) <= Number(cell.tolerance || 0)
           : response === cell.answer;
-        return sum + (correct ? Number(cell.weight || 1) : 0);
+        return sum + (correct ? Number(cell.weight ?? 1) : 0);
       }, 0);
       earned += points * earnedWeight / possibleWeight;
       return;

@@ -27,7 +27,7 @@ export function studentQuestionShape(question) {
     options.rows = (Array.isArray(source.rows) ? source.rows : []).map(({ id, text }) => ({ id, text }));
     options.columns = (Array.isArray(source.columns) ? source.columns : []).map(({ id, label }) => ({ id, label }));
   } else if (question.type === 'SCENARIO') {
-    options.parts = (Array.isArray(source.parts) ? source.parts : []).map(({ id, prompt, responseType, points }) => ({ id, prompt, responseType, points }));
+    options.parts = (Array.isArray(source.parts) ? source.parts : []).map(({ id, prompt, responseType, points, choices }) => ({ id, prompt, responseType, points, ...(Array.isArray(choices) ? { choices } : {}) }));
   }
 
   if (Array.isArray(source.__contentTables)) {

@@ -1,3 +1,12 @@
+let scenarioGroupIndex = 0;
+
+function scenarioGroupCount(question) {
+  const parts = question.options?.parts;
+  return normalizeStudentQuestionType(question.type) === 'scenario' && parts?.length > 1 &&
+    parts.every(part => ['SINGLE', 'MULTI'].includes(String(part.responseType).toUpperCase()))
+    ? parts.length : 0;
+}
+
 function renderQuestionNav() {
   renderQuestionNavigatorRows();
 }
@@ -5,13 +14,14 @@ function renderQuestionNav() {
 function questionOptionHTML(key, text, selected, type, label=key) {
   return `<div class="option-item${selected ? ' selected' : ''}" role="button" tabindex="0" aria-pressed="${selected}" data-option-key="${escapeAttr(key)}">
     <div class="option-key">${escapeHTML(label)}</div>
-    <div class="option-text">${escapeHTML(text)}</div>
+    <div class="option-text">${formatQuestionText(text)}</div>
     ${type === 'multi' ? `<div class="option-check-wrap" aria-hidden="true"><input type="checkbox" class="option-check" ${selected ? 'checked' : ''} tabindex="-1" readonly></div>` : ''}
   </div>`;
 }
 
 function renderQuestion() {
   const q = activeExam.questions[currentQ];
+  const groupCount = scenarioGroupCount(q);
   const section = examSectionAt(activeExam.questions, currentQ);
   const groups = examQuestionGroups(activeExam.questions);
   const groupIndex = groups.findIndex(group => currentQ <= group.end);
@@ -22,6 +32,7 @@ function renderQuestion() {
   const caseBackground = document.getElementById('examCaseBackground');
   const caseTasks = document.getElementById('examCaseTasks');
   if (caseBackground && caseTasks) {
+    caseBackground.closest('.exam-question-area')?.classList.toggle('exam-case-layout', Boolean(group.caseId));
     caseBackground.classList.toggle('is-hidden', !group.caseId);
     caseTasks.classList.toggle('is-hidden', !group.caseId);
     if (group.caseId) {
@@ -29,8 +40,8 @@ function renderQuestion() {
       if (caseBackground.dataset.caseId !== group.caseId) {
         caseBackground.dataset.caseId = group.caseId;
         const references = questionContentTables(first).filter(table => table.reference ?? !table.answerCells?.length);
-        caseBackground.innerHTML = `<h2>${escapeHTML(first.options.__caseTitle || 'Case question')}</h2>
-          <details open><summary>Background</summary>
+        caseBackground.innerHTML = `<h2>${formatQuestionText(first.options.__caseTitle || 'Case question')}</h2>
+          <details ${window.matchMedia?.('(min-width: 900px)').matches ? 'open' : ''}><summary>Background</summary>
           <div>${formatQuestionText(first.options.__caseBackground || '')}</div>
           ${first.options.__caseImage ? `<img class="question-asset-image" src="${escapeAttr(first.options.__caseImage)}" alt="Case background attachment">` : ''}
           ${tableFollowUpHTML(first.options.__caseImageFollowUp)}
@@ -42,7 +53,10 @@ function renderQuestion() {
       ).join('');
       caseTasks.onclick = event => {
         const button = event.target.closest('[data-task-index]');
-        if (button) jumpToQuestion(Number(button.dataset.taskIndex));
+        if (!button) return;
+        const taskIndex = Number(button.dataset.taskIndex);
+        jumpToQuestion(taskIndex);
+        caseTasks.querySelector('[aria-current="step"]')?.focus({ preventScroll: true });
       };
     }
   }
@@ -51,7 +65,11 @@ function renderQuestion() {
     sectionEl.textContent = section ? `Section ${section}` : '';
     sectionEl.classList.toggle('is-hidden', !section);
   }
-  document.getElementById('questionNumber').textContent = `Question ${groupIndex + 1} of ${groups.length} · ${markText}`;
+  const taskPosition = document.getElementById('examTaskPosition');
+  taskPosition.textContent = group.caseId ? `Task ${currentQ - group.start + 1} of ${tasks.length}` : '';
+  taskPosition.classList.toggle('is-hidden', !group.caseId);
+  document.getElementById('questionNumber').textContent = `Question ${groupIndex + 1} of ${groups.length}`;
+  document.getElementById('examQuestionMarks').textContent = markText;
   document.getElementById('questionBackground')?.classList.toggle('is-hidden', section !== 'B' || Boolean(group.caseId));
   document.getElementById('questionText').innerHTML = formatQuestionText(q.text);
   const imageWrap = document.getElementById('questionImageWrap');
@@ -91,7 +109,7 @@ function renderQuestion() {
     typeHint.textContent = 'Select one answer in each row';
     typeHint.style.display = 'block';
   } else if (qType === 'scenario') {
-    typeHint.textContent = 'Complete each answer part in the scenario';
+    typeHint.textContent = groupCount ? `Answer group ${scenarioGroupIndex + 1} of ${groupCount}` : 'Complete each answer group';
     typeHint.style.display = 'block';
   } else if (qType === 'table') {
     typeHint.textContent = 'Complete each answer cell in the table';
@@ -118,7 +136,7 @@ function renderQuestion() {
   } else if (qType === 'matrix') {
     opts.innerHTML = matrixQuestionHTML(q, Array.isArray(currentAns) ? currentAns : []);
   } else if (qType === 'scenario') {
-    opts.innerHTML = scenarioQuestionHTML(q, Array.isArray(currentAns) ? currentAns : []);
+    opts.innerHTML = scenarioQuestionHTML(q, Array.isArray(currentAns) ? currentAns : [], groupCount ? scenarioGroupIndex : null);
   } else if (qType === 'table') {
     opts.innerHTML = '';
   } else {
@@ -141,15 +159,21 @@ function renderQuestion() {
   for (const input of opts.querySelectorAll('[data-matrix-row]')) {
     input.onchange = () => selectMatrixAnswer(q.id, input.dataset.matrixRow, input.value);
   }
+  for (const group of opts.querySelectorAll('[data-scenario-choice-group]')) {
+    group.onchange = () => {
+      group.querySelectorAll('label.option-item').forEach(card => card.classList.toggle('selected', card.querySelector('input').checked));
+      const selected = Array.from(group.querySelectorAll('input:checked'), input => input.value).join(',');
+      writeScenarioAnswer(q.id, group.dataset.scenarioChoiceGroup, selected);
+    };
+  }
   for (const input of opts.querySelectorAll('[data-scenario-part]')) {
     input.oninput = () => writeScenarioAnswer(q.id, input.dataset.scenarioPart, input.value);
   }
 
-  document.getElementById('prevBtn').disabled = currentQ === 0;
+  document.getElementById('prevBtn').disabled = currentQ === 0 && scenarioGroupIndex === 0;
   const nextButton = document.getElementById('nextBtn');
   const lastQuestion = currentQ === activeExam.questions.length - 1;
-  nextButton.textContent = lastQuestion && !activeExam.preview ? 'Review & Submit' : 'Next →';
-  nextButton.disabled = Boolean(activeExam.preview && lastQuestion);
+  nextButton.textContent = scenarioGroupIndex + 1 < groupCount ? 'Next group →' : lastQuestion ? 'Review & Submit' : 'Next →';
   const flagButton = document.getElementById('questionFlagBtn');
   const flagged = flaggedQuestions.has(q.id);
   flagButton.classList.toggle('is-flagged', flagged);
@@ -230,7 +254,7 @@ function questionContentTablesHTML(question={}) {
       const rows = Array.isArray(table.rows) ? table.rows : [];
       const answersByCell = new Map((table.answerCells || []).map(cell => [`${cell.row}:${cell.column}`, cell]));
       const stylesByCell = new Map((table.cellStyles || []).map(cell => [`${cell.row}:${cell.column}`, cell]));
-      return `<div class="question-content-table">
+      return `<div class="question-content-table${tableQuestion && answersByCell.size ? ' table-with-answers' : ''}">
         ${table.caption ? `<div class="question-content-table-caption">${formatQuestionText(table.caption)}</div>` : ''}
         <div class="question-content-table-scroll">
           <table>
@@ -256,11 +280,19 @@ function contentTableCellHTML(question, table, tableIndex, rowIndex, columnIndex
   const key = `${tableId}:${rowIndex}:${columnIndex}`;
   const value = selectedCells.get(key) || '';
   const prompt = Array.isArray(row) ? row[columnIndex] || '' : '';
-  const label = escapeHTML(String(prompt || columns[columnIndex] || '').replace(/\*\*([\s\S]+?)\*\*/g, '$1'));
-  if (cell.type === 'select') {
-    return `<td class="${styleClass}"><div class="table-answer-cell-content">${prompt ? `<span class="table-answer-prompt">${formatQuestionText(prompt)}</span>` : ''}<label class="sr-only" for="${id}">Answer for ${label}</label><select id="${id}" class="table-answer-select" data-table-id="${escapeAttr(tableId)}" data-row="${rowIndex}" data-column="${columnIndex}"><option value="">Choose…</option>${(cell.choices || []).map(choice => `<option value="${escapeAttr(choice)}" ${value === choice ? 'selected' : ''}>${escapeHTML(choice)}</option>`).join('')}</select></div></td>`;
-  }
-  return `<td class="${styleClass}"><div class="table-answer-cell-content">${prompt ? `<span class="table-answer-prompt">${formatQuestionText(prompt)}</span>` : ''}<label class="sr-only" for="${id}">Number answer for ${label}</label><input id="${id}" class="table-answer-number" type="number" step="any" value="${escapeAttr(value)}" data-table-id="${escapeAttr(tableId)}" data-row="${rowIndex}" data-column="${columnIndex}"></div></td>`;
+  const label = escapeAttr([
+    `Row ${rowIndex + 1}`,
+    columnIndex > 0 ? row?.[0] : '',
+    columns[columnIndex] || `Column ${columnIndex + 1}`,
+    prompt
+  ].filter(Boolean).join(', ').replace(/\*\*([\s\S]+?)\*\*/g, '$1'));
+  const attributes = `id="${escapeAttr(id)}" aria-label="${label}" data-table-id="${escapeAttr(tableId)}" data-row="${rowIndex}" data-column="${columnIndex}"`;
+  const control = cell.type === 'select'
+    ? `<select class="table-answer-select" ${attributes}><option value=""></option>${(cell.choices || []).map(choice => `<option value="${escapeAttr(choice)}" ${value === choice ? 'selected' : ''}>${escapeHTML(choice)}</option>`).join('')}</select>`
+    : `<input class="table-answer-number" ${attributes} type="number" step="any" autocomplete="off" value="${escapeAttr(value)}">`;
+  return prompt
+    ? `<td class="${styleClass}"><div class="table-answer-cell-content"><span class="table-answer-prompt">${formatQuestionText(prompt)}</span>${control}</div></td>`
+    : `<td class="${styleClass} table-answer-cell">${control}</td>`;
 }
 
 function writeTableCellAnswer(questionId, tableId, row, column, value) {
@@ -293,7 +325,7 @@ function renderQuestionContentTables(question={}) {
   wrap.style.display = html ? 'block' : 'none';
 }
 
-function scenarioQuestionHTML(question, selected=[]) {
+function scenarioQuestionHTML(question, selected=[], activeGroup = null) {
   const parts = Array.isArray(question.options?.parts) ? question.options.parts : [];
   const values = new Map(selected.map(item => {
     const [partId, ...rest] = String(item).split(':');
@@ -301,11 +333,28 @@ function scenarioQuestionHTML(question, selected=[]) {
   }));
   return `<div class="scenario-answer-box">
     ${parts.map((part, index) => {
+      if (activeGroup !== null && index !== activeGroup) return '';
       const type = String(part.responseType || 'NUMERIC').toUpperCase();
       const value = values.get(part.id) || '';
+      if (['SINGLE', 'MULTI'].includes(type)) {
+        return `<fieldset class="scenario-answer-part" data-scenario-choice-group="${escapeAttr(part.id)}">
+          <legend>Group ${index + 1} · ${Number(part.points || 1)} ${Number(part.points || 1) === 1 ? 'mark' : 'marks'}</legend>
+          ${part.prompt ? `<p>${formatQuestionText(part.prompt)}</p>` : ''}
+          ${activeGroup === null && index > 0 && question.text ? `<button class="btn btn-ghost btn-sm" type="button" onclick="document.getElementById('questionText').scrollIntoView({block: 'start'})">Back to prompt</button>` : ''}
+          <p class="scenario-answer-meta">${type === 'SINGLE' ? 'Select one answer' : 'Select all correct answers'}</p>
+          ${(part.choices || []).map((choice, index) => {
+            const checked = value.split(',').includes(String(index));
+            return `<label class="option-item${checked ? ' selected' : ''}">
+              <input type="${type === 'SINGLE' ? 'radio' : 'checkbox'}" name="scenario_${escapeAttr(question.id)}_${escapeAttr(part.id)}" value="${index}" ${checked ? 'checked' : ''}>
+              <span class="option-key">${String.fromCharCode(65 + index)}</span>
+              <span class="option-text">${formatQuestionText(choice)}</span>
+            </label>`;
+          }).join('')}
+        </fieldset>`;
+      }
       return `<div class="scenario-answer-part">
         <div class="scenario-answer-meta">Part ${index + 1} · ${Number(part.points || 1)} mark${Number(part.points || 1)!==1?'s':''}</div>
-        <label class="written-answer-label" for="scenario_${question.id}_${escapeAttr(part.id)}">${escapeHTML(part.prompt)}</label>
+        <label class="written-answer-label" for="scenario_${question.id}_${escapeAttr(part.id)}">${formatQuestionText(part.prompt)}</label>
         ${type === 'WRITTEN'
           ? `<textarea id="scenario_${question.id}_${escapeAttr(part.id)}" class="written-answer-input" rows="5" maxlength="8000" data-scenario-part="${escapeAttr(part.id)}">${escapeHTML(value)}</textarea>`
           : `<input id="scenario_${question.id}_${escapeAttr(part.id)}" class="numeric-answer-input" type="number" step="any" value="${escapeAttr(value)}" placeholder="Enter number" data-scenario-part="${escapeAttr(part.id)}">`}
@@ -333,16 +382,44 @@ function writeScenarioAnswer(qId, partId, value) {
 }
 
 function nextQuestion() {
-  if (currentQ < activeExam.questions.length-1) {
-    currentQ++;
-    renderQuestion();
-    updateProctorSession();
-    return;
+  if (scenarioGroupIndex + 1 < scenarioGroupCount(activeExam.questions[currentQ])) {
+    jumpToQuestion(currentQ, scenarioGroupIndex + 1);
+  } else if (currentQ < activeExam.questions.length - 1) {
+    jumpToQuestion(currentQ + 1);
+  } else {
+    confirmSubmit();
   }
-  if (!activeExam.preview) confirmSubmit();
 }
-function prevQuestion() { if (currentQ > 0) { currentQ--; renderQuestion(); updateProctorSession(); } }
-function jumpToQuestion(i) { currentQ = i; renderQuestion(); updateProctorSession(); }
+
+function prevQuestion() {
+  if (scenarioGroupIndex > 0) {
+    jumpToQuestion(currentQ, scenarioGroupIndex - 1);
+  } else if (currentQ > 0) {
+    const previous = currentQ - 1;
+    jumpToQuestion(previous, Math.max(0, scenarioGroupCount(activeExam.questions[previous]) - 1));
+  }
+}
+
+function jumpToQuestion(i, groupIndex = 0) {
+  const sameTask = currentQ === i && scenarioGroupIndex !== groupIndex;
+  const previousCase = activeExam.questions[currentQ]?.options?.__caseId;
+  scenarioGroupIndex = groupIndex;
+  currentQ = i;
+  renderQuestion();
+  if (previousCase && previousCase === activeExam.questions[i]?.options?.__caseId) {
+    if (window.matchMedia?.('(min-width: 900px)').matches) {
+      const taskPane = document.querySelector('.exam-case-task-pane');
+      if (taskPane) taskPane.scrollTop = 0;
+    } else {
+      const background = document.querySelector('#examCaseBackground details');
+      if (background) background.open = false;
+    }
+  }
+  if (sameTask && (!previousCase || !window.matchMedia?.('(min-width: 900px)').matches)) {
+    document.getElementById('questionText')?.scrollIntoView({ block: 'start' });
+  }
+  updateProctorSession();
+}
 
 function openQuestionNavigator() {
   renderQuestionNavigatorRows();

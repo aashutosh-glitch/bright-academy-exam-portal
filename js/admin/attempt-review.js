@@ -55,7 +55,7 @@ async function openAttemptReview(examId, attemptId) {
       const optionClass = right ? 'correct' : picked ? 'picked' : '';
       return `<div class="answer-review-option ${optionClass}">
         <strong class="answer-option-key">${escapeHTML(questionOptionLabel(key, q.options))}</strong>
-        <span class="answer-option-text">${escapeHTML(text)}</span>
+        <span class="answer-option-text">${formatQuestionText(text)}</span>
         ${right ? '<span class="badge badge-green">Correct</span>' : ''}
         ${picked && !right ? '<span class="badge badge-red">Student</span>' : picked ? '<span class="badge badge-grey">Picked</span>' : ''}
       </div>`;
@@ -68,7 +68,7 @@ async function openAttemptReview(examId, attemptId) {
       : '';
     const remarkVideoHTML = q.remarkVideoUrl ? adminReviewVideoHTML(q.remarkVideoUrl) : '';
     const remarkHTML = q.remark || q.remarkImageData || q.remarkVideoUrl
-      ? `<div class="answer-remark"><strong class="answer-remark-label">Teacher remark</strong>${q.remark ? escapeHTML(q.remark) : ''}${remarkImageHTML}${remarkVideoHTML}</div>`
+      ? `<div class="answer-remark"><strong class="answer-remark-label">Teacher remark</strong>${q.remark ? formatQuestionText(q.remark) : ''}${remarkImageHTML}${remarkVideoHTML}</div>`
       : '';
     return `<div class="answer-review-card">
       <div class="answer-review-head">
@@ -139,21 +139,29 @@ function questionContentTablesHTML(question={}, answers=[]) {
       const rows = Array.isArray(table.rows) ? table.rows : [];
       const tableId = table.id || `table${tableIndex + 1}`;
       const answerCells = new Map((table.answerCells || []).map(cell => [`${cell.row}:${cell.column}`, cell]));
+      const showMarks = answerCells.size > 0;
       const cellStyles = new Map((table.cellStyles || []).map(cell => [`${cell.row}:${cell.column}`, cell]));
       return `<div class="question-content-table">
         ${table.caption ? `<div class="question-content-table-caption">${formatQuestionText(table.caption)}</div>` : ''}
         <div class="question-content-table-scroll">
           <table>
-            <thead><tr>${columns.map(column => `<th>${formatQuestionText(column)}</th>`).join('')}</tr></thead>
+            <thead><tr>${columns.map(column => `<th>${formatQuestionText(column)}</th>`).join('')}${showMarks ? '<th scope="col">Row marks</th>' : ''}</tr></thead>
             <tbody>
-              ${rows.map((row, rowIndex) => `<tr class="table-row-${escapeAttr(table.rowStyles?.[rowIndex] || 'normal')}">${columns.map((_, columnIndex) => {
+              ${rows.map((row, rowIndex) => {
+                let earned = 0;
+                let available = 0;
+                return `<tr class="table-row-${escapeAttr(table.rowStyles?.[rowIndex] || 'normal')}">${columns.map((_, columnIndex) => {
                 const cell = answerCells.get(`${rowIndex}:${columnIndex}`);
                 const style = cellStyles.get(`${rowIndex}:${columnIndex}`) || {};
                 const styleClass = [style.bold ? 'table-cell-bold' : '', style.indent ? 'table-cell-indent' : ''].filter(Boolean).join(' ');
                 const response = responses.get(`${tableId}:${rowIndex}:${columnIndex}`);
                 const correct = response !== undefined && (cell?.type === 'number' ? Math.abs(Number(response) - Number(cell.answer)) <= Number(cell.tolerance || 0) : response === cell?.answer);
-                return `<td class="${styleClass}">${formatQuestionText(Array.isArray(row) ? row[columnIndex] || '' : '')}${cell && response !== undefined ? `<small class="table-review-answer">Student answer: ${escapeHTML(response)}${correct ? ' · Correct' : ' · Incorrect'}</small>` : ''}</td>`;
-              }).join('')}</tr>`).join('')}
+                const marks = cell ? Number(cell.weight ?? 1) : 0;
+                if (correct) earned += marks;
+                available += marks;
+                return `<td class="${styleClass}">${formatQuestionText(Array.isArray(row) ? row[columnIndex] || '' : '')}${cell?.answer !== undefined && cell.answer !== '' ? `<small class="table-review-answer">Expected: ${escapeHTML(cell.answer)}</small>` : ''}${cell && response !== undefined ? `<small class="table-review-answer">Student answer: ${escapeHTML(response)}${Number(cell.weight ?? 1) === 0 ? ' · Working cell' : correct ? ' · Correct' : ' · Incorrect'}</small>` : ''}${cell ? `<small class="table-review-answer">${correct ? marks : 0} / ${marks} marks</small>` : ''}</td>`;
+              }).join('')}${showMarks ? `<td>${Number(earned.toFixed(2))} / ${Number(available.toFixed(2))}</td>` : ''}</tr>`;
+              }).join('')}
             </tbody>
           </table>
         </div>

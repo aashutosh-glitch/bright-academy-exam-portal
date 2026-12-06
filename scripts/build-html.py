@@ -43,6 +43,7 @@ PAGES = {
         "student/document.html",
         "student/exam/preview-body.html",
         "student/exam/runner.html",
+        "student/exam/runner-dialogs.html",
         "student/exam/preview.html",
     ],
     "student.html": [
@@ -53,6 +54,7 @@ PAGES = {
         "student/pages/results.html",
         "shared/portal-end.html",
         "student/exam/runner.html",
+        "student/exam/runner-dialogs.html",
         "student/exam/instructions.html",
         "student/exam/dialogs.html",
         "student/profile.html",

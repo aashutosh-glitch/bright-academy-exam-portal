@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="css/common/components/buttons.css?v=95017b534a7b">
 <link rel="stylesheet" href="css/common/components/cards.css?v=5402a18814c4">
 <link rel="stylesheet" href="css/common/components/forms.css?v=86d735e09702">
-<link rel="stylesheet" href="css/common/components/tables.css?v=5cd6e2dcfe30">
+<link rel="stylesheet" href="css/common/components/tables.css?v=8f34bcde1634">
 <link rel="stylesheet" href="css/common/components/toasts.css?v=54dce00766ae">
 <link rel="stylesheet" href="css/common/layout/app-shell.css?v=64d731dea025">
 <link rel="stylesheet" href="css/common/components/modals.css?v=79d8fc94b582">
@@ -25,15 +25,15 @@
 <link rel="stylesheet" href="css/common/components/matrix.css?v=707cb1d1e9fd">
 <link rel="stylesheet" href="css/pages/admin/exams.css?v=835d65686d9b">
 <link rel="stylesheet" href="css/pages/admin/question-editor/builder.css?v=67feea93566e">
-<link rel="stylesheet" href="css/pages/admin/question-editor/content.css?v=4dd86bbcb0f2">
+<link rel="stylesheet" href="css/pages/admin/question-editor/content.css?v=00d8013f14e1">
 <link rel="stylesheet" href="css/pages/admin/question-editor/answers.css?v=fd36aeb57086">
-<link rel="stylesheet" href="css/pages/admin/question-editor/refinements.css?v=30ef4ebbf7b9">
+<link rel="stylesheet" href="css/pages/admin/question-editor/refinements.css?v=cf5044c64bfb">
 <link rel="stylesheet" href="css/pages/admin/proctor.css?v=135ca7b5d9b9">
 <link rel="stylesheet" href="css/pages/admin/analytics.css?v=0191836b0035">
 <link rel="stylesheet" href="css/pages/admin/access-groups/setup.css?v=1ee9c8367a8f">
 <link rel="stylesheet" href="css/pages/admin/access-groups/assignments.css?v=7a34d24a804a">
 <link rel="stylesheet" href="css/pages/admin/question-bank/folders.css?v=395d6976fc22">
-<link rel="stylesheet" href="css/pages/admin/question-bank/questions.css?v=c477304af50b">
+<link rel="stylesheet" href="css/pages/admin/question-bank/questions.css?v=6c9597be058b">
 <link rel="stylesheet" href="css/pages/admin/records/question-review.css?v=2c5e41372984">
 <link rel="stylesheet" href="css/pages/admin/records/student-registry.css?v=92cd8930f405">
 <link rel="stylesheet" href="css/pages/admin/records/admin-summary.css?v=5b1a442ec001">
@@ -201,7 +201,7 @@
             <div class="question-folder-gallery" id="questionFolderGallery"></div>
             <div class="question-bank-table-scroll">
             <table class="data-table question-table-card" id="questionTableCard">
-              <thead><tr><th>#</th><th>Question</th><th>Type</th><th>Marks</th><th>Correct answer(s)</th><th>Remark</th><th>Actions</th></tr></thead>
+              <thead><tr><th scope="col">No.</th><th scope="col">Question</th><th scope="col">Marks</th><th scope="col">Actions</th></tr></thead>
               <tbody id="questionBankRows"></tbody>
             </table>
             </div>
@@ -229,11 +229,7 @@
               </form>
             </div>
           </dialog>
-          <dialog class="student-paper-preview-dialog" id="studentPaperPreviewDialog" aria-labelledby="studentPaperPreviewTitle">
-            <header class="student-paper-preview-header">
-              <h2 id="studentPaperPreviewTitle">Teacher preview</h2>
-              <form method="dialog"><button class="btn btn-outline btn-sm" autofocus>Close preview</button></form>
-            </header>
+          <dialog class="student-paper-preview-dialog" id="studentPaperPreviewDialog" aria-label="Teacher preview">
           </dialog>
         </div>
       </div>
@@ -980,7 +976,7 @@
   <div class="modal modal-wide question-builder-modal">
     <div class="modal-header">
       <h2 id="qModalTitle">Add Question</h2>
-      <button class="modal-close" aria-label="Close question editor" onclick="closeModal('questionModal')">
+      <button class="modal-close" aria-label="Close question editor" onclick="closeQuestionEditor()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
@@ -1029,7 +1025,8 @@
           <h3 id="questionTaskActionsTitle">Case tasks</h3>
           <p class="muted-note" id="questionTaskActionsHint">Add a task to turn this question into a case.</p>
         </div>
-        <button class="btn btn-outline" id="convertQuestionBtn" type="button">+ Add task</button>
+        <!-- Keep the expanded text field in place until the Add task click lands. -->
+        <button class="btn btn-outline" id="convertQuestionBtn" type="button" onpointerdown="event.preventDefault()">+ Add task</button>
       </section>
 
     </div>
@@ -1047,7 +1044,7 @@
         <button class="btn btn-outline btn-sm" id="addQuestionDraftBtn" type="button" onclick="addQuestionDraft()">+ Add question</button>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-outline" onclick="closeModal('questionModal')">Cancel</button>
+        <button class="btn btn-outline" onclick="closeQuestionEditor()">Close</button>
         <button class="btn btn-outline" type="button" id="previewQuestionDraft" onclick="previewActiveQuestionDraft()">Preview</button>
         <button class="btn btn-outline" type="button" id="previewCaseDraft" onclick="previewActiveQuestionDraft(true)" hidden>Preview case</button>
         <button class="btn btn-primary" id="saveQuestionBtn" onclick="saveQuestion()">Save Question</button>
@@ -1245,12 +1242,12 @@
 <script defer src="js/admin/groups.js?v=20261204-security"></script>
 <script defer src="js/admin/exams.js?v=20261203-performance"></script>
 <script defer src="js/admin/question-bank/state.js?v=20261125-image-only-question-1"></script>
-<script defer src="js/admin/question-bank/list.js?v=20261205-folder-groups"></script>
-<script defer src="js/admin/question-bank/question-data.js?v=20261205-shared-grid"></script>
-<script defer src="js/admin/question-bank/editor-templates.js?v=20261205-editor-workspace"></script>
-<script defer src="js/admin/question-bank/editor-controls.js?v=20261205-photo-drop-zone"></script>
-<script defer src="js/admin/question-bank/draft-editor.js?v=20261205-task-actions-row"></script>
-<script defer src="js/admin/question-bank/actions.js?v=20261205-task-actions-row"></script>
+<script defer src="js/admin/question-bank/list.js?v=20261206-theme-label"></script>
+<script defer src="js/admin/question-bank/question-data.js?v=20261206-grouped-choices"></script>
+<script defer src="js/admin/question-bank/editor-templates.js?v=20261206-visible-correct-choice"></script>
+<script defer src="js/admin/question-bank/editor-controls.js?v=20261205-manual-fill-choices"></script>
+<script defer src="js/admin/question-bank/draft-editor.js?v=20261206-group-marks"></script>
+<script defer src="js/admin/question-bank/actions.js?v=20261205-resume-table-draft"></script>
 <script defer src="js/admin/review-settings.js?v=20260721-action-guard-1"></script>
 <script defer src="js/admin/users/state.js?v=20260725-student-sections-1"></script>
 <script defer src="js/admin/users/registry.js?v=20261204-security"></script>
@@ -1259,11 +1256,11 @@
 <script defer src="js/admin/users/bulk-import.js?v=20260725-student-sections-1"></script>
 <script defer src="js/admin/proctor.js?v=20261204-audit-fixes"></script>
 <script defer src="js/admin/grades.js?v=20261204-audit-fixes"></script>
-<script defer src="js/admin/attempt-review.js?v=20261205-visible-table-text"></script>
+<script defer src="js/admin/attempt-review.js?v=20261205-table-answer-key"></script>
 <script defer src="js/admin/audit.js?v=20260629-2"></script>
 <script defer src="js/admin/branding.js?v=20260725-preview-decoration-1"></script>
 <script defer src="js/admin/ui.js?v=20260629-2"></script>
-<script defer src="js/admin/theme.js"></script>
+<script defer src="js/admin/theme.js?v=20261206-theme-persistence"></script>
 <script defer src="js/password-visibility.js?v=20261125-1"></script>
 </body>
 </html>

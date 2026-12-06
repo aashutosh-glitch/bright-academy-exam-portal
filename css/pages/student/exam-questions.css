@@ -3,12 +3,33 @@
 :root[data-theme="dark"] .question-type-hint {
   color: #fca5a5;
 }
+.exam-question-position {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: clamp(16px, 3vw, 40px);
+  row-gap: 4px;
+  padding: 8px clamp(20px, 5vw, 72px);
+  border-bottom: 1px solid var(--border);
+  background: var(--grey-100);
+}
+
 .question-number {
-  font-size: .8rem;
-  font-weight: 700;
-  letter-spacing: .02em;
-  color: var(--text-muted);
-  margin-bottom: 14px;
+  color: var(--text-primary);
+  font-size: clamp(1.3rem, 2.25vw, 1.75rem);
+  font-weight: 750;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.exam-question-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--text-secondary);
+  font-size: .875rem;
+  font-weight: 600;
 }
 
 .question-text {
@@ -89,7 +110,7 @@
 .question-content-table .table-answer-cell-content { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; }
 .question-content-table .table-answer-prompt { flex: 1 1 180px; min-width: 0; }
 .question-content-table .table-answer-select,
-.question-content-table .table-answer-number { width: min(100%, 220px); min-height: 40px; padding: 7px 9px; border: 1px solid var(--border-md); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-primary); font: inherit; }
+.question-content-table .table-answer-number { width: min(100%, 220px); min-height: 40px; padding: 7px 9px; border: 1px solid var(--grey-500); border-radius: var(--radius-sm); background: var(--white); color: var(--text-primary); font: inherit; }
 .question-content-table .table-answer-select:focus,
 .question-content-table .table-answer-number:focus { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .table-review-answer { display: block; margin-top: 5px; color: var(--text-muted); font-size: .74rem; }
@@ -279,4 +300,33 @@
   border-bottom: 1px solid var(--border);
   color: var(--text-secondary);
   font-size: .875rem;
+}
+
+.scenario-answer-part[data-scenario-choice-group] {
+  min-width: 0;
+}
+
+[data-scenario-choice-group] .option-item + .option-item {
+  margin-top: 8px;
+}
+
+[data-scenario-choice-group] .option-item:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.scenario-answer-box:has(> [data-scenario-choice-group]:only-child) {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.scenario-answer-part[data-scenario-choice-group] {
+  padding: 6px 10px 10px;
+}
+
+[data-scenario-choice-group] .option-item {
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
 }

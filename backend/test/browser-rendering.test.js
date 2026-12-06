@@ -19,6 +19,18 @@ test('exam option labels and keys are rendered as data', () => {
   assert.doesNotMatch(html, /onclick=/);
 });
 
+test('blank table answers use the full cell and have a non-visible accessible name', () => {
+  const ctx = browserScripts('js/student/exam/runner.js');
+  ctx.answers = { schedule: ['tc:assets:0:1:400'] };
+  const html = ctx.questionContentTablesHTML({ id: 'schedule', type: 'table', options: { __contentTables: [{
+    id: 'assets', columns: ['Particulars', 'Land & buildings'], rows: [['Additions', '']],
+    answerCells: [{ row: 0, column: 1, type: 'number' }]
+  }] } });
+  assert.match(html, /table-with-answers/);
+  assert.match(html, /table-answer-cell"><input[^>]+aria-label="Row 1, Additions, Land &amp; buildings"[^>]+value="400"/);
+  assert.doesNotMatch(html, /Number answer for|<label/);
+});
+
 test('matrix and scenario identifiers stay in HTML data attributes', () => {
   const ctx = browserScripts('js/student/exam/runner.js');
   const matrix = ctx.matrixQuestionHTML({ id: 'q', options: { rows: [{ id: 'r"', text: 'Row' }], columns: [{ id: "c'", label: 'Column' }] } });
@@ -131,11 +143,12 @@ test('student exam and both review views show the follow-up after the table', ()
   }
 });
 
-test('teacher preview accepts its parent paper and never submits on the last question', () => {
+test('teacher preview accepts its parent paper and opens review on the last question without submitting', async () => {
   const ctx = browserScripts('js/student/exam/runner.js');
   const frameParent = {};
   let initialize;
   let renders = 0;
+  let reviews = 0;
   const elements = new Map();
   Object.assign(ctx, {
     URL, location: { href: 'http://localhost/paper-preview.html' },
@@ -147,22 +160,31 @@ test('teacher preview accepts its parent paper and never submits on the last que
     document: {
       documentElement: { dataset: {} },
       getElementById(id) {
-        if (!elements.has(id)) elements.set(id, { classList: { remove() {} } });
+        if (!elements.has(id)) elements.set(id, { classList: { remove() {} }, style: {}, closest: () => ({}), setAttribute() {} });
         return elements.get(id);
-      }
+      },
+      querySelector: () => ({})
     },
     renderQuestion() { renders++; },
-    confirmSubmit() { assert.fail('Preview must not submit.'); }
+    confirmSubmit() { reviews++; }
   });
   runInContext(readFileSync(new URL('../../js/student/exam/paper-preview.js', import.meta.url), 'utf8'), ctx);
-  const payload = { type: 'student-paper-preview', title: 'Fixture exam', questions: [{ id: 'q1' }] };
+  const payload = { type: 'student-paper-preview', title: 'Fixture exam', duration: 90, questions: [{ id: 'q1' }] };
   initialize({ source: {}, origin: 'http://localhost', data: payload });
   initialize({ source: frameParent, origin: 'https://example.invalid', data: payload });
   assert.equal(renders, 0);
   initialize({ source: frameParent, origin: 'http://localhost', data: payload });
   assert.equal(renders, 1);
   assert.equal(elements.get('examRunnerTitle').textContent, 'Fixture exam');
+  assert.equal(elements.get('timerDisplay').textContent, '90:00');
+  assert.equal(elements.get('examThemeToggle').textContent, 'Dark mode');
+  ctx.toggleStudentThemeMode();
+  assert.equal(elements.get('examThemeToggle').textContent, 'Light mode');
   ctx.nextQuestion();
+  assert.equal(reviews, 1);
+  runInContext(readFileSync(new URL('../../js/student/submission.js', import.meta.url), 'utf8'), ctx);
+  ctx.doSubmit = () => assert.fail('Preview must not submit.');
+  await ctx.finalSubmit();
 });
 
 test('Question Bank opens a folder and adds a question to the selected exam', () => {
@@ -200,6 +222,29 @@ test('Question Bank opens a folder and adds a question to the selected exam', ()
   assert.equal(editing, exam.id);
 });
 
+test('Question Bank groups case tasks under one scored case heading', () => {
+  const ctx = browserScripts('js/admin/question-bank/question-data.js', 'js/admin/question-bank/list.js');
+  const elements = new Map();
+  const exam = { id: 'exam', title: 'Exam', questions: [
+    { id: 'q1', text: 'First question', points: 1 },
+    { id: 'q2', text: 'First task', points: 1.5, options: { __caseId: 'case', __sectionStart: 'B', __caseTitle: 'Asset schedule' } },
+    { id: 'q3', text: 'Second task', points: 2, options: { __caseId: 'case' }, remark: '<example>' }
+  ] };
+  Object.assign(ctx, {
+    qFilter: 'exam', getExams: () => [exam], getExamFolders: () => [], statusBadge: () => '',
+    document: { getElementById(id) {
+      if (!elements.has(id)) elements.set(id, { style: {}, classList: { toggle() {} } });
+      return elements.get(id);
+    } }
+  });
+  ctx.renderQuestionBank();
+  const html = elements.get('questionBankRows').innerHTML;
+  assert.equal(elements.get('qBankCount').textContent, '2 questions');
+  assert.match(html, /Section A[\s\S]*Section B[\s\S]*Asset schedule[\s\S]*3\.5[\s\S]*Task 1[\s\S]*Task 2/);
+  assert.equal((html.match(/Asset schedule/g) || []).length, 1);
+  assert.match(html, /&lt;example&gt;/);
+});
+
 test('question editor continues numbering from the selected paper', () => {
   const ctx = browserScripts('js/admin/question-bank/draft-editor.js');
   const list = {};
@@ -223,6 +268,18 @@ test('question editor continues numbering from the selected paper', () => {
   edit.value = 'second';
   ctx.renderQuestionDrafts();
   assert.equal(list.innerHTML, 'Question 2;');
+});
+
+test('reopening a table preserves zero and fractional marks', () => {
+  const ctx = browserScripts('js/admin/question-bank/question-data.js', 'js/admin/question-bank/editor-templates.js');
+  const options = { __contentTables: [{ columns: ['Working', 'Total'], rows: [['', '']], answerCells: [
+    { row: 0, column: 0, type: 'number', weight: 0 },
+    { row: 0, column: 1, type: 'number', weight: 0.75 }
+  ] }] };
+  const [table] = ctx.questionContentTables({ options });
+  assert.equal(table.answerCells[0].weight, 0);
+  assert.equal(table.answerCells[1].weight, 0.75);
+  assert.match(ctx.contentTableEditorTemplate('draft', table, 0), /data-weight="0".*data-weight="0.75"/s);
 });
 
 test('table editor round-trips blank headings and preserves the saved row count', () => {
@@ -259,7 +316,7 @@ test('Enter on the final table row does not append a row', () => {
 });
 
 test('pasted answer lists fill choices in order or by label without partial overwrites', () => {
-  const ctx = browserScripts('js/admin/question-bank/editor-controls.js');
+  const ctx = browserScripts('js/admin/question-bank/editor-templates.js', 'js/admin/question-bank/editor-controls.js');
   const inputs = ['A', 'B', 'C', 'D'].map(optionKey => ({ value: '', closest: () => ({ dataset: { optionKey } }) }));
   const source = { value: 'B. Second\r\nwith wrapped text\r\nA) First\r\nC. Third\r\nD. Fourth' };
   const status = {};
@@ -276,6 +333,48 @@ test('pasted answer lists fill choices in order or by label without partial over
   ctx.fillQuestionOptions('draft');
   assert.equal(inputs[0].value, 'One');
   assert.match(status.textContent, /separate matching choice box/);
+});
+
+test('Fill choices creates the fifth choice and preserves the key', () => {
+  const ctx = browserScripts('js/admin/question-bank/editor-templates.js', 'js/admin/question-bank/editor-controls.js');
+  const inputs = ['A', 'B', 'C', 'D'].map(optionKey => ({ closest: () => ({ dataset: { optionKey } }) }));
+  const source = { value: '' };
+  const status = {};
+  const draft = { options: { __optionLabelStyle: 'roman' }, correctKeys: ['B'] };
+  let rendered;
+  Object.assign(ctx, {
+    questionDraftIds: ['draft'],
+    collectQuestionDraftValues: () => [draft],
+    renderQuestionDrafts: drafts => { rendered = drafts; },
+    document: {
+      getElementById: id => ({ optionPaste_draft: source, optionLabelStyle_draft: { value: 'letters' }, optionPasteStatus_draft: status })[id],
+      querySelectorAll: () => inputs
+    }
+  });
+  source.value = 'i. One\nii. Two\niii. Three\niv. Four\nv. Five';
+  ctx.fillQuestionOptions('draft');
+  assert.deepEqual(draft.options, { __optionLabelStyle: 'roman', A: 'One', B: 'Two', C: 'Three', D: 'Four', E: 'Five' });
+  assert.deepEqual(rendered[0].correctKeys, ['B']);
+  assert.equal(status.textContent, 'Filled 5 answer choices.');
+});
+
+test('Bold applies to the whole field without a selection and to selected text otherwise', () => {
+  const ctx = browserScripts('js/admin/question-bank/editor-controls.js');
+  const field = {
+    value: 'First **line**\nSecond line', selectionStart: 0, selectionEnd: 0, maxLength: 100,
+    focus() {},
+    setRangeText(text, start, end) { this.value = this.value.slice(0, start) + text + this.value.slice(end); },
+    setSelectionRange(start, end) { this.selectionStart = start; this.selectionEnd = end; }
+  };
+  ctx.document = { getElementById: () => field };
+  ctx.boldQuestionSelection('draft');
+  assert.equal(field.value, '**First line\nSecond line**');
+  ctx.boldQuestionSelection('draft');
+  assert.equal(field.value, '**First line\nSecond line**');
+  field.value = 'Second line';
+  field.setSelectionRange(0, 6);
+  ctx.boldQuestionSelection('draft');
+  assert.equal(field.value, '**Second** line');
 });
 
 test('formatted clipboard paste marks bold runs and leaves plain paste to the browser', () => {
@@ -327,7 +426,7 @@ test('classification preview renders live choices without preselecting the answe
 });
 
 test('choice paste follows the selected label style without changing answer keys', () => {
-  const ctx = browserScripts('js/admin/question-bank/editor-controls.js', 'js/student/exam/runner.js');
+  const ctx = browserScripts('js/admin/question-bank/editor-templates.js', 'js/admin/question-bank/editor-controls.js', 'js/student/exam/runner.js');
   const inputs = ['A', 'B', 'C', 'D', 'E'].map(optionKey => ({ value: '', closest: () => ({ dataset: { optionKey } }) }));
   const source = { value: 'i. One\nii. Two\n(iii) Three\niv. Four\nv. Five' };
   const style = { value: 'roman' };
@@ -338,14 +437,18 @@ test('choice paste follows the selected label style without changing answer keys
   };
   ctx.fillQuestionOptions('draft');
   assert.deepEqual(inputs.map(input => input.value), ['One', 'Two', 'Three', 'Four', 'Five']);
-  source.value = 'i. Replace\nB. Wrong style';
+  source.value = 'ii. Replace\nB. Wrong style';
   ctx.fillQuestionOptions('draft');
   assert.equal(inputs[0].value, 'One');
-  assert.match(status.textContent, /selected choice style/);
+  assert.match(status.textContent, /consistent label style/);
   style.value = 'letters';
-  source.value = 'ii. Wrong style';
+  source.value = 'ii. Recognized';
   ctx.fillQuestionOptions('draft');
-  assert.equal(inputs[1].value, 'Two');
+  assert.equal(inputs[1].value, 'Recognized');
+  source.value = '1. First\n5. Fifth';
+  ctx.fillQuestionOptions('draft');
+  assert.equal(inputs[0].value, 'First');
+  assert.equal(inputs[4].value, 'Fifth');
   const label = ctx.questionOptionLabel('E', { __optionLabelStyle: 'roman' });
   assert.match(ctx.questionOptionHTML('E', 'Five', true, 'single', label), /data-option-key="E"[\s\S]*class="option-key">v</);
 });
@@ -427,11 +530,27 @@ test('unsaved draft preview sends question content without grading fields', () =
   assert.equal(preview.options.__contentTables[0].answerCells[0].answer, undefined);
 });
 
-test('table-cell responses appear only when editing an existing table-cell question', () => {
+test('Fill-in table is hidden from the response dropdown and retained for existing questions', () => {
   const ctx = browserScripts('js/admin/question-bank/question-data.js', 'js/admin/question-bank/editor-templates.js', 'js/admin/question-bank/editor-controls.js');
   ctx.questionDraftIds = ['draft'];
   assert.doesNotMatch(ctx.questionDraftTemplate('draft', 1), /<option value="table"/);
-  assert.match(ctx.questionDraftTemplate('draft', 1, { type: 'table' }), /<option value="table" selected>/);
+  assert.match(ctx.questionDraftTemplate('draft', 1, { type: 'table' }), /<option value="table" hidden selected>/);
+});
+
+test('one scenario task shows independent single and multiple choice groups', () => {
+  const ctx = browserScripts('js/student/exam/runner.js');
+  const question = { id: 'task', options: { parts: [
+    { id: 'p1', responseType: 'SINGLE', choices: ['One', 'Two'] },
+    { id: 'p2', responseType: 'MULTI', choices: ['Three', 'Four', 'Five'] }
+  ] } };
+  const html = ctx.scenarioQuestionHTML(question, ['p1:1', 'p2:0,2']);
+  assert.match(html, /type="radio" name="scenario_task_p1" value="1" checked/);
+  assert.match(html, /type="checkbox" name="scenario_task_p2" value="2" checked/);
+  assert.equal((html.match(/ checked/g) || []).length, 3);
+  const activeGroup = ctx.scenarioQuestionHTML(question, ['p1:1', 'p2:0,2'], 1);
+  assert.doesNotMatch(activeGroup, /scenario_task_p1/);
+  assert.match(activeGroup, /Group 2/);
+  assert.match(activeGroup, /type="checkbox" name="scenario_task_p2" value="2" checked/);
 });
 
 test('section boundaries survive draft collection and follow question order', () => {
@@ -601,4 +720,65 @@ test('text below tables is available before the first table is added', () => {
   const fields = { qType_draft: { value: 'written' }, tablesFollowUp_draft: { value: 'Use the figures above.' } };
   ctx.document = { getElementById: id => fields[id], querySelectorAll: () => [] };
   assert.equal(ctx.getDraftQuestionData('draft', 0, { allowPartial: true }).options.__tablesFollowUpText, 'Use the figures above.');
+});
+
+test('admin theme survives reload and the subsequent branding update', () => {
+  const stored = new Map();
+  function loadPage() {
+    const document = Object.assign(new EventTarget(), {
+      readyState: 'loading',
+      documentElement: { dataset: {}, style: { setProperty() {} } },
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => []
+    });
+    const ctx = browserScripts();
+    Object.assign(ctx, {
+      document,
+      CustomEvent,
+      localStorage: {
+        getItem: key => stored.get(key),
+        setItem: (key, value) => stored.set(key, value)
+      }
+    });
+    for (const path of ['branding.js', 'admin/theme.js']) {
+      runInContext(readFileSync(new URL('../../js/' + path, import.meta.url), 'utf8'), ctx);
+    }
+    return ctx;
+  }
+
+  const first = loadPage();
+  first.window.Branding.apply({ theme: { mode: 'light' } });
+  first.toggleAdminThemeMode();
+  const reloaded = loadPage();
+  reloaded.window.Branding.apply({ theme: { mode: 'light' } });
+  assert.equal(reloaded.document.documentElement.dataset.theme, 'dark');
+  reloaded.toggleAdminThemeMode();
+  reloaded.window.Branding.apply({ theme: { mode: 'dark' } });
+  assert.equal(reloaded.document.documentElement.dataset.theme, 'light');
+});
+
+test('the in-exam theme toggle uses the saved student preference', () => {
+  const ctx = browserScripts();
+  const stored = new Map();
+  const toggle = {};
+  Object.assign(ctx, {
+    localStorage: {
+      getItem: key => stored.get(key),
+      setItem: (key, value) => stored.set(key, value)
+    },
+    document: {
+      addEventListener() {},
+      documentElement: { dataset: {}, style: { setProperty() {} } },
+      getElementById: id => id === 'examThemeToggle' ? toggle : null
+    }
+  });
+  runInContext(readFileSync(new URL('../../js/student/core.js', import.meta.url), 'utf8'), ctx);
+  ctx.toggleStudentThemeMode();
+  assert.equal(toggle.textContent, 'Light mode');
+  ctx.document.documentElement.dataset.theme = 'light';
+  ctx.applyStudentThemePreference();
+  assert.equal(ctx.document.documentElement.dataset.theme, 'dark');
+  ctx.toggleStudentThemeMode();
+  assert.equal(toggle.textContent, 'Dark mode');
 });

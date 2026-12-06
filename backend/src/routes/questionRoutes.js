@@ -125,17 +125,31 @@ function validateCorrectKeys(body) {
   if (body.type === 'SCENARIO') {
     const parts = Array.isArray(body.options?.parts) ? body.options.parts : [];
     if (!parts.length) throw badRequest('Scenario questions need at least one answer part');
+    const partIds = new Set();
     parts.forEach((part, index) => {
+      if (!part || !/^[\w-]+$/.test(part.id || '') || partIds.has(part.id)) throw badRequest('Scenario part IDs must be unique');
+      partIds.add(part.id);
       const type = String(part.responseType || 'numeric').toUpperCase();
-      if (!part.id || !String(part.prompt || '').trim()) throw badRequest(`Scenario part ${index + 1} is incomplete`);
-      if (!['NUMERIC', 'WRITTEN'].includes(type)) throw badRequest(`Scenario part ${index + 1} has an unsupported response type`);
+      if (!['SINGLE', 'MULTI'].includes(type) && !String(part.prompt || '').trim()) throw badRequest(`Scenario part ${index + 1} is incomplete`);
+      if (!['NUMERIC', 'WRITTEN', 'SINGLE', 'MULTI'].includes(type)) throw badRequest(`Scenario part ${index + 1} has an unsupported response type`);
       if (type === 'NUMERIC' && (!String(part.answer ?? '').trim() || Number.isNaN(Number(part.answer)))) {
         throw badRequest(`Scenario part ${index + 1} needs a numeric answer`);
       }
+      if (['SINGLE', 'MULTI'].includes(type)) {
+        const choices = part.choices;
+        const keys = part.correctChoices;
+        if (!Array.isArray(choices) || choices.length < 2 || choices.length > 26 || choices.some(choice => typeof choice !== 'string' || !choice.trim())) throw badRequest(`Group ${index + 1} needs 2 to 26 complete choices`);
+        if (!Array.isArray(keys) || new Set(keys).size !== keys.length || keys.some(key => typeof key !== 'string' || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= choices.length)
+          || (type === 'SINGLE' ? keys.length !== 1 : keys.length < 2)) throw badRequest(`Group ${index + 1} has an invalid answer key`);
+      }
       part.responseType = type;
-      part.points = Math.max(1, Number.parseInt(part.points || 1, 10));
+      part.points = Number(part.points ?? 1);
+      if (!Number.isFinite(part.points) || part.points < 0.01 || part.points > 100 || Number(part.points.toFixed(2)) !== part.points) throw badRequest(`Group ${index + 1} marks must be from 0.01 to 100 with at most two decimal places`);
       part.tolerance = Math.max(0, Number(part.tolerance || 0));
     });
+    const total = Number(parts.reduce((sum, part) => sum + part.points, 0).toFixed(2));
+    if (total > 100) throw badRequest('Group marks cannot exceed 100 in total');
+    body.points = total;
     body.correctKeys = parts
       .filter(part => part.responseType === 'NUMERIC')
       .map(part => `${part.id}:${String(part.answer).trim()}`);
@@ -154,13 +168,14 @@ function validateCorrectKeys(body) {
     });
     cells.forEach((cell, index) => {
       if (!cell || typeof cell !== 'object' || !Number.isInteger(cell.row) || cell.row < 0 || !Number.isInteger(cell.column) || cell.column < 0 || !['select', 'number'].includes(cell.type)) throw badRequest(`Table answer ${index + 1} is invalid`);
-      if (!String(cell.answer ?? '').trim()) throw badRequest(`Table answer ${index + 1} needs a correct answer`);
-      if (!Number.isFinite(Number(cell.weight)) || Number(cell.weight) <= 0) throw badRequest(`Table answer ${index + 1} needs a mark weight above zero`);
+      if (!Number.isFinite(Number(cell.weight)) || cell.weight == null || Number(cell.weight) < 0) throw badRequest(`Table answer ${index + 1} needs a non-negative mark weight`);
       if (Number(Number(cell.weight).toFixed(2)) !== Number(cell.weight)) throw badRequest(`Table answer ${index + 1} marks can have up to two decimal places`);
-      if (cell.type === 'select' && (!Array.isArray(cell.choices) || !cell.choices.length || !cell.choices.includes(cell.answer))) throw badRequest(`Table answer ${index + 1} needs valid dropdown choices`);
-      if (cell.type === 'number' && (!Number.isFinite(Number(cell.answer)) || !Number.isFinite(Number(cell.tolerance || 0)) || Number(cell.tolerance || 0) < 0)) throw badRequest(`Table answer ${index + 1} needs a valid number and tolerance`);
       const table = entries[index]?.table;
       if (!table || !Array.isArray(table.rows?.[cell.row]) || cell.column >= table.columns?.length) throw badRequest(`Table answer ${index + 1} does not match a table cell`);
+      if (Number(cell.weight) === 0 && cell.type === 'number' && !String(cell.answer ?? '').trim()) return;
+      if (!String(cell.answer ?? '').trim()) throw badRequest(`Table answer ${index + 1} needs a correct answer`);
+      if (cell.type === 'select' && (!Array.isArray(cell.choices) || !cell.choices.length || !cell.choices.includes(cell.answer))) throw badRequest(`Table answer ${index + 1} needs valid dropdown choices`);
+      if (cell.type === 'number' && (!Number.isFinite(Number(cell.answer)) || !Number.isFinite(Number(cell.tolerance || 0)) || Number(cell.tolerance || 0) < 0)) throw badRequest(`Table answer ${index + 1} needs a valid number and tolerance`);
     });
     const tablePoints = Number(cells.reduce((sum, cell) => sum + Number(cell.weight), 0).toFixed(2));
     if (!cells.length || tablePoints <= 0 || tablePoints > 100) throw badRequest('Table answer marks must total from 0.01 to 100');

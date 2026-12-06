@@ -147,7 +147,9 @@ function updateQuestionMarksSummary() {
     return cells.length ? tableAnswerPoints([{ answerCells: cells }]) : Number(question.points || 1);
   };
   const existing = (exam?.questions || []).reduce((sum, question) => sum + assignedPoints(question), 0);
-  const editedPoints = editId ? assignedPoints(exam?.questions?.find(question => question.id === editId) || {}) : 0;
+  const editedIds = new Set([...editedCaseTasks.values()].map(task => task.id));
+  if (editId) editedIds.add(editId);
+  const editedPoints = (exam?.questions || []).reduce((sum, question) => sum + (editedIds.has(question.id) ? assignedPoints(question) : 0), 0);
   const drafts = questionDraftIds.reduce((sum, draftId) => {
     const type = useTableAnswers(draftId) ? 'table' : document.getElementById(`qType_${draftId}`)?.value;
     const points = type === 'scenario'
@@ -309,6 +311,7 @@ function updateCorrectKeyUI(draftId) {
   if (!typeEl || !optionsEl || !writtenEl || !trueFalseEl || !numericEl || !matrixEl || !scenarioEl) return;
   const type = typeEl.value;
   const tableModeOn = type === 'table';
+  if (!tableModeOn) Array.from(typeEl.options || []).find(option => option.value === 'table')?.remove();
   optionsEl.dataset.responseType = type;
   trueFalseEl.style.display = type === 'true_false' ? 'block' : 'none';
   numericEl.style.display = type === 'numeric' ? 'block' : 'none';
@@ -406,7 +409,7 @@ function addScenarioPart(draftId) {
   const partsEl = document.getElementById(`scenarioParts_${draftId}`);
   if (!partsEl) return;
   const partId = `p${partsEl.children.length + 1}_${Math.floor(Math.random() * 10000)}`;
-  partsEl.insertAdjacentHTML('beforeend', scenarioPartTemplate(draftId, { id: partId, prompt: '', responseType: 'NUMERIC', points: 1, tolerance: 0 }, partsEl.children.length));
+  partsEl.insertAdjacentHTML('beforeend', scenarioPartTemplate(draftId, { id: partId, prompt: '', responseType: 'SINGLE', points: 1, tolerance: 0 }, partsEl.children.length));
   toggleScenarioPartAnswer(draftId, partId);
   updateQuestionMarksSummary();
 }
@@ -414,7 +417,10 @@ function addScenarioPart(draftId) {
 function removeScenarioPart(draftId, partId) {
   const partsEl = document.getElementById(`scenarioParts_${draftId}`);
   const partEl = Array.from(partsEl?.children || []).find(child => child.dataset.partId === partId);
-  if (partEl && partsEl.children.length > 1) partEl.remove();
+  if (partEl && partsEl.children.length > 1) {
+    partEl.remove();
+    Array.from(partsEl.querySelectorAll('[data-scenario-group-title]')).forEach((title, index) => { title.textContent = `Group ${index + 1}`; });
+  }
   updateQuestionMarksSummary();
 }
 
@@ -425,6 +431,39 @@ function toggleScenarioPartAnswer(draftId, partId) {
   const showNumeric = type === 'NUMERIC';
   if (answerWrap) answerWrap.style.display = showNumeric ? 'block' : 'none';
   if (toleranceWrap) toleranceWrap.style.display = showNumeric ? 'block' : 'none';
+  const panel = answerWrap?.closest('.scenario-part-item')?.querySelector('[data-scenario-choices]');
+  if (!panel) return;
+  panel.hidden = !['SINGLE', 'MULTI'].includes(type);
+  for (const key of panel.querySelectorAll('[data-scenario-correct]')) {
+    key.type = type === 'SINGLE' ? 'radio' : 'checkbox';
+    key.name = `scenarioKey_${draftId}_${partId}`;
+  }
+}
+
+function addScenarioChoice(button) {
+  const list = button.closest('[data-scenario-choices]').querySelector('[data-scenario-choice-list]');
+  if (list.children.length >= 26) return;
+  list.insertAdjacentHTML('beforeend', scenarioChoiceRow('', list.children.length));
+  const previousKey = list.querySelector('[data-scenario-correct]');
+  const newKey = list.lastElementChild.querySelector('[data-scenario-correct]');
+  newKey.type = previousKey.type;
+  newKey.name = previousKey.name;
+  list.lastElementChild.querySelector('[data-scenario-choice]').focus();
+}
+
+function fillScenarioChoices(button) {
+  const panel = button.closest('[data-scenario-choices]');
+  const editor = button.closest('details').querySelector('textarea');
+  const choices = editor.value.split(/\r\n|[\r\n]/).map(line => line.trim().replace(/^(?:\([a-z0-9]+\)|[a-z0-9]+[.)])\s+/i, '')).filter(Boolean);
+  if (choices.length < 2 || choices.length > 26) {
+    showToast('Enter 2 to 26 choices, one per line.', 'error');
+    return;
+  }
+  panel.querySelector('[data-scenario-choice-list]').innerHTML = choices.map((choice, index) => scenarioChoiceRow(choice, index)).join('');
+  const part = panel.closest('[data-part-id]');
+  const draft = panel.closest('.question-draft-card');
+  toggleScenarioPartAnswer(draft.dataset.draftId, part.dataset.partId);
+  editor.value = '';
 }
 
 function collectContentTablesFromDraft(draftId, opts={}) {
@@ -486,7 +525,7 @@ function renderContentTablesForDraft(draftId, tables) {
   updateCorrectKeyUI(draftId);
 }
 
-function openContentTableEditor(draftId, tableIndex, create = false, reference = false) {
+function openContentTableEditor(draftId, tableIndex, create = false, reference = false, viewKey = false) {
   const dialog = document.getElementById(`tableEditor_${draftId}`);
   if (!dialog || dialog.open) return;
   const original = collectContentTablesFromDraft(draftId, { allowEmpty: true });
@@ -514,7 +553,14 @@ function openContentTableEditor(draftId, tableIndex, create = false, reference =
   }, { once: true });
   dialog.showModal();
   renderContentTablesForDraft(draftId, tables);
-  contentTableCard(draftId, tableIndex)?.querySelector('.content-table-caption')?.focus();
+  const card = contentTableCard(draftId, tableIndex);
+  const keyButton = viewKey && useTableAnswers(draftId) && card?.querySelector('[data-table-key-toggle]');
+  if (keyButton) {
+    toggleTableAnswerKey(keyButton);
+    keyButton.focus();
+  } else {
+    card?.querySelector('.content-table-caption')?.focus();
+  }
 }
 
 function addContentTable(draftId, reference = false) {
@@ -637,9 +683,13 @@ function getDraftQuestionData(draftId, index, opts={}) {
         id: partId,
         prompt: document.getElementById(`scenarioPrompt_${draftId}_${partId}`)?.value.trim() || '',
         responseType,
+        ...(['SINGLE', 'MULTI'].includes(responseType) ? {
+          choices: Array.from(partEl.querySelectorAll('[data-scenario-choice]'), field => field.value.trim()),
+          correctChoices: Array.from(partEl.querySelectorAll('[data-scenario-correct]')).flatMap((field, index) => field.checked ? [String(index)] : [])
+        } : {}),
         answer: document.getElementById(`scenarioAnswer_${draftId}_${partId}`)?.value.trim() || '',
         tolerance: Number(document.getElementById(`scenarioTolerance_${draftId}_${partId}`)?.value || 0),
-        points: Number(document.getElementById(`scenarioPoints_${draftId}_${partId}`)?.value || 1)
+        points: Number(document.getElementById(`scenarioPoints_${draftId}_${partId}`)?.value ?? 1)
       };
     });
     return {
@@ -677,23 +727,29 @@ function getDraftQuestionData(draftId, index, opts={}) {
     return { text, type, options: withQuestionContent(options), correctKeys, remark, imageData, remarkImageData, remarkVideoUrl, points };
   }
 
-  const label = `Question ${questionDraftNumberOffset() + index + 1}`;
+  const label = caseId ? `Task ${index + 1}` : `Question ${questionDraftNumberOffset() + index + 1}`;
   if (text.length < 3 && !imageData && !(type === 'table' && contentTables.length > 0)) throw new Error(`${label}: enter question text, add a question photo, or add table content.`);
-  if (type !== 'table' && caseId && (!Number.isFinite(points) || Number(points.toFixed(2)) !== points || points < 0.01 || points > 100)) {
+  if (!['table', 'scenario'].includes(type) && caseId && (!Number.isFinite(points) || Number(points.toFixed(2)) !== points || points < 0.01 || points > 100)) {
     throw new Error(`${label}: task marks must be from 0.01 to 100 with at most two decimal places.`);
   }
-  if (type !== 'table' && !caseId && (!Number.isInteger(points) || points < 1 || points > 100)) throw new Error(`${label}: marks must be a whole number from 1 to 100.`);
+  if (!['table', 'scenario'].includes(type) && !caseId && (!Number.isInteger(points) || points < 1 || points > 100)) throw new Error(`${label}: marks must be a whole number from 1 to 100.`);
   if (type === 'table' && (!Number.isFinite(points) || points < 0.01 || points > 100)) throw new Error(`${label}: table answer marks must total from 0.01 to 100.`);
 
   if (type === 'table') {
     const answerCells = contentTables.flatMap(table => table.answerCells.map(cell => ({ ...cell, tableId: table.id })));
     if (!answerCells.length) throw new Error(`${label}: add at least one answer cell to the table.`);
-    for (const [cellIndex, cell] of answerCells.entries()) {
-      if (!Number.isFinite(cell.weight) || cell.weight <= 0) throw new Error(`${label}: table answer ${cellIndex + 1} needs a mark weight above zero.`);
-      if (Number(cell.weight.toFixed(2)) !== cell.weight) throw new Error(`${label}: table answer ${cellIndex + 1} marks can have up to two decimal places.`);
-      if (!cell.answer) throw new Error(`${label}: enter the correct answer for table answer ${cellIndex + 1}.`);
-      if (cell.type === 'select' && (!cell.choices.length || !cell.choices.includes(cell.answer))) throw new Error(`${label}: add the correct answer to the dropdown choices for table answer ${cellIndex + 1}.`);
-      if (cell.type === 'number' && (!Number.isFinite(Number(cell.answer)) || !Number.isFinite(cell.tolerance) || cell.tolerance < 0)) throw new Error(`${label}: enter a valid number and non-negative tolerance for table answer ${cellIndex + 1}.`);
+    for (const cell of answerCells) {
+      const tableIndex = contentTables.findIndex(table => table.id === cell.tableId);
+      const cellLabel = `${label}, Table ${tableIndex + 1}, cell ${contentTableColumnLabel(cell.column)}${cell.row + 1}`;
+      const invalid = message => Object.assign(new Error(`${cellLabel}: ${message}`), { tableCell: cell });
+      if (!Number.isFinite(cell.weight) || cell.weight < 0) throw invalid('Enter zero or a positive mark.');
+      if (Number(cell.weight.toFixed(2)) !== cell.weight) throw invalid('Use at most two decimal places for marks.');
+      if (cell.weight === 0 && cell.type === 'number' && !cell.answer) continue;
+      if (!cell.answer) throw invalid(cell.type === 'number'
+        ? 'Enter the expected number, or set marks to 0 for a working cell.'
+        : 'Select the correct dropdown answer.');
+      if (cell.type === 'select' && (!cell.choices.length || !cell.choices.includes(cell.answer))) throw invalid('Select a correct answer from the dropdown choices.');
+      if (cell.type === 'number' && (!Number.isFinite(Number(cell.answer)) || !Number.isFinite(cell.tolerance) || cell.tolerance < 0)) throw invalid('Enter a valid number and non-negative tolerance.');
     }
     return { text, type, options: withQuestionContent({}), correctKeys: [], remark, imageData, remarkImageData, remarkVideoUrl, points };
   }
@@ -730,11 +786,15 @@ function getDraftQuestionData(draftId, index, opts={}) {
     const scenario = buildScenario();
     if (!scenario.options.parts.length) throw new Error(`${label}: add at least one scenario part.`);
     scenario.options.parts.forEach((part, partIndex) => {
-      if (!part.prompt) throw new Error(`${label}, part ${partIndex + 1}: enter a prompt.`);
-      if (!Number.isInteger(part.points) || part.points < 1) throw new Error(`${label}, part ${partIndex + 1}: marks must be at least 1.`);
+      if (part.choices) {
+        if (part.choices.length < 2 || part.choices.some(choice => !choice)) throw new Error(`${label}, group ${partIndex + 1}: enter at least two complete choices.`);
+        if (part.responseType === 'SINGLE' ? part.correctChoices.length !== 1 : part.correctChoices.length < 2) throw new Error(`${label}, group ${partIndex + 1}: select ${part.responseType === 'SINGLE' ? 'one correct choice' : 'at least two correct choices'}.`);
+      } else if (!part.prompt) throw new Error(`${label}, part ${partIndex + 1}: enter a prompt.`);
+      if (!Number.isFinite(part.points) || part.points < 0.01 || part.points > 100 || Number(part.points.toFixed(2)) !== part.points) throw new Error(`${label}, group ${partIndex + 1}: enter marks from 0.01 to 100 with at most two decimal places.`);
       if (part.responseType === 'NUMERIC' && (!part.answer || Number.isNaN(Number(part.answer)))) throw new Error(`${label}, part ${partIndex + 1}: enter a numeric answer.`);
     });
-    const totalPoints = scenario.options.parts.reduce((sum, part) => sum + Number(part.points || 1), 0);
+    const totalPoints = Number(formatMarks(scenario.options.parts.reduce((sum, part) => sum + part.points, 0)));
+    if (totalPoints > 100) throw new Error(`${label}: group marks cannot exceed 100 in total.`);
     scenario.options = withQuestionContent(scenario.options);
     return { text, type, ...scenario, remark, imageData, remarkImageData, remarkVideoUrl, points: totalPoints };
   }
@@ -762,7 +822,27 @@ function collectQuestionDraftValues(opts={}) {
     try {
       return getDraftQuestionData(draftId, index, opts);
     } catch (error) {
-      if (!opts.allowPartial) showQuestionDraft(draftId, true);
+      if (!opts.allowPartial) {
+        showQuestionDraft(draftId, true);
+        if (error.tableCell) {
+          const { tableId, row, column } = error.tableCell;
+          const list = document.getElementById(`contentTables_${draftId}`);
+          const card = Array.from(list?.children || []).find(item => item.dataset.tableId === tableId);
+          if (card) {
+            const tableIndex = Number(card.dataset.tableIndex);
+            openContentTableEditor(draftId, tableIndex, false, false, true);
+            const key = contentTableCard(draftId, tableIndex)?.querySelector('[data-table-key]');
+            if (key) {
+              const notice = document.createElement('p');
+              notice.setAttribute('role', 'alert');
+              notice.textContent = error.message;
+              key.prepend(notice);
+              key.addEventListener('input', () => notice.remove(), { once: true });
+              key.querySelector('tbody')?.rows[row]?.cells[column]?.querySelector('[data-key-answer]')?.focus();
+            }
+          }
+        }
+      }
       throw error;
     }
   });
@@ -796,7 +876,7 @@ function previewActiveQuestionDraft(wholeCase = false) {
       }
       if (type === 'matrix') Object.assign(previewOptions, { rows: options.rows, columns: options.columns });
       if (type === 'scenario') {
-        previewOptions.parts = options.parts.map(({ id, prompt, responseType, points }) => ({ id, prompt, responseType, points }));
+        previewOptions.parts = options.parts.map(({ id, prompt, responseType, points, choices }) => ({ id, prompt, responseType, points, choices }));
       }
       if (options.__contentTables) {
         const tables = !wholeCase && caseId && Object.hasOwn(options, '__caseTitle')

@@ -243,20 +243,48 @@
 
 .question-choice-key {
   display: none;
-  width: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 40px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  color: var(--text-primary);
+  font-size: .8rem;
+  font-weight: 600;
   flex: 0 0 auto;
-  place-items: center;
   cursor: pointer;
 }
 
 [data-response-type="single"] [data-choice-mode="single"],
-[data-response-type="multi"] [data-choice-mode="multi"] {
-  display: grid;
+[data-response-type="multi"] [data-choice-mode="multi"],
+.question-choice-key.scenario-choice-key {
+  display: inline-flex;
 }
 
-.question-choice-key input {
-  accent-color: var(--red-500);
+.question-choice-key:has(input:checked) {
+  border-color: var(--marks-accent);
+  background: var(--marks-surface);
+  color: var(--marks-accent);
+}
+
+.question-builder-modal :is(.question-choice-key, .matrix-row-correct, .true-false-choice) input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--marks-accent);
+}
+
+@media (max-width: 560px) {
+  .question-editor-layout .option-row {
+    flex-wrap: wrap;
+  }
+
+  .question-editor-layout .question-option-input {
+    min-width: 100px;
+  }
 }
 
 .question-editor-response .question-draft-meta-row .input-field {
@@ -559,4 +587,8 @@
 .question-builder-modal .question-task-actions .btn {
   min-height: 34px;
   padding-block: 6px;
+}
+
+.question-builder-modal :is(.question-composer-text, .content-table-follow-up-input, .question-case-background > textarea):focus {
+  min-height: clamp(120px, 24dvh, 260px);
 }
