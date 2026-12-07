@@ -35,14 +35,30 @@ jobs:
       - name: Generate Prisma client
         run: npm run prisma:generate
 
-      - name: Syntax check backend
-        run: |
-          node --check src/server.js
-          node --check src/app.js
-          node --check scripts/security-check.js
-          node --check scripts/integrity-check.js
-          node --check scripts/load-test.js
-          node --check scripts/validate-production-env.js
+      - name: Syntax check backend and frontend scripts
+        run: npm run lint
+
+      - name: Database-free unit tests
+        run: node --test test/portal-format.test.js test/attempt-normalizers.test.js test/browser-rendering.test.js test/shared-ui.test.js
 
       - name: Production dependency audit
         run: npm audit --omit=dev
+
+  frontend:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generated pages are up to date
+        run: python3 scripts/build-html.py --check
+
+      - name: Build script tests
+        working-directory: scripts
+        run: python3 -m unittest test_build_html.py
