@@ -1,0 +1,49 @@
+{
+  "run_id": "security-audit-2026-12-03",
+  "repo": "bright-academy-exam-portal",
+  "target": "/Users/aashutoshchaudhary/Desktop/file 2",
+  "source_ref": "8b350e3 (worktree dirty: 11 modified files, untracked audits/ and test files)",
+  "profile": "standard",
+  "scope_paths": [
+    "backend/src",
+    "server.js",
+    "js/api",
+    "js/frontend-config.js"
+  ],
+  "budget": null,
+  "execution_policy": "sandboxed-source-and-local-only",
+  "execution_status": "target code not executed: no OS-enforced sandbox available on this host; verdicts are source-complete, reproduction steps provided",
+  "selected_companion_files": [
+    "WEB-PROTOCOL-AND-AUTH.md",
+    "PROTOCOLS-RPC-AND-MESSAGING.md",
+    "DATA-ISOLATION-AND-LIFECYCLE.md",
+    "SUPPLY-CHAIN-AND-RELEASE.md"
+  ],
+  "prior_run_paths": [],
+  "shared_file_owners": {
+    "run-metadata.json": "parent",
+    "architecture.md": "parent",
+    "coverage-ledger.json": "parent",
+    "findings.json": "parent",
+    "REPORT.md": "parent",
+    "FINDINGS-DETAIL.md": "parent",
+    "NEEDS-VALIDATION.md": "parent"
+  },
+  "run_status": "complete",
+  "outputs": [
+    "run-metadata.json",
+    "architecture.md",
+    "coverage-ledger.json",
+    "findings.json",
+    "REPORT.md",
+    "FINDINGS-DETAIL.md",
+    "NEEDS-VALIDATION.md"
+  ],
+  "agents_spent": 1,
+  "counts": {
+    "confirmed": 6,
+    "needs_validation": 1,
+    "rejected": 2,
+    "ledger_units": 16
+  }
+}

@@ -1,4 +1,4 @@
 /* Records stylesheet index. */
-@import url("records/question-review.css?v=20261128-css-organization-1");
-@import url("records/student-registry.css?v=20261128-css-organization-1");
-@import url("records/admin-summary.css?v=20261128-css-organization-1");
+@import url("records/question-review.css");
+@import url("records/student-registry.css");
+@import url("records/admin-summary.css");

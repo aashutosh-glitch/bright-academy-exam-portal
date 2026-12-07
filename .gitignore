@@ -35,3 +35,7 @@ backend/playwright-report/
 .idea/
 *.swp
 *.tmp
+
+# Local browser automation artifacts
+.playwright-mcp/
+backend/.playwright-cli/

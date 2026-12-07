@@ -615,7 +615,7 @@ function numericAnswerTemplate(draftId, question={}) {
   const answer = options.answer || question.correctKeys?.[0] || '';
   const tolerance = options.tolerance || 0;
   return `<div id="numericKeyUI_${draftId}" class="advanced-answer-panel is-hidden">
-    <div class="options-editor-label">Numeric answer</div>
+    <h4 class="options-editor-label">Numeric answer</h4>
     <div class="advanced-grid two">
       <div class="input-group">
         <label class="input-label" for="numericAnswer_${draftId}">Correct number *</label>
@@ -691,7 +691,7 @@ function scenarioAnswerTemplate(draftId, question={}) {
   return `<div id="scenarioKeyUI_${draftId}" class="advanced-answer-panel is-hidden">
     <div class="advanced-panel-head">
       <div>
-        <div class="options-editor-label">Answer groups</div>
+        <h4 class="options-editor-label">Answer groups</h4>
         <p class="advanced-panel-note">Set the response type and marks for each part.</p>
       </div>
     </div>
@@ -869,7 +869,7 @@ function questionDraftTemplate(draftId, number, question={}) {
       </div>
 
       <div id="answerOptionsUI_${draftId}" class="answer-options-panel">
-        <div class="options-editor-label">Choices and correct answers</div>
+        <h4 class="options-editor-label">Choices and correct answers</h4>
         <p class="advanced-panel-note" data-choice-mode-note="single">Select one correct choice.</p>
         <p class="advanced-panel-note" data-choice-mode-note="multi">Select at least two correct choices.</p>
         <div class="question-choice-tools">
@@ -894,7 +894,7 @@ function questionDraftTemplate(draftId, number, question={}) {
       </div>
 
       <div id="trueFalseKeyUI_${draftId}" class="true-false-key-panel is-hidden">
-        <div class="options-editor-label">Correct answer</div>
+        <h4 class="options-editor-label">Correct answer</h4>
         <div class="true-false-choice-grid">
           <label class="true-false-choice">
             <input type="radio" name="tf_${draftId}" id="tf_${draftId}_TRUE" value="TRUE" ${!correctKeys.includes('FALSE') ? 'checked' : ''}>

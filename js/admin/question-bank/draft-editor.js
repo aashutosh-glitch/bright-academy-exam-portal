@@ -318,7 +318,7 @@ function updateCorrectKeyUI(draftId) {
   matrixEl.style.display = type === 'matrix' ? 'block' : 'none';
   scenarioEl.style.display = type === 'scenario' ? 'block' : 'none';
   writtenEl.style.display = type === 'written' ? 'flex' : 'none';
-  optionsEl.style.display = (type === 'single' || type === 'multi') ? 'block' : 'none';
+  optionsEl.style.display = (type === 'single' || type === 'multi') ? 'grid' : 'none';
   const usesCalculatedMarks = tableModeOn || type === 'scenario';
   if (marksField) {
     marksField.hidden = usesCalculatedMarks;

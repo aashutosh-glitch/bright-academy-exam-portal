@@ -1,7 +1,3 @@
-.question-builder-modal .modal-body {
-  background:var(--surface);
-}
-
 .question-builder-modal .modal-header,
 .question-builder-modal .modal-footer {
   border-color:var(--portal-border, var(--border));
@@ -56,12 +52,6 @@
   font-weight: 700;
 }
 
-.question-builder-modal .question-draft-card {
-  border-color:var(--portal-border, var(--border));
-  border-radius:var(--radius-lg);
-  box-shadow:none;
-}
-
 .question-builder-modal .question-draft-head {
   align-items:flex-start;
 }
@@ -72,10 +62,6 @@
 
 .question-builder-modal .question-editor-block-head h3 {
   font-size:.95rem;
-}
-
-.question-builder-modal .question-composer-text {
-  line-height:1.6;
 }
 
 .question-builder-modal .answer-options-panel,
@@ -182,13 +168,6 @@
 
 .question-editor-layout > * {
   min-width: 0;
-}
-
-.question-builder-modal .question-editor-layout .question-editor-block {
-  margin: 0;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
 }
 
 .question-editor-layout h3 {
@@ -478,16 +457,22 @@
 }
 
 .question-builder-modal .modal-body {
+  background: var(--surface);
   padding-block: 10px 12px;
 }
 
 .question-builder-modal .question-draft-card {
   padding: 12px;
+  border-color: var(--portal-border, var(--border));
+  border-radius: var(--radius-lg);
+  box-shadow: none;
 }
 
 .question-builder-modal .question-editor-layout .question-editor-block {
+  margin: 0;
   padding: 12px 14px;
   border: 0;
+  border-radius: var(--radius-md);
 }
 
 .question-draft-head {
@@ -508,6 +493,7 @@
 
 .question-builder-modal .question-composer-text {
   min-height: 72px;
+  line-height: 1.6;
 }
 
 .question-builder-modal .question-image-editor > .question-dropzone {
@@ -521,11 +507,6 @@
 
 .question-builder-modal .question-option-paste {
   margin-block: 4px 8px;
-}
-
-.question-builder-modal .question-task-actions {
-  margin-top: 8px;
-  padding-block: 6px;
 }
 
 @media (max-width: 760px) {
@@ -546,15 +527,30 @@
 }
 
 .question-builder-modal .question-choice-tools {
-  display: grid;
-  grid-template-columns: minmax(100px, 1fr) minmax(145px, 1fr);
-  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-  margin-bottom: 8px;
+  margin: 0;
 }
 
-.question-choice-tools:has(details[open]) {
-  grid-template-columns: 1fr;
+.question-builder-modal .question-choice-tools > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.question-builder-modal .question-choice-tools .input-label {
+  margin: 0;
+  font-size: .74rem;
+  white-space: nowrap;
+}
+
+.question-builder-modal .question-choice-tools .input-field {
+  width: auto;
+  min-width: 118px;
+  min-height: 40px;
 }
 
 .question-builder-modal .question-choice-tools details {
@@ -567,7 +563,7 @@
 
 @media (max-width: 440px) {
   .question-builder-modal .question-choice-tools {
-    grid-template-columns: 1fr;
+    justify-content: flex-start;
   }
 }
 
@@ -591,4 +587,178 @@
 
 .question-builder-modal :is(.question-composer-text, .content-table-follow-up-input, .question-case-background > textarea):focus {
   min-height: clamp(120px, 24dvh, 260px);
+}
+
+/* Answer choices: one grid row per option, one control rail, one header line. */
+.question-editor-response .answer-options-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.answer-options-panel > .options-editor-label,
+.answer-options-panel > [data-choice-mode-note] {
+  grid-column: 1;
+}
+
+.answer-options-panel > .question-choice-tools {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  justify-self: end;
+}
+
+.answer-options-panel > .options-editor-grid {
+  grid-column: 1 / -1;
+}
+
+.answer-options-panel:has(.question-option-paste[open]) > .question-choice-tools {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  justify-self: start;
+  justify-content: flex-start;
+}
+
+.question-builder-modal .question-option-paste[open] {
+  flex: 1 1 320px;
+}
+
+.question-builder-modal .question-option-paste summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  list-style: none;
+}
+
+.question-builder-modal .question-option-paste summary::-webkit-details-marker {
+  display: none;
+}
+
+.question-builder-modal .question-option-paste summary::before {
+  content: "▸";
+  font-size: .7rem;
+  transition: transform .15s ease;
+}
+
+.question-builder-modal .question-option-paste[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.question-builder-modal .question-option-paste summary:hover {
+  background: var(--grey-100);
+  color: var(--text-primary);
+}
+
+.question-builder-modal :is(.advanced-panel-note, .muted-note) {
+  color: var(--text-secondary);
+}
+
+.option-row[data-option-key] {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto 32px auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 2px 6px;
+  margin-inline: -6px;
+  border-radius: var(--radius-sm);
+  transition: background-color .15s ease;
+}
+
+.option-row[data-option-key]:hover,
+.option-row[data-option-key]:focus-within {
+  background: var(--grey-100);
+}
+
+/* Only the control of the active mode marks the row; the other mode's hidden box keeps stale state. */
+.answer-options-panel[data-response-type="single"] .option-row[data-option-key]:has(input[type="radio"]:checked),
+.answer-options-panel[data-response-type="multi"] .option-row[data-option-key]:has(input[type="checkbox"]:checked) {
+  background: var(--marks-surface);
+  box-shadow: inset 3px 0 0 var(--marks-accent);
+}
+
+.option-row[data-option-key] > .question-option-input {
+  min-width: 0;
+}
+
+.option-row[data-option-key] > :is(.question-toolbar-btn, .force-logout-btn) {
+  justify-self: end;
+}
+
+/* Row remove is routine, not destructive: neutral until hovered. */
+.option-row[data-option-key] > .force-logout-btn {
+  color: var(--text-secondary);
+}
+
+.option-row[data-option-key] > .force-logout-btn:hover {
+  color: var(--red-500);
+  background: var(--red-50);
+}
+
+/* "Correct" repeats per row; the radio and the tinted row carry the state. */
+.option-row[data-option-key] .question-choice-key {
+  position: relative;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.option-row[data-option-key] .question-choice-key:has(input:checked) {
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.option-row[data-option-key] .question-choice-key > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.answer-options-panel > .question-add-option {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin: 4px 0 0 36px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.answer-options-panel > .question-add-option:hover {
+  border-color: transparent;
+  background: var(--grey-100);
+  color: var(--text-primary);
+}
+
+/* One quiet action line, not a second card. */
+.question-builder-modal .question-task-actions {
+  margin-top: 12px;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+}
+
+@media (max-width: 760px) {
+  .question-editor-response .answer-options-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .answer-options-panel > .question-choice-tools {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+  }
 }

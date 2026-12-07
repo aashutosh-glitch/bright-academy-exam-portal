@@ -1,5 +1,5 @@
 /* Branding stylesheet index. */
-@import url("branding/studio.css?v=20261128-css-organization-1");
-@import url("branding/controls.css?v=20261128-css-organization-1");
-@import url("branding/preview.css?v=20261128-css-organization-1");
-@import url("branding/layout.css?v=20261128-css-organization-1");
+@import url("branding/studio.css");
+@import url("branding/controls.css");
+@import url("branding/preview.css");
+@import url("branding/layout.css");

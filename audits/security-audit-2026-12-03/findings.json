@@ -1,0 +1,829 @@
+[
+  {
+    "verdict": "confirmed",
+    "fingerprint": "audit/teacher-reads-mfa-secret-from-audit-log",
+    "title": "Any teacher can read other accounts' TOTP MFA secrets from GET /api/audit-logs",
+    "description": "audit() persists full User snapshots in AuditLog.before/after and redacts only keys containing 'password', 'token', 'rawToken' or 'sessionSecret'. The User model's mfaSecret scalar therefore survives redaction and is returned verbatim by GET /api/audit-logs, which any TEACHER can call. A teacher can read the base32 TOTP seed of every account whose record was ever updated, enabled, disabled or deleted by an administrator, and then generate valid second-factor codes for that account.",
+    "root_cause": "The redaction allowlist in utils/audit.js omits the MFA seed, so secret material reaches an audit read endpoint that is authorized for TEACHER rather than ADMIN.",
+    "intended_behavior": "Audit records must never persist authentication secrets, and audit-trail reads must be restricted to administrators; snapshots should be reduced to the non-secret fields needed for accountability.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "backend/src/routes/auditRoutes.js",
+        "line": 35,
+        "scope": "GET /api/audit-logs (registered under /api/audit-logs)",
+        "description": "Route is guarded by requireTeacherOrAdmin(), so every TEACHER may list every audit row with no actor filter."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/routes/auditRoutes.js",
+        "line": 22,
+        "scope": "auditShape(log)",
+        "description": "The response shape copies log.before and log.after straight to the client."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/utils/audit.js",
+        "line": 3,
+        "scope": "SECRET_KEYS",
+        "description": "Only password, passwordHash, token, rawToken and sessionSecret substrings are redacted; 'mfaSecret' matches none of them."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/utils/audit.js",
+        "line": 24,
+        "scope": "prisma.auditLog.create",
+        "description": "before/after are stored through redact(), which leaves mfaSecret intact."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/routes/userRoutes.js",
+        "line": 275,
+        "scope": "PATCH /api/users/:id",
+        "description": "USER_UPDATED is written with after: user, the full Prisma User record produced by prisma.user.update(... include: userInclude()), which contains mfaSecret."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/routes/userRoutes.js",
+        "line": 354,
+        "scope": "DELETE /api/users/:id",
+        "description": "USER_DELETED stores before: existing (the full User row, including mfaSecret)."
+      },
+      {
+        "kind": "sink",
+        "file": "backend/src/routes/auditRoutes.js",
+        "line": 22,
+        "scope": "HTTP response body",
+        "description": "The lower-trust TEACHER receives the plaintext TOTP seed of the affected account, plus its e-mail, last-login IP and user agent."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "backend/src/utils/audit.js",
+        "line": 3,
+        "description": "SECRET_KEYS = ['password','passwordHash','token','rawToken','sessionSecret'] — no 'secret' entry."
+      },
+      {
+        "file": "backend/src/utils/audit.js",
+        "line": 14,
+        "description": "audit({... before, after}) accepts whole model objects from every route."
+      },
+      {
+        "file": "backend/src/routes/auditRoutes.js",
+        "line": 23,
+        "description": "auditShape returns the stored after object, not a summary."
+      },
+      {
+        "file": "backend/prisma/schema.prisma",
+        "line": 86,
+        "description": "User.mfaSecret String? is stored in plaintext (base32) and is part of every Prisma User read."
+      },
+      {
+        "file": "backend/src/routes/userRoutes.js",
+        "line": 308,
+        "description": "TEACHER_APPROVED also stores before: existing (full user row)."
+      },
+      {
+        "file": "backend/src/utils/security.js",
+        "line": 47,
+        "description": "verifyTotp accepts any code within a +/-1 step window from that seed, so a disclosed seed yields valid logins."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authorization_role",
+        "description": "The attacker holds any ACTIVE TEACHER account (teacher accounts are admin-approved, but a teacher is a lower-trust principal than the ADMIN/SUPER_ADMIN records in the log)."
+      },
+      {
+        "kind": "data_state",
+        "description": "At least one administrator has updated, approved, disabled or deleted a user account that has MFA enabled, which is the normal account-management flow."
+      },
+      {
+        "kind": "authentication_level",
+        "description": "Turning the disclosed seed into access also requires the target account password; the seed removes the second factor entirely."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "A signed-in TEACHER enumerates the audit trail and harvests MFA seeds for accounts that interest them.",
+      "payloads": [
+        "GET /api/audit-logs?action=USER_UPDATED&limit=500",
+        "GET /api/audit-logs?action=USER_DELETED&limit=500",
+        "GET /api/audit-logs?action=USER_ENABLED&limit=500"
+      ],
+      "instructions": [
+        "Sign in with a TEACHER account; the session cookie (ba_session) is set automatically.",
+        "Send the GET requests above with the session cookie and `X-CSRF-Token` omitted (safe methods need no CSRF token).",
+        "Read `logs[].after.mfaSecret` (or `logs[].before.mfaSecret`) from the JSON response and note the matching `actor`/entity id.",
+        "Generate a current TOTP code from that base32 seed with any RFC 6238 implementation and present it as `mfaCode` at POST /api/auth/login for the affected account."
+      ],
+      "observed_result": "The response returns AuditLog rows whose before/after snapshots include the plaintext base32 mfaSecret for each affected account, together with lastLoginIp and user agent, even though passwordHash inside the same object is replaced by '[REDACTED]'. Basis: source-complete; no target process was executed on this host (no OS-enforced sandbox available), so the response shape is derived from the code path above rather than a live request."
+    },
+    "remediation": {
+      "strategy": "Redact every secret-looking key (at minimum mfaSecret, mfaPendingSecret and any '*Secret*'), never pass whole User models into audit(), and restrict GET /api/audit-logs to requireAdmin() with an explicit actor/project scope. Add a regression test that audits a User with mfaSecret set and asserts the stored row contains no seed.",
+      "code_changes": [
+        {
+          "file_name": "backend/src/utils/audit.js",
+          "fixed_code": "const SECRET_KEYS = ['password', 'passwordhash', 'passwordHash', 'token', 'secret', 'hash'];\n\nfunction redact(value) {\n  if (!value || typeof value !== 'object') return value;\n  if (Array.isArray(value)) return value.map(redact);\n  return Object.fromEntries(Object.entries(value).map(([key, item]) => [\n    key,\n    SECRET_KEYS.some(secret => key.toLowerCase().includes(secret.toLowerCase())) ? '[REDACTED]' : redact(item)\n  ]));\n}"
+        },
+        {
+          "file_name": "backend/src/routes/auditRoutes.js",
+          "fixed_code": "app.get(opts.prefix, { preHandler: requireAdmin() }, async (request) => {"
+        },
+        {
+          "file_name": "backend/src/routes/userRoutes.js",
+          "fixed_code": "const auditUser = user => ({ id: user.id, email: user.email, name: user.name, role: user.role, status: user.status });\nawait audit({ actorId: request.auth.user.id, action, entityType: 'User', entityId: user.id, request, before: auditUser(existing), after: auditUser(user) });"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "Any approved TEACHER can call the endpoint with no extra precondition; an admin editing one account produces the row."
+      },
+      "impact": {
+        "score": "high",
+        "reason": "Disclosure of a live TOTP seed fully defeats the second factor of an arbitrary account, including ADMIN/SUPER_ADMIN accounts, and the same response exposes last-login IPs and user agents."
+      },
+      "overall_severity": "high"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Every step (Prisma scalar selection, redaction list, auditShape, route guard) is read directly from current source with no deployment assumption; only the FIDO-style live HTTP response was not captured, because target execution was out of policy on this host."
+    }
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "branding/public-settings-expose-webhook-secrets",
+    "title": "Unauthenticated GET /api/branding returns every stored webhook URL and HMAC signing secret",
+    "description": "Webhooks are stored inside BrandSetting.settings.webhooks with their plaintext `secret`. GET /api/branding is registered with no preHandler, and loadBrandSettings() returns mergeBrandSettings(row.settings), which spreads the stored settings object and therefore passes the `webhooks` array through untouched. Any anonymous visitor can read the URL and HMAC secret of every configured webhook, while the dedicated GET /api/webhooks endpoint masks the same field.",
+    "root_cause": "A single public settings endpoint reuses the same merged object that stores operational secrets, so the masking applied elsewhere is bypassed.",
+    "intended_behavior": "Branding read endpoints must expose only presentational fields; webhook endpoints and signing secrets must require authentication and were already intended to be masked ('secret: \"***\"').",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "backend/src/routes/brandingRoutes.js",
+        "line": 176,
+        "scope": "GET /api/branding",
+        "description": "Registered with no preHandler at all, so it is reachable without a session."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/routes/brandingRoutes.js",
+        "line": 145,
+        "scope": "mergeBrandSettings(settings)",
+        "description": "Returns { ...defaultBrandSettings, ...settings, ... } so any extra key stored in settings, including `webhooks`, is returned verbatim."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/routes/webhookRoutes.js",
+        "line": 135,
+        "scope": "POST /api/webhooks",
+        "description": "Validated body (url, secret, events, enabled) is pushed into settings.webhooks and persisted with the plaintext secret."
+      },
+      {
+        "kind": "sink",
+        "file": "backend/src/routes/brandingRoutes.js",
+        "line": 176,
+        "scope": "HTTP response body",
+        "description": "An anonymous client receives webhooks[].url and webhooks[].secret in clear text."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "backend/src/routes/brandingRoutes.js",
+        "line": 176,
+        "description": "app.get(opts.prefix, async () => ({ branding: await loadBrandSettings() })) — no authentication or CSRF requirement."
+      },
+      {
+        "file": "backend/src/routes/brandingRoutes.js",
+        "line": 145,
+        "description": "`...settings` in mergeBrandSettings is the untyped pass-through that carries `webhooks`."
+      },
+      {
+        "file": "backend/src/routes/webhookRoutes.js",
+        "line": 118,
+        "description": "GET /api/webhooks consciously masks the secret (`secret: '***'`), showing the intent that this value is sensitive."
+      },
+      {
+        "file": "backend/src/routes/webhookRoutes.js",
+        "line": 138,
+        "description": "The same secret is persisted unmasked into BrandSetting.settings.webhooks."
+      },
+      {
+        "file": "backend/src/middleware/csrf.js",
+        "line": 26,
+        "description": "'/api/branding' is also on the CSRF exempt list, consistent with it being treated as a public read."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "data_state",
+        "description": "At least one webhook has been created (POST /api/webhooks by a teacher or admin)."
+      },
+      {
+        "kind": "authentication_level",
+        "description": "None: the read requires no session, so the attacker is anonymous."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "An unauthenticated visitor fetches the public branding payload and harvests webhook targets and signing secrets.",
+      "payloads": [
+        "GET /api/branding"
+      ],
+      "instructions": [
+        "Send GET /api/branding with no cookies and no CSRF header.",
+        "Read `branding.webhooks[]` from the JSON response: each entry carries `id`, `url`, `events`, `enabled`, `createdAt` and the plaintext `secret`."
+      ],
+      "observed_result": "The anonymous response contains the stored webhook array including the unmasked `secret` field that GET /api/webhooks deliberately replaces with '***'. Basis: source-complete (public route + object spread + stored secret); not executed on this host because no OS-enforced sandbox is available."
+    },
+    "remediation": {
+      "strategy": "Delete `webhooks` (and any other operational key) from the public branding projection: build the public response from an explicit allowlist of presentational fields. Keep webhook configuration in its own authenticated endpoint with masked secrets.",
+      "code_changes": [
+        {
+          "file_name": "backend/src/routes/brandingRoutes.js",
+          "fixed_code": "function publicBrandSettings(settings) {\n  const { webhooks, ...presentation } = mergeBrandSettings(settings);\n  return presentation;\n}\n\napp.get(opts.prefix, async () => ({ branding: publicBrandSettings((await prisma.brandSetting.findUnique({ where: { id: 'default' } }))?.settings || {}) }));"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "A single unauthenticated GET; no preconditions beyond an existing webhook configuration."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "Leaks webhook endpoints and HMAC signing secrets, which allow forging payloads to POST /api/webhooks/incoming (verified events are only written to the audit trail), but no direct data read or write."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Route guard, object spread and storage location are all current source facts; no deployment assumption is needed."
+    }
+  },
+  {
+    "verdict": "rejected",
+    "fingerprint": "csrf/branding-and-logout-exempt",
+    "title": "CSRF exemptions for /api/branding and /api/auth/logout were considered and refuted",
+    "description": "validateCsrf skips /api/branding and /api/auth/logout, both of which perform state changes (branding PATCH, session revocation). A cross-site form could therefore reach them without the X-CSRF-Token header, which looked like a CSRF gap on an administrative write.",
+    "claimed_root_cause": "A shared exemption list includes endpoints that are not read-only.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "backend/src/middleware/csrf.js",
+        "line": 6,
+        "scope": "CSRF_EXEMPT_PATHS",
+        "description": "Lists /api/branding and /api/auth/logout next to genuinely public bootstrap paths."
+      },
+      {
+        "kind": "sink",
+        "file": "backend/src/routes/brandingRoutes.js",
+        "line": 178,
+        "scope": "PATCH /api/branding",
+        "description": "The exempted write modifies the default BrandSetting row."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "backend/src/services/sessionService.js",
+        "line": 63,
+        "description": "setSessionCookie uses sameSite: env.cookieSecure ? 'strict' : 'lax', and production requires COOKIE_SECURE=true (config/env.js line 22)."
+      },
+      {
+        "file": "backend/src/config/env.js",
+        "line": 28,
+        "description": "Production startup rejects COOKIE_SECURE=false, so the session cookie is SameSite=Strict in production."
+      },
+      {
+        "file": "backend/src/app.js",
+        "line": 77,
+        "description": "CORS allows credentials only for exact FRONTEND_ORIGINS entries, so no cross-origin credentialed POST succeeds either."
+      }
+    ],
+    "reason": "In production the session cookie is SameSite=Strict and Secure (enforced at startup), so a cross-site request cannot carry the session that the exempted governance check would otherwise protect; the CSRF token is defence in depth here, not the only control. The exemption only matters for local development, where SameSite=Lax is used, and no boundary violation could be demonstrated for the deployed configuration."
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "exam/attach-own-exam-to-foreign-teachers-group",
+    "title": "A teacher can attach their own exam to another teacher's access group without owning the group",
+    "description": "examRoutes validates `groupId` only for existence, not ownership, on both create and patch, while groupRoutes separately enforces exam ownership when assigning exams through /api/groups/:id/exams. A teacher can therefore push an exam of theirs into another teacher's group, which publishes it to that group's students and makes it appear in that teacher's roster and proctor views.",
+    "root_cause": "The group-ownership check that guards the group API is not applied on the exam API path that sets the same foreign key.",
+    "intended_behavior": "Assigning an exam to a group should require the caller to own the group (or be an administrator), matching PUT /api/groups/:id/exams.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "backend/src/routes/examRoutes.js",
+        "line": 102,
+        "scope": "POST /api/exams",
+        "description": "Teacher-authenticated create with a body-supplied groupId."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/routes/examRoutes.js",
+        "line": 108,
+        "scope": "groupId validation",
+        "description": "Only `findUnique` existence is checked; no createdById comparison with the caller."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/routes/examRoutes.js",
+        "line": 169,
+        "scope": "PATCH /api/exams/:id",
+        "description": "The same existence-only check lets any owner re-point their exam at any group."
+      },
+      {
+        "kind": "sink",
+        "file": "backend/src/routes/groupRoutes.js",
+        "line": 304,
+        "scope": "PUT /api/groups/:id/exams",
+        "description": "This sibling path does enforce both group ownership and exam ownership, proving the intended rule."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "backend/src/routes/examRoutes.js",
+        "line": 109,
+        "description": "const group = await prisma.examGroup.findUnique({ where: { id: body.groupId } }); if (!group) throw badRequest(...) — no owner check."
+      },
+      {
+        "file": "backend/src/routes/groupRoutes.js",
+        "line": 304,
+        "description": "assertGroupOwner() plus per-exam createdById check on the group path."
+      },
+      {
+        "file": "backend/src/routes/examRoutes.js",
+        "line": 182,
+        "description": "The patch handler writes groupId through to the Exam row."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authorization_role",
+        "description": "The attacker is any TEACHER (the caller must own the exam being attached)."
+      },
+      {
+        "kind": "data_state",
+        "description": "The attacker knows, or can enumerate, another teacher's group id."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "A teacher injects a crafted exam into a colleague's exam group.",
+      "payloads": [
+        "POST /api/exams {\"title\":\"Pop quiz\",\"groupId\":\"<foreign group id>\",\"subjectName\":\"Maths\",\"durationMinutes\":30,\"startAt\":\"...\",\"endAt\":\"...\",\"status\":\"PUBLISHED\"}"
+      ],
+      "instructions": [
+        "Authenticate as a TEACHER and obtain a CSRF token from GET /api/auth/csrf.",
+        "POST or PATCH an exam with a groupId belonging to a different teacher.",
+        "Observe that the request succeeds and the exam is listed to that group's students."
+      ],
+      "observed_result": "The exam row is created/updated with the foreign groupId and no ownership error is raised. Basis: source-complete existence-only check; not executed on this host because target execution was out of policy."
+    },
+    "remediation": {
+      "strategy": "Require the caller to own the target group (or be ADMIN/SUPER_ADMIN) whenever groupId is set, on both create and patch, reusing the same predicate as groupRoutes.",
+      "code_changes": [
+        {
+          "file_name": "backend/src/routes/examRoutes.js",
+          "fixed_code": "if (body.groupId) {\n  const group = await prisma.examGroup.findUnique({ where: { id: body.groupId } });\n  if (!group) throw badRequest('Selected access group was not found');\n  if (group.createdById !== request.auth.user.id && !['ADMIN', 'SUPER_ADMIN'].includes(request.auth.user.role)) {\n    throw forbidden('Insufficient permissions');\n  }\n}"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "low",
+        "reason": "Requires a teacher to guess or learn another teacher's group id and to deliberately push their own exam there."
+      },
+      "impact": {
+        "score": "low",
+        "reason": "Injects content into another teacher's roster and exposes the attacker's own exam to that group; no read of the other teacher's data."
+      },
+      "overall_severity": "low"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "The missing ownership comparison is explicit in current source and the sibling route shows the intended rule."
+    }
+  },
+  {
+    "verdict": "rejected",
+    "fingerprint": "exam/untimed-attempt-outside-schedule-window",
+    "title": "Starting an exam outside its startAt/endAt window when timerEnabled is false was refuted",
+    "description": "Attempt start only checks the schedule when exam.timerEnabled is true, so an exam with timerEnabled=false can be started before startAt or after endAt, and the student list explicitly keeps such exams visible after their end date.",
+    "claimed_root_cause": "The window check is conditional on timerEnabled, which looked like a schedule-control bypass.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "backend/src/routes/attemptRoutes.js",
+        "line": 235,
+        "scope": "POST /api/exams/:examId/start",
+        "description": "`if (exam.timerEnabled && (now < exam.startAt || now >= exam.endAt)) throw forbidden('Exam is not open')`."
+      },
+      {
+        "kind": "sink",
+        "file": "backend/src/routes/examRoutes.js",
+        "line": 59,
+        "scope": "GET /api/exams",
+        "description": "Students still receive non-timed exams whose endAt has passed (`{ timerEnabled: false }` branch)."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "backend/prisma/migrations/20260718093000_question_images_untimed/migration.sql",
+        "line": 1,
+        "description": "A dedicated 'untimed' migration exists, and examSchema accepts timerEnabled: false with a caller-supplied endAt."
+      },
+      {
+        "file": "backend/src/routes/attemptRoutes.js",
+        "line": 238,
+        "description": "For non-timed exams serverEndAt = exam.endAt but nothing finalizes the attempt automatically, matching an open-until-closed model."
+      }
+    ],
+    "reason": "Untimed exams are a first-class product mode here (schema flag, dedicated migration, and an explicit 'timerEnabled: false' visibility branch), so endAt is a grading deadline rather than an access-control window for them. No lower-trust principal gains access to a resource they were not granted; the schedule is not an authorization control in that mode."
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "identity/unverified-email-change-claims-allowlisted-identity",
+    "title": "Profile e-mail can be changed without verification, letting a student claim an invite-only allowlist entry",
+    "description": "PATCH /api/profile rewrites User.email from the request body with only zod format validation (assertGmailEmail). Nothing re-verifies ownership of the new Gmail address, and e-mail verification only runs at registration. Invite-only group access is granted purely by matching GroupAllowedStudent.email to the account e-mail (autoActivateInviteOnlyGroupsForUser, and the join endpoint), so a student who registers with their own Gmail and then changes their e-mail to an allowlisted address that has no account yet inherits that person's invite-only groups and every exam inside them. The same change silently rewrites the identity recorded on all later audit rows.",
+    "root_cause": "Account e-mail is treated as a security-relevant identity attribute for group authorization, but the self-service profile update changes it without a verification round-trip.",
+    "intended_behavior": "Changing the account e-mail should require re-verification of the new address (and ideally a password confirmation), and access decisions keyed on e-mail should only trust verified addresses.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "backend/src/routes/profileRoutes.js",
+        "line": 45,
+        "scope": "PATCH /api/profile",
+        "description": "Any authenticated user can change their own e-mail; requireAuth only."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/routes/profileRoutes.js",
+        "line": 48,
+        "scope": "assertGmailEmail(body.email)",
+        "description": "The new e-mail passes through with format validation only — no code, no password confirmation, no revocation of verification state."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/routes/groupRoutes.js",
+        "line": 169,
+        "scope": "autoActivateInviteOnlyGroupsForUser",
+        "description": "Invite-only groups are auto-enrolled by matching GroupAllowedStudent.email to the (now attacker-chosen) user e-mail on GET /api/groups/mine."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/routes/groupRoutes.js",
+        "line": 412,
+        "scope": "POST /api/groups/join",
+        "description": "The join path also authorizes on the same e-mail match for INVITE_ONLY groups."
+      },
+      {
+        "kind": "sink",
+        "file": "backend/src/utils/examAccess.js",
+        "line": 13,
+        "scope": "assertStudentCanAccessExam",
+        "description": "The resulting ACTIVE enrollment satisfies the enrollment check for every exam in the claimed group."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "backend/src/routes/profileRoutes.js",
+        "line": 48,
+        "description": "const email = assertGmailEmail(body.email); then prisma.user.update({ data: { email } }) with no verification step."
+      },
+      {
+        "file": "backend/src/routes/authRoutes.js",
+        "line": 43,
+        "description": "Verification codes exist only for registration (email-verification:<id>); no such flow is wired into profile updates."
+      },
+      {
+        "file": "backend/src/routes/groupRoutes.js",
+        "line": 163,
+        "description": "autoActivateInviteOnlyGroupsForUser selects groups where allowedStudents.email === user.email."
+      },
+      {
+        "file": "backend/src/routes/groupRoutes.js",
+        "line": 440,
+        "description": "join() grants access on the same e-mail membership test."
+      },
+      {
+        "file": "backend/src/utils/examAccess.js",
+        "line": 20,
+        "description": "A group exam is reachable whenever an ACTIVE enrollment exists, so the fabricated enrollment is enough."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "The attacker holds any ACTIVE student account (self-service Gmail registration plus verification of their own address)."
+      },
+      {
+        "kind": "data_state",
+        "description": "The targeted allowlisted Gmail address has been invited to an INVITE_ONLY group but has not yet registered an account."
+      },
+      {
+        "kind": "user_interaction",
+        "description": "A teacher must have placed the victim address on a group's allowed-student list."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "A student registers with their own Gmail, then rewrites their account e-mail to a teacher's invite list entry to inherit that candidate's exam access.",
+      "payloads": [
+        "{\"name\":\"Attacker\",\"email\":\"target.student@gmail.com\",\"profileImageData\":\"\"}",
+        "GET /api/groups/mine",
+        "POST /api/groups/join {\"accessCode\":\"<group code if known>\"}"
+      ],
+      "instructions": [
+        "Register and verify an ordinary student account with your own Gmail address.",
+        "PATCH /api/profile with the allowlisted address in `email` (needs the `X-CSRF-Token` from GET /api/auth/csrf).",
+        "GET /api/groups/mine: invite-only groups listing that address now appear as ACTIVE enrollments, and the exams they contain become startable."
+      ],
+      "observed_result": "The profile update succeeds and the subsequent groups listing auto-creates ACTIVE GroupEnrollment rows for groups whose allowedStudents contain the new address, exposing those groups' exams. Basis: source-complete; not executed against a live database on this host because target execution was out of policy (no OS-enforced sandbox, and the project's owned data must not be modified)."
+    },
+    "remediation": {
+      "strategy": "Require a verification code for the new address (reusing the registration flow) and current-password confirmation before persisting an e-mail change; keep a `pendingEmail` until verified, and only authorize allowlist/enrollment decisions on verified addresses.",
+      "code_changes": [
+        {
+          "file_name": "backend/src/routes/profileRoutes.js",
+          "fixed_code": "app.patch(opts.prefix, { preHandler: requireAuth, config: { rateLimit: profileWriteRateLimit } }, async (request) => {\n  const body = validate(profileSchema, request.body);\n  const userId = request.auth.user.id;\n  const current = await prisma.user.findUnique({ where: { id: userId } });\n  const email = assertGmailEmail(body.email);\n  if (email !== current.email) {\n    const body = validate(z.object({ currentPassword: z.string().min(1), email: z.string().email() }), request.body);\n    if (!await verifyPassword(current.passwordHash, body.currentPassword)) throw forbidden('Current password is incorrect');\n    const code = await requireEmailVerificationCode(email); // reuse issueStudentVerificationCode flow\n    await persistPendingEmail(userId, email, code);\n    return { pendingEmailVerification: true };\n  }\n  // ...existing profile update"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "medium",
+        "reason": "Needs an INVITE_ONLY allowlist entry that has not registered yet and knowledge of that address; both are visible to the attacker only via leaks or guessable addresses."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "Authorization bypass for a teacher's invite-only exam group (access to that group's exams) plus identity spoofing in audit records; no administrative access."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Both the update path and the e-mail-keyed authorization path are read directly from current source; only the exact allowlist contents are unknown."
+    }
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "proctor/ws-broadcast-to-every-authenticated-socket",
+    "title": "Any signed-in student can subscribe to /ws/proctor and receive other students' live proctoring traffic",
+    "description": "Proctor heartbeats and proctor events are broadcast with app.websocketServer.clients.forEach to every connected socket. The /ws/proctor handler checks Origin and session at connect time but never checks role when receiving; only the inbound 'heartbeat' branch requires STUDENT. A student who opens the proctoring WebSocket therefore receives proctor:heartbeat and proctor:event messages for every active attempt in the system, including other students' attempt ids, event reasons and arbitrary metadata.",
+    "root_cause": "The broadcast is written to a shared server-wide client set while subscription is authorized only for 'is this request authenticated and from an allowed origin', not 'is this principal allowed to observe all attempts'.",
+    "intended_behavior": "Only proctoring staff (TEACHER/ADMIN/SUPER_ADMIN, scoped to exams they own) should receive the proctoring feed, as GET /api/proctor-feed already enforces; students should only receive acknowledgements for their own attempt.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "backend/src/websocket/proctorSocket.js",
+        "line": 26,
+        "scope": "GET /ws/proctor (websocket: true)",
+        "description": "Accepts the upgrade for any allowed Origin; no role check at handshake."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/websocket/proctorSocket.js",
+        "line": 35,
+        "scope": "connection.socket.on('message')",
+        "description": "Authentication runs only when a message arrives, and the STUDENT check applies only to the outbound heartbeat handling, so a student can stay connected and silent."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/routes/proctorRoutes.js",
+        "line": 124,
+        "scope": "proctor-heartbeat broadcast",
+        "description": "Sends { event: 'proctor:heartbeat', data: { attemptId, status, metadata } } to every client in app.websocketServer.clients."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/routes/proctorRoutes.js",
+        "line": 180,
+        "scope": "proctor-events broadcast",
+        "description": "Sends the full ProctorEvent (attemptId, type, reason, severity, metadata) to every connected client."
+      },
+      {
+        "kind": "sink",
+        "file": "backend/src/routes/proctorRoutes.js",
+        "line": 180,
+        "scope": "WebSocket frames to a student socket",
+        "description": "The lower-trust STUDENT socket receives other students' proctoring events during a live exam."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "backend/src/websocket/proctorSocket.js",
+        "line": 45,
+        "description": "`if (message.event === 'heartbeat' && auth.user.role === 'STUDENT')` is the only role gate, and it controls sending, not receiving."
+      },
+      {
+        "file": "backend/src/routes/proctorRoutes.js",
+        "line": 124,
+        "description": "Heartbeat handler broadcasts to `app.websocketServer?.clients?.forEach(...)` with no role or exam filter."
+      },
+      {
+        "file": "backend/src/routes/proctorRoutes.js",
+        "line": 186,
+        "description": "The HTTP proctor feed correctly scopes by createdById for non-admins, showing the intended authorization model."
+      },
+      {
+        "file": "backend/src/routes/proctorRoutes.js",
+        "line": 42,
+        "description": "proctorAttemptShape shows the metadata that reaches the socket (currentQuestion, answered/total, events with reason)."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "The attacker holds any ACTIVE student account, which is self-service registration with Gmail."
+      },
+      {
+        "kind": "data_state",
+        "description": "At least one other attempt is active (a live or in-progress exam) so events and heartbeats are being broadcast."
+      },
+      {
+        "kind": "system_configuration",
+        "description": "The student's browser Origin must be in FRONTEND_ORIGINS, i.e. the attacker uses the real portal origin."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "A student opens the proctoring socket from the portal origin and passively records traffic about other candidates.",
+      "payloads": [
+        "new WebSocket('wss://<backend>/ws/proctor') with the student's ba_session cookie",
+        "{\"event\":\"heartbeat\",\"attemptId\":\"<own attempt id>\"}"
+      ],
+      "instructions": [
+        "Sign in as a STUDENT in the portal origin so a ba_session cookie exists.",
+        "Open a WebSocket to /ws/proctor (the Origin header is sent automatically by the browser) and send one heartbeat for your own attempt so the message handler authenticates the socket.",
+        "Keep the socket open during an exam window and record incoming frames whose event is 'proctor:heartbeat' or 'proctor:event'; each frame names another attempt's id, status, type, reason and metadata."
+      ],
+      "observed_result": "Every frame the proctor routes broadcast is delivered to the student socket, including attemptIds belonging to other students and their event reasons/metadata. Basis: source-complete (unfiltered broadcast to a role-agnostic client set); not executed on this host because no OS-enforced sandbox is available."
+    },
+    "remediation": {
+      "strategy": "Track a role (and owned exam ids) per socket when it authenticates, and deliver broadcasts only to sockets permitted to see that attempt; give students per-connection replies instead of using the server-wide client set.",
+      "code_changes": [
+        {
+          "file_name": "backend/src/routes/proctorRoutes.js",
+          "fixed_code": "function broadcastToStaff(app, message, attempt) {\n  const payload = JSON.stringify(message);\n  app.websocketServer?.clients?.forEach(client => {\n    const viewer = client.proctorViewer;\n    if (!viewer || client.readyState !== 1) return;\n    if (viewer.role === 'STUDENT') return;\n    if (!['ADMIN', 'SUPER_ADMIN'].includes(viewer.role) && viewer.userId !== attempt.exam.createdById) return;\n    client.send(payload);\n  });\n}"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "high",
+        "reason": "Self-registered student account plus a WebSocket open; no other precondition."
+      },
+      "impact": {
+        "score": "medium",
+        "reason": "Cross-user read of live proctoring metadata (which candidate is on which question, violation events and free-form metadata) during high-stakes exams; no answer content and no write capability."
+      },
+      "overall_severity": "medium"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "Broadcast target set, missing role filter and the only role gate are all explicit in current source."
+    }
+  },
+  {
+    "verdict": "confirmed",
+    "fingerprint": "profile/self-response-includes-password-hash-and-mfa-seed",
+    "title": "GET/PATCH /api/profile return the account's password hash and TOTP seed to the browser",
+    "description": "Both profile handlers return the raw Prisma User record (`return { user }` / `{ user: updated }`). That object includes passwordHash and mfaSecret, unlike publicUser() used by the auth routes. The owner's browser therefore receives its Argon2 hash and base32 TOTP seed on every page load of the profile screen.",
+    "root_cause": "Profile responses return the ORM record instead of a projection, so credential material reaches the browser even though the auth routes already define a safe public shape.",
+    "intended_behavior": "Responses should expose only profile fields; passwordHash and mfaSecret should never leave the server (publicUser() is the existing precedent).",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "backend/src/routes/profileRoutes.js",
+        "line": 37,
+        "scope": "GET /api/profile",
+        "description": "Loads the full user row and returns it unchanged."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/routes/profileRoutes.js",
+        "line": 91,
+        "scope": "PATCH /api/profile",
+        "description": "Returns the updated full user row from prisma.user.update."
+      },
+      {
+        "kind": "sink",
+        "file": "backend/src/routes/authRoutes.js",
+        "line": 61,
+        "scope": "publicUser() used by /api/auth/*",
+        "description": "The auth routes explicitly omit passwordHash/mfaSecret, showing that these fields are not meant to be returned."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "backend/src/routes/profileRoutes.js",
+        "line": 39,
+        "description": "prisma.user.findUnique(...) without select, then `return { user }`."
+      },
+      {
+        "file": "backend/src/routes/authRoutes.js",
+        "line": 61,
+        "description": "publicUser() is an explicit safe projection (id, email, name, role, status, mfaEnabled, profiles)."
+      },
+      {
+        "file": "backend/prisma/schema.prisma",
+        "line": 86,
+        "description": "mfaSecret is a plain User scalar, so it is included by default."
+      }
+    ],
+    "conditions": [
+      {
+        "kind": "authentication_level",
+        "description": "Requires the user's own session; this is self-scoped exposure."
+      }
+    ],
+    "execution": {
+      "attacker_perspective": "Any script running on the authenticated origin (compromised dependency, injected script, hostile extension) reads the credentials for the signed-in account.",
+      "payloads": [
+        "GET /api/profile"
+      ],
+      "instructions": [
+        "Sign in, then request GET /api/profile with the session cookie.",
+        "Inspect the response: `user.passwordHash` (Argon2id digest) and `user.mfaSecret` are present."
+      ],
+      "observed_result": "The response contains passwordHash and mfaSecret for the signed-in account. Basis: source-complete (no projection is applied); not executed on this host because no OS-enforced sandbox is available."
+    },
+    "remediation": {
+      "strategy": "Return an explicit profile projection (or publicUser()) from both handlers and never serialize the ORM row.",
+      "code_changes": [
+        {
+          "file_name": "backend/src/routes/profileRoutes.js",
+          "fixed_code": "function profileUser(user) {\n  const { passwordHash, mfaSecret, ...safe } = user;\n  return safe;\n}\n\napp.get(opts.prefix, { preHandler: requireAuth }, async (request) => {\n  const user = await prisma.user.findUnique({\n    where: { id: request.auth.user.id },\n    include: { studentProfile: { include: { studentSection: true } }, teacherProfile: true }\n  });\n  return { user: profileUser(user) };\n});"
+        }
+      ]
+    },
+    "severity": {
+      "likelihood": {
+        "score": "low",
+        "reason": "Requires script execution on the authenticated origin; the secret is only the caller's own."
+      },
+      "impact": {
+        "score": "low",
+        "reason": "Self-scoped credential disclosure (own hash, own TOTP seed); no other principal is affected."
+      },
+      "overall_severity": "low"
+    },
+    "confidence": {
+      "score": "high",
+      "reason": "The absence of any projection in both handlers is directly visible in current source."
+    }
+  },
+  {
+    "verdict": "needs_validation",
+    "fingerprint": "ratelimit/req-ip-keyed-on-x-forwarded-for",
+    "title": "Login and global rate limits key on req.ip while trustProxy is enabled — bypassable if the API is directly reachable",
+    "description": "Rate limits are keyed on req.ip (global `keyGenerator`, and `login:${ip}:${email}` for the login limiter). Fastify is configured with `trustProxy: env.nodeEnv === 'production'`, so req.ip is taken from X-Forwarded-For in production. If the Node listener can be reached without passing through a proxy that overwrites that header, a client can set an arbitrary X-Forwarded-For per request, resetting both the per-IP login counter and the global limiter. Whether the listener is directly reachable is a deployment fact not present in the repository.",
+    "claimed_root_cause": "The trust boundary for client-IP attribution is assumed (proxy in front) rather than constrained in source, and the security limiters depend entirely on that attribution.",
+    "trace": [
+      {
+        "kind": "entrypoint",
+        "file": "backend/src/app.js",
+        "line": 40,
+        "scope": "Fastify({ trustProxy: env.nodeEnv === 'production' })",
+        "description": "Enables proxy-header trust for every request in production."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/app.js",
+        "line": 94,
+        "scope": "rateLimit keyGenerator",
+        "description": "`keyGenerator: (req) => req.ip` keys the global limit on the derived address."
+      },
+      {
+        "kind": "propagation",
+        "file": "backend/src/routes/authRoutes.js",
+        "line": 42,
+        "scope": "rateLimitLogin",
+        "description": "Login throttle key is `login:${ip}:${normalizeEmail(email)}`, again from request.ip."
+      },
+      {
+        "kind": "sink",
+        "file": "backend/src/app.js",
+        "line": 94,
+        "scope": "rate-limit state",
+        "description": "A spoofable address turns per-IP limits into per-request limits, weakening brute-force protection."
+      }
+    ],
+    "evidence": [
+      {
+        "file": "backend/src/app.js",
+        "line": 40,
+        "description": "trustProxy is set from NODE_ENV alone, with no hop count or proxy CIDR allowlist."
+      },
+      {
+        "file": "backend/src/config/env.js",
+        "line": 37,
+        "description": "HOST defaults to 127.0.0.1, but deployment may override it; docs/DEPLOYMENT.md is the only description of the proxy layer."
+      }
+    ],
+    "blockers": [
+      "The repository does not show whether the production Node process is only reachable through a reverse proxy that overwrites X-Forwarded-For, nor whether HOST is bound to a public interface in the deployed container."
+    ],
+    "validation_plan": {
+      "local": "Start the backend in a disposable sandbox with NODE_ENV=production-equivalent behaviour (trustProxy enabled) and an isolated loopback network namespace, then send repeated POST /api/auth/login requests with a different X-Forwarded-For each time and observe whether the 403 'Too many login attempts' threshold is never reached.",
+      "deployment": "Ask the owner to confirm from the deployment runbook or proxy config whether the container port is exposed directly (e.g. docker-compose publishes 4000) and whether the proxy overwrites X-Forwarded-For; if either is true the limiter can be bypassed per request."
+    }
+  }
+]

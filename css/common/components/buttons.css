@@ -11,7 +11,7 @@
   border-radius: var(--radius-md);
   border: 1.5px solid transparent;
   cursor: pointer;
-  transition: all .15s ease;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
   white-space: nowrap;
   text-decoration: none;
   min-height: 40px;
@@ -100,6 +100,11 @@
   opacity: .5;
   cursor: not-allowed;
   pointer-events: none;
+}
+
+/* Destructive action text, shared by every page's Remove/Delete control. */
+.force-logout-btn {
+  color: var(--red-500);
 }
 
 :root[data-theme="dark"] .btn-outline,

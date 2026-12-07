@@ -1,5 +1,5 @@
 /* Question Editor stylesheet index. */
-@import url("question-editor/builder.css?v=20261205-centered-editor");
-@import url("question-editor/content.css?v=20261205-table-dropdown");
-@import url("question-editor/answers.css?v=20261205-classification-grid");
-@import url("question-editor/refinements.css?v=20261206-visible-correct-choice");
+@import url("question-editor/builder.css");
+@import url("question-editor/content.css");
+@import url("question-editor/answers.css");
+@import url("question-editor/refinements.css");
