@@ -186,8 +186,25 @@
 }
 
 .exam-progress-bar {
+  display: block;
+  appearance: none;
+  width: 100%;
   height: 4px;
+  border: 0;
   background: var(--red-100);
+}
+
+.exam-progress-bar::-webkit-progress-bar {
+  background: var(--red-100);
+}
+
+.exam-progress-bar::-webkit-progress-value {
+  background: var(--red-500);
+  transition: width .4s ease;
+}
+
+.exam-progress-bar::-moz-progress-bar {
+  background: var(--red-500);
 }
 
 .violation-indicator.has-violations {

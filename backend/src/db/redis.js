@@ -14,7 +14,10 @@ export async function getRedisClient() {
   client = new Redis(env.redisUrl, {
     lazyConnect: true,
     connectTimeout: 3000,
-    maxRetriesPerRequest: 2
+    commandTimeout: 1500,
+    maxRetriesPerRequest: 2,
+    enableOfflineQueue: false,
+    autoResendUnfulfilledCommands: false
   });
   client.on('error', () => {
     // Connection errors are reported by connectRedis; keep ioredis from emitting noisy unhandled logs.
@@ -32,29 +35,8 @@ export const redis = {
   disconnect() {
     if (client) client.disconnect();
   },
-  async incr(...args) {
-    if (env.nodeEnv !== 'production' && !client) {
-      const key = args[0];
-      const existing = memoryStore.get(key);
-      if (existing?.expiresAt && existing.expiresAt <= Date.now()) memoryStore.delete(key);
-      const current = memoryStore.get(key);
-      const next = Number(current?.value || 0) + 1;
-      memoryStore.set(key, { value: next, expiresAt: current?.expiresAt || 0 });
-      return next;
-    }
-    return (await getRedisClient()).incr(...args);
-  },
-  async expire(...args) {
-    if (env.nodeEnv !== 'production' && !client) {
-      const [key, seconds] = args;
-      const existing = memoryStore.get(key) || { value: 0 };
-      memoryStore.set(key, {
-        value: existing.value,
-        expiresAt: Date.now() + Number(seconds || 0) * 1000
-      });
-      return 1;
-    }
-    return (await getRedisClient()).expire(...args);
+  async ping() {
+    return client?.status === 'ready' && await client.ping().then(value => value === 'PONG').catch(() => false);
   },
   async incrWithExpiry(key, seconds) {
     if (env.nodeEnv !== 'production' && !client) {
@@ -95,6 +77,22 @@ export const redis = {
     }
     return (await getRedisClient()).set(key, value, 'EX', seconds);
   },
+  async getMany(keys) {
+    if (!keys.length) return [];
+    if (env.nodeEnv !== 'production' && !client) return Promise.all(keys.map(key => this.get(key)));
+    return (await getRedisClient()).mget(...keys);
+  },
+  async releaseCounter(key) {
+    if (env.nodeEnv !== 'production' && !client) {
+      const entry = memoryStore.get(key);
+      if (entry?.expiresAt > Date.now() && entry.value > 0) entry.value--;
+      return;
+    }
+    await (await getRedisClient()).eval(
+      "local n = tonumber(redis.call('GET', KEYS[1]) or '0'); if n > 0 then redis.call('DECR', KEYS[1]) end",
+      1, key
+    );
+  },
   async del(key) {
     if (env.nodeEnv !== 'production' && !client) return memoryStore.delete(key) ? 1 : 0;
     return (await getRedisClient()).del(key);
@@ -113,25 +111,7 @@ export const redis = {
     return deleted === 1;
   },
   async clearLoginAttempts(email) {
-    const suffix = `:${email}`;
-    let deleted = 0;
-    for (const key of memoryStore.keys()) {
-      if (key.startsWith('login:') && key.endsWith(suffix)) {
-        memoryStore.delete(key);
-        deleted += 1;
-      }
-    }
-    if (env.nodeEnv !== 'production' && !client) return deleted;
-
-    const redisClient = await getRedisClient();
-    let cursor = '0';
-    do {
-      const [next, keys] = await redisClient.scan(cursor, 'MATCH', 'login:*', 'COUNT', 100);
-      const matching = keys.filter(key => key.endsWith(suffix));
-      if (matching.length) deleted += await redisClient.del(...matching);
-      cursor = next;
-    } while (cursor !== '0');
-    return deleted;
+    return this.del(`login:account:${email}`);
   }
 };
 
@@ -150,10 +130,10 @@ export async function connectRedis(logger) {
       })
     ]);
     logger.info('Redis connected');
-  } catch (error) {
+  } catch {
     redis.disconnect();
-    logger.error({ error }, 'Redis unavailable');
-    throw error;
+    logger.error('Redis unavailable');
+    throw new Error('Redis unavailable');
   } finally {
     clearTimeout(timeout);
   }

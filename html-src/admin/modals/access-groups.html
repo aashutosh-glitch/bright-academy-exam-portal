@@ -1,119 +1,125 @@
-<!-- ===== ACCESS GROUP MODAL ===== -->
-<div class="modal-backdrop is-hidden" id="accessGroupModal">
-  <div class="modal modal-wide access-setup-modal">
-    <div class="modal-header">
-      <h2 id="accessGroupModalTitle">Create Access Group</h2>
-      <button class="modal-close" onclick="closeModal('accessGroupModal')">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      </button>
+<!-- ===== FOLDER ACCESS MODAL ===== -->
+<div class="modal-backdrop" id="accessGroupModal" hidden onkeydown="handleFolderAccessKeys(event)">
+<div class="modal modal-wide access-setup-modal" role="dialog" aria-modal="true" aria-labelledby="accessGroupModalTitle">
+  <header class="modal-header">
+    <div>
+      <h2 id="accessGroupModalTitle">Folder access</h2>
+      <p id="accessFolderName"></p>
     </div>
-    <div class="modal-body access-setup-body">
-      <input type="hidden" id="editAccessGroupId">
-      <section class="access-setup-panel access-setup-basics">
-        <div class="access-setup-panel-head">
-          <span class="access-step">1</span>
-          <div>
-            <h3>Group details</h3>
-            <p>Name the batch or subject folder students will belong to.</p>
-          </div>
-        </div>
-        <div class="access-setup-fields">
-          <div class="input-group"><label class="input-label">Group name *</label><input class="input-field" id="accessGroupName" placeholder="e.g. ACCA FA Batch 2026"></div>
-          <div class="input-group">
-            <label class="input-label" id="accessGroupCodeLabel">Access code *</label>
-            <input class="input-field" id="accessGroupCode" placeholder="e.g. FA2026-BRIGHT">
-            <div class="field-help" id="accessGroupCodeHelp">Students enter this code after signing in.</div>
-          </div>
-          <div class="input-group access-field-wide"><label class="input-label">Description</label><input class="input-field" id="accessGroupDescription" placeholder="Short note for this batch or subject"></div>
-        </div>
-      </section>
+    <button class="modal-close" type="button" aria-label="Close folder access" onclick="closeFolderAccess()">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </header>
 
-      <section class="access-setup-panel">
-        <div class="access-setup-panel-head">
-          <span class="access-step">2</span>
-          <div>
-            <h3>Access mode</h3>
-            <p>Choose how students enter this group.</p>
-          </div>
-        </div>
-        <div class="input-group access-mode-field">
-          <select class="input-field" id="accessGroupMode" onchange="updateAccessGroupModeUi()">
+  <div class="access-view-switch" role="group" aria-label="Folder access view">
+    <button class="btn btn-ghost" id="accessSettingsButton" type="button" aria-controls="accessSettings" aria-pressed="true" onclick="showFolderAccessView(false)">Settings</button>
+    <button class="btn btn-ghost" id="accessRequestsButton" type="button" aria-controls="accessEnrollmentPanel" aria-pressed="false" onclick="showFolderAccessView(true)">
+      Students &amp; requests <span class="badge badge-amber" id="accessPendingCount" hidden></span>
+    </button>
+  </div>
+
+  <div class="modal-body access-setup-body">
+    <input type="hidden" id="editAccessGroupId">
+    <input type="hidden" id="accessFolderId">
+    <div id="accessSettings">
+      <div class="access-setup-fields">
+        <div>
+          <label class="input-label" for="accessGroupMode">How students join</label>
+          <select class="input-field" id="accessGroupMode" aria-describedby="accessGroupModeHelp" onchange="updateAccessGroupModeUi()">
+            <option value="CODE">Access code</option>
             <option value="ALLOWLIST_CODE">Allowed Gmail + access code</option>
             <option value="APPROVAL_REQUIRED">Allowed Gmail + teacher approval</option>
             <option value="INVITE_ONLY">Invite only</option>
           </select>
-          <div class="field-help" id="accessGroupModeHelp"></div>
+          <p class="field-help" id="accessGroupModeHelp"></p>
         </div>
-      </section>
-
-      <section class="access-exam-panel access-setup-panel" id="accessExamPanel">
-        <div class="access-exam-head">
-          <div class="access-panel-title-row">
-            <span class="access-step">3</span>
-            <div>
-              <h3>Examinations</h3>
-              <p>Select the exams available inside this group.</p>
-            </div>
+        <div id="accessCodeField">
+          <label class="input-label" for="accessGroupCode">Folder code</label>
+          <div class="access-code-controls">
+            <input class="input-field" id="accessGroupCode" maxlength="40" placeholder="Generated when you save">
+            <button class="btn btn-outline" type="button" id="copyFolderCode" hidden onclick="copyAccessCode(this.dataset.code)">Copy code</button>
           </div>
-          <span class="badge badge-grey" id="accessExamCount">0 selected</span>
         </div>
-        <div class="access-exam-list" id="accessExamList"></div>
-      </section>
+      </div>
 
-      <section class="access-student-picker access-setup-panel" id="accessStudentPickerPanel">
+      <section class="access-student-picker" id="accessStudentPickerPanel">
         <div class="access-student-picker-head">
-          <div class="access-panel-title-row">
-            <span class="access-step">4</span>
-            <div>
-              <h3 id="accessStudentPickerTitle">Allowed students</h3>
-              <p id="accessStudentPickerHelp">Tick registered students who can use this group’s access code.</p>
-            </div>
+          <div>
+            <h3 id="accessStudentPickerTitle">Allowed students</h3>
+            <p class="field-help" id="accessStudentPickerHelp"></p>
           </div>
-          <span class="badge badge-grey" id="accessStudentCount">0 selected</span>
+          <span class="badge badge-grey" id="accessStudentCount" role="status">0 selected</span>
         </div>
         <div class="access-student-tools">
-          <input class="input-field" id="accessStudentSearch" placeholder="Search student name or Gmail" oninput="renderAccessStudentPicker()">
-          <select class="input-field" id="accessStudentSectionFilter" onchange="renderAccessStudentPicker()">
-            <option value="">All sections</option>
-          </select>
-          <button class="btn btn-outline btn-sm" type="button" id="accessSelectSectionBtn" onclick="selectAccessStudentSection()">Select section</button>
-          <button class="btn btn-outline btn-sm" type="button" onclick="setAllAccessStudents(true)">Select all shown</button>
+          <div>
+            <label class="input-label" for="accessStudentSearch">Find students</label>
+            <input class="input-field" id="accessStudentSearch" type="search" placeholder="Name or Gmail" oninput="renderAccessStudentPicker()">
+          </div>
+          <div>
+            <label class="input-label" for="accessStudentSectionFilter">Section</label>
+            <select class="input-field" id="accessStudentSectionFilter" onchange="renderAccessStudentPicker()">
+              <option value="">All sections</option>
+            </select>
+          </div>
+        </div>
+        <div class="access-selection-tools">
+          <button class="btn btn-ghost btn-sm" type="button" id="accessSelectSectionBtn" onclick="selectAccessStudentSection()">Select section</button>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="setAllAccessStudents(true)">Select shown</button>
           <button class="btn btn-ghost btn-sm" type="button" onclick="setAllAccessStudents(false)">Clear shown</button>
         </div>
         <div class="access-student-list" id="accessStudentList"></div>
-        <details class="access-extra-students">
-          <summary id="accessExtraStudentsSummary">Add Gmail accounts that are not registered yet</summary>
-          <textarea class="input-field" id="accessGroupStudents" rows="4" placeholder="student1@gmail.com&#10;Priya Thapa &lt;priya@gmail.com&gt;"></textarea>
-          <div class="field-help" id="accessExtraStudentsHelp">Optional. These Gmail accounts will be allowed after they create an account.</div>
+        <details class="access-disclosure">
+          <summary>Add unregistered Gmail accounts</summary>
+          <label class="input-label" for="accessGroupStudents">Gmail addresses, one per line</label>
+          <textarea class="input-field" id="accessGroupStudents" rows="3" placeholder="student@gmail.com"></textarea>
         </details>
       </section>
-
-      <section class="access-enrollment-panel access-setup-panel" id="accessEnrollmentPanel">
-        <div class="access-enrollment-head">
-          <div class="access-panel-title-row">
-            <span class="access-step">5</span>
-            <div>
-              <h3 id="accessEnrollmentTitle">Enrollment control</h3>
-              <p id="accessEnrollmentHelp">Approve requests or directly invite existing Gmail accounts.</p>
-            </div>
+      <details class="access-disclosure">
+        <summary>More settings</summary>
+        <div class="access-extra-settings">
+          <div>
+            <label class="input-label" for="accessGroupDescription">Description (optional)</label>
+            <input class="input-field" id="accessGroupDescription">
           </div>
+          <button class="btn btn-outline" type="button" id="rotateFolderCode" hidden onclick="rotateFolderCode()">Generate new code</button>
         </div>
-        <div class="access-invite-row">
-          <input class="input-field" id="accessInviteEmail" type="email" placeholder="student@gmail.com">
-          <input class="input-field" id="accessInviteName" placeholder="Student name optional">
-          <select class="input-field" id="accessInviteStatus">
-            <option value="ACTIVE">Enroll now</option>
-            <option value="PENDING">Require approval</option>
-          </select>
-          <button class="btn btn-outline btn-sm" id="accessInviteButton" onclick="inviteAccessGroupStudent()">Add Student</button>
-        </div>
-        <div class="access-enrollment-list" id="accessEnrollmentList"></div>
-      </section>
+      </details>
     </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModal('accessGroupModal')">Cancel</button>
-      <button class="btn btn-primary" onclick="saveAccessGroup()">Save Group</button>
-    </div>
-  </div>
-</div>
 
+    <section id="accessEnrollmentPanel" hidden aria-labelledby="accessEnrollmentTitle">
+      <div class="access-enrollment-head">
+        <h3 id="accessEnrollmentTitle">Requests and enrollments</h3>
+        <button class="btn btn-outline btn-sm" id="accessRefreshRequests" type="button" hidden onclick="refreshAccessRequests()">Refresh</button>
+      </div>
+      <div class="access-enrollment-list" id="accessEnrollmentList"></div>
+      <details class="access-disclosure" id="accessManualEnrollment" hidden>
+        <summary>Add a student manually</summary>
+        <form class="access-invite-row" onsubmit="event.preventDefault(); inviteAccessGroupStudent()">
+          <div>
+            <label class="input-label" for="accessInviteEmail">Student Gmail</label>
+            <input class="input-field" id="accessInviteEmail" type="email" required>
+          </div>
+          <div>
+            <label class="input-label" for="accessInviteName">Name (optional)</label>
+            <input class="input-field" id="accessInviteName">
+          </div>
+          <div>
+            <label class="input-label" for="accessInviteStatus">Access</label>
+            <select class="input-field" id="accessInviteStatus">
+              <option value="ACTIVE">Enroll now</option>
+              <option value="PENDING">Require approval</option>
+            </select>
+          </div>
+          <button class="btn btn-outline" id="accessInviteButton" type="submit">Add student</button>
+        </form>
+      </details>
+    </section>
+  </div>
+
+  <footer class="modal-footer">
+    <p class="access-feedback" id="accessFeedback" role="status"></p>
+    <button class="btn btn-outline" type="button" onclick="closeFolderAccess()">Close</button>
+    <button class="btn btn-primary" id="accessSaveButton" type="button" onclick="saveAccessGroup()">Save access</button>
+  </footer>
+</div>
+</div>

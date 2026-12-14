@@ -1,4 +1,5 @@
 /* Admin CSS index. */
+@import url("../common/components/review-video.css");
 @import url("admin/exams.css");
 @import url("admin/question-editor.css");
 @import url("admin/proctor.css");

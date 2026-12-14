@@ -1,8 +1,9 @@
 function managedUserPayload(user) {
+  const role = String(user.role || 'STUDENT').toUpperCase();
   return {
     name: user.name,
     email: user.email,
-    role: normalizeRole(user.role) === 'admin' ? 'TEACHER' : String(user.role || 'STUDENT').toUpperCase(),
+    role: user.id && ['ADMIN', 'SUPER_ADMIN'].includes(role) ? undefined : normalizeRole(role) === 'admin' ? 'TEACHER' : role,
     password: user.password || undefined,
     status: user.status || 'ACTIVE',
     profile: user.profile || {}
@@ -69,7 +70,7 @@ function normalizeExam(exam) {
 function examPayload(exam) {
   return {
     title: exam.title,
-    groupId: exam.groupId || null,
+    confirmAccessChange: exam.confirmAccessChange || undefined,
     folderId: exam.folderId || null,
     subjectName: exam.subject,
     durationMinutes: Number(exam.duration),
@@ -92,9 +93,11 @@ function questionPayload(question) {
     correctKeys: question.correctKeys,
     remark: question.remark || '',
     remarkImageData: question.remarkImageData || '',
-    remarkVideoUrl: question.remarkVideoUrl || '',
     points: question.points || 1
   };
+  if (typeof question.remarkVideoUrl === 'string' || question.remarkVideoUrl === null) {
+    payload.remarkVideoUrl = question.remarkVideoUrl;
+  }
   if (question.sortOrder !== undefined) payload.sortOrder = Number(question.sortOrder);
   if (question.authorSection) payload.authorSection = question.authorSection;
   return payload;

@@ -22,10 +22,11 @@ const adminActionLocks = new Set();
 let questionBankSelectionResetTimer = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
-  sessionStorage.removeItem('ba_shared_data');
+  removeBrowserStorage('sessionStorage', 'ba_shared_data');
   const auth = await window.BrightAPI.me();
   session = auth.user;
   if (!session || session.role !== 'admin') { window.location.href = 'index.html?v=20260627'; return; }
+  document.getElementById('brandingNav').disabled = session.roleRaw !== 'SUPER_ADMIN';
 
   initSharedData();
   document.getElementById('dashTotalExams').textContent = '…';
@@ -35,14 +36,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('sidebarName').textContent = session.name||'Admin';
   initFormEnterFlow();
   const examsLoaded = await syncExamsFromApiIfReady();
-  await syncGroupsFromApiIfReady();
   await syncExamFoldersFromApiIfReady();
   refreshAll({ examsLoaded });
 });
 
 function refreshAll(options = {}) {
   renderDashboard(options);
-  renderAccessGroups();
   renderExamPage();
   renderQuestionBank();
   renderStudents();
@@ -54,15 +53,21 @@ function refreshAll(options = {}) {
 }
 
 async function logout() {
-  window.BrightAPI.logout().catch(()=>{});
-  sessionStorage.removeItem('ces_session');
-  sessionStorage.removeItem('ba_shared_data');
+  try {
+    await window.BrightAPI.logout();
+  } catch {
+    showToast('Could not sign out. Please retry.', 'error');
+    return;
+  }
+  removeBrowserStorage('sessionStorage', 'ces_session');
+  removeBrowserStorage('sessionStorage', 'ba_shared_data');
   staffData = null;
   window.location.href = 'index.html?v=20260627&logout=1';
 }
 
 // ===================== NAV =====================
 function showPage(id, el) {
+  if (id === 'branding' && session?.roleRaw !== 'SUPER_ADMIN') return;
   const currentPage = Array.from(document.querySelectorAll('.main-content > div[id^="page-"]'))
     .find(page => getComputedStyle(page).display !== 'none')?.id.replace('page-', '');
   if (currentPage === 'questionbank' && id !== 'questionbank') {
@@ -80,6 +85,7 @@ function showPage(id, el) {
   document.getElementById('page-'+id).style.display='block';
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   if (el) el.classList.add('active');
+  if (id==='students') renderStudents();
   if (id==='grades') renderGrades();
   if (id==='audit') renderAudit();
 }
@@ -203,20 +209,6 @@ async function syncExamsFromApiIfReady() {
     return true;
   } catch(e) {
     showToast(e.message || 'Could not load exams from backend.', 'error');
-    return false;
-  }
-}
-
-async function syncGroupsFromApiIfReady() {
-  try {
-    if (!await window.BrightAPI.isReady()) return false;
-    const result = await window.BrightAPI.listGroups();
-    const data = getData();
-    data.groups = result.groups || [];
-    saveSharedData(data);
-    return true;
-  } catch(e) {
-    showToast(e.message || 'Could not load access groups from backend.', 'error');
     return false;
   }
 }

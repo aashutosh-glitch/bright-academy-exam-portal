@@ -31,11 +31,12 @@ function questionImageUploadTemplate(draftId, field, label, value='') {
       onclick="document.getElementById('${fileId}').click()"
       ondragover="event.preventDefault();this.classList.add('drag-over')"
       ondragleave="this.classList.remove('drag-over')"
+      onpaste="pasteQuestionWithBold(event,'${draftId}','${field}')"
       ondrop="handleQuestionImageDrop(event,'${draftId}','${field}')">
       <span class="question-upload-icon" aria-hidden="true">+</span>
       <span>
         <span class="question-dropzone-copy">${hasImage ? 'Replace photo' : 'Select photo'}</span>
-        <span class="question-dropzone-sub">Drop a PNG, JPG, or WEBP here.</span>
+        <span class="question-dropzone-sub">Drop or paste a PNG, JPG, or WebP here.</span>
       </span>
     </button>
     <div class="question-image-preview" id="${field}Preview_${draftId}" style="${hasImage ? '' : 'display:none'}">
@@ -45,27 +46,61 @@ function questionImageUploadTemplate(draftId, field, label, value='') {
   </div>`;
 }
 
-function questionReviewMediaTemplate(draftId, imageValue='', videoValue='') {
-  const fileId = `remarkMediaFile_${draftId}`;
-  const hasMedia = Boolean(imageValue || videoValue);
+const preservedReviewVideo = Symbol('existing review video');
+
+function questionReviewMediaTemplate(draftId, imageValue='', videoValue='', persisted=false) {
+  const id = `remarkVideoData_${draftId}`;
+  const url = driveVideoPreview(videoValue);
+  const legacy = videoValue === preservedReviewVideo || Boolean(videoValue && !url &&
+    (persisted || /^data:video\//i.test(videoValue)));
   return `<div class="input-group question-review-media-editor">
-    <label class="input-label">Review attachment</label>
-    <input type="hidden" id="remarkImageData_${draftId}" value="${escapeAttr(imageValue)}">
-    <input type="hidden" id="remarkVideoData_${draftId}" value="${escapeAttr(videoValue)}">
-    <input class="is-hidden" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/ogg" id="${fileId}" onchange="handleQuestionReviewMediaFile('${draftId}',this.files && this.files[0])">
-    <div class="question-dropzone review-media-dropzone ${hasMedia ? 'has-image' : ''}" onclick="document.getElementById('${fileId}').click()" ondragover="event.preventDefault();this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="handleQuestionReviewMediaDrop(event,'${draftId}')">
-      <div class="question-upload-icon" aria-hidden="true">+</div>
-      <div>
-        <div class="question-dropzone-copy">${hasMedia ? 'Replace attachment' : 'Select photo or video'}</div>
-        <div class="question-dropzone-sub">Add one explanation photo or video for the review screen.</div>
-      </div>
-    </div>
-    <div class="question-media-preview" id="remarkMediaPreview_${draftId}" style="${hasMedia ? '' : 'display:none'}">
-      ${imageValue ? `<img src="${escapeAttr(imageValue)}" alt="Review attachment">` : ''}
-      ${videoValue ? `<video controls src="${escapeAttr(videoValue)}"></video>` : ''}
-      ${hasMedia ? `<button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="clearQuestionReviewMedia('${draftId}')">Remove attachment</button>` : ''}
+    <label class="input-label">Review photo</label>
+    ${questionImageUploadTemplate(draftId, 'remarkImageData', 'Review photo', imageValue)}
+    <label class="input-label" for="${id}">Google Drive Video URL</label>
+    <input class="input-field" type="text" inputmode="url" id="${id}" value="${escapeAttr(legacy ? '' : url || videoValue)}"
+      data-legacy="${legacy}" aria-describedby="${id}_help ${id}_error" oninput="updateQuestionVideoPreview(this)">
+    <p class="field-help" id="${id}_help">Share the video with students as Viewers. In Drive sharing settings, turn off download, print, and copy for viewers and commenters. Confirm processing is complete before enabling review.</p>
+    <p class="question-video-error" id="${id}_error" role="status" hidden></p>
+    ${legacy ? `<p class="question-video-legacy">The existing video stays attached until you replace or remove it.
+      <button type="button" class="btn btn-outline btn-sm" onclick="removeLegacyReviewVideo(this, '${id}')">Remove existing video</button></p>` : ''}
+    <div class="drive-review-player" id="${id}_preview" ${url ? '' : 'hidden'}>
+      ${url ? `<iframe class="drive-review-frame" src="${url}" title="Google Drive video preview" sandbox="allow-scripts allow-same-origin" allow="autoplay" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe>` : ''}
     </div>
   </div>`;
+}
+
+function validateQuestionVideoField(input) {
+  const value = input.value.trim();
+  const url = driveVideoPreview(value);
+  const invalid = Boolean(value && !url);
+  const error = document.getElementById(`${input.id}_error`);
+  input.setAttribute('aria-invalid', String(invalid));
+  error.hidden = !invalid;
+  error.textContent = invalid ? 'Enter a valid HTTPS Google Drive video file link.' : '';
+  return url;
+}
+
+function updateQuestionVideoPreview(input) {
+  const url = validateQuestionVideoField(input);
+  const player = document.getElementById(`${input.id}_preview`);
+  clearTimeout(input.reviewPreviewTimer);
+  if (url && player.firstElementChild?.src === url) return;
+  player.replaceChildren();
+  player.hidden = true;
+  if (url) {
+    input.reviewPreviewTimer = setTimeout(() => {
+      if (!input.isConnected) return;
+      player.append(reviewVideoFrame(url, 'Google Drive video preview'));
+      player.hidden = false;
+    }, 300);
+  }
+}
+
+function removeLegacyReviewVideo(button, inputId) {
+  const input = document.getElementById(inputId);
+  input.dataset.legacy = 'false';
+  button.closest('.question-video-legacy').remove();
+  input.focus();
 }
 
 function handleQuestionImageDrop(event, draftId, field) {
@@ -75,26 +110,34 @@ function handleQuestionImageDrop(event, draftId, field) {
   handleQuestionImageFile(draftId, field, file);
 }
 
-function handleQuestionImageFile(draftId, field, file) {
+async function handleQuestionImageFile(draftId, field, file) {
   if (!file) return;
   if (!/^image\/(png|jpe?g|webp)$/i.test(file.type)) {
     showToast('Please upload PNG, JPG, JPEG, or WEBP image.', 'error');
     return;
   }
-  if (file.size > 1_500_000) {
-    showToast('Image is too large. Please keep it under 1.5 MB.', 'error');
-    return;
+  const input = document.getElementById(`${field}_${draftId}`);
+  if (!input) return;
+  input.pendingImageFile = file;
+  try {
+    const data = await preparePortalImage(file, 1_500_000);
+    if (input.isConnected && input.pendingImageFile === file) setQuestionImage(draftId, field, data);
+  } catch {
+    if (input.isConnected && input.pendingImageFile === file) {
+      showToast('Could not prepare this image. Try another PNG, JPEG, or WebP file.', 'error');
+    }
+  } finally {
+    if (input.pendingImageFile === file) input.pendingImageFile = null;
   }
-  const reader = new FileReader();
-  reader.onload = () => setQuestionImage(draftId, field, String(reader.result || ''));
-  reader.onerror = () => showToast('Could not read image file.', 'error');
-  reader.readAsDataURL(file);
 }
 
 function setQuestionImage(draftId, field, dataUrl) {
   const input = document.getElementById(`${field}_${draftId}`);
   const preview = document.getElementById(`${field}Preview_${draftId}`);
-  if (input) input.value = dataUrl;
+  if (input) {
+    input.pendingImageFile = null;
+    input.value = dataUrl;
+  }
   const choose = document.getElementById(`${field}Choose_${draftId}`);
   if (choose) {
     choose.querySelector('.question-dropzone-copy').textContent = dataUrl ? 'Replace photo' : 'Select photo';
@@ -110,67 +153,6 @@ function setQuestionImage(draftId, field, dataUrl) {
 
 function clearQuestionImage(draftId, field) {
   setQuestionImage(draftId, field, '');
-}
-
-function handleQuestionReviewMediaDrop(event, draftId) {
-  event.preventDefault();
-  event.currentTarget.classList.remove('drag-over');
-  const file = event.dataTransfer?.files?.[0];
-  handleQuestionReviewMediaFile(draftId, file);
-}
-
-function handleQuestionReviewMediaFile(draftId, file) {
-  if (!file) return;
-  if (/^image\/(png|jpe?g|webp)$/i.test(file.type)) {
-    handleQuestionReviewImageFile(draftId, file);
-    return;
-  }
-  if (/^video\/(mp4|webm|ogg)$/i.test(file.type)) {
-    handleQuestionReviewVideoFile(draftId, file);
-    return;
-  }
-  showToast('Please select a PNG, JPG, WEBP, MP4, WEBM, or OGG file.', 'error');
-}
-
-function handleQuestionReviewImageFile(draftId, file) {
-  if (file.size > 1_500_000) {
-    showToast('Photo is too large. Please keep it under 1.5 MB.', 'error');
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => setQuestionReviewMedia(draftId, { imageData: String(reader.result || ''), videoData: '' });
-  reader.onerror = () => showToast('Could not read photo file.', 'error');
-  reader.readAsDataURL(file);
-}
-
-function handleQuestionReviewVideoFile(draftId, file) {
-  if (file.size > 20_000_000) {
-    showToast('Video is too large for local storage. Keep it under 20 MB for now.', 'error');
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => setQuestionReviewMedia(draftId, { imageData: '', videoData: String(reader.result || '') });
-  reader.onerror = () => showToast('Could not read video file.', 'error');
-  reader.readAsDataURL(file);
-}
-
-function setQuestionReviewMedia(draftId, { imageData='', videoData='' }={}) {
-  const imageInput = document.getElementById(`remarkImageData_${draftId}`);
-  const videoInput = document.getElementById(`remarkVideoData_${draftId}`);
-  const preview = document.getElementById(`remarkMediaPreview_${draftId}`);
-  if (imageInput) imageInput.value = imageData;
-  if (videoInput) videoInput.value = videoData;
-  if (preview) {
-    const hasMedia = Boolean(imageData || videoData);
-    preview.style.display = hasMedia ? 'flex' : 'none';
-    preview.innerHTML = hasMedia
-      ? `${imageData ? `<img src="${escapeAttr(imageData)}" alt="Review attachment">` : ''}${videoData ? `<video controls src="${escapeAttr(videoData)}"></video>` : ''}<button class="btn btn-ghost btn-sm force-logout-btn" type="button" onclick="clearQuestionReviewMedia('${draftId}')">Remove attachment</button>`
-      : '';
-  }
-}
-
-function clearQuestionReviewMedia(draftId) {
-  setQuestionReviewMedia(draftId);
 }
 
 function bindQuestionDraftEnterFlow(draftId) {
@@ -243,7 +225,16 @@ function fillQuestionOptions(draftId) {
   document.getElementById(`optionPasteStatus_${draftId}`).textContent = `Filled ${choices.size} answer choice${choices.size === 1 ? '' : 's'}.`;
 }
 
-function pasteQuestionWithBold(event) {
+function pasteQuestionWithBold(event, draftId, imageField) {
+  if (imageField) {
+    const image = Array.from(event.clipboardData?.files || []).find(file => /^image\//i.test(file.type));
+    if (image) {
+      event.preventDefault();
+      handleQuestionImageFile(draftId, imageField, image);
+      return;
+    }
+    if (event.currentTarget.tagName === 'BUTTON') return;
+  }
   const html = event.clipboardData?.getData('text/html');
   if (!html) return;
   const template = document.createElement('template');

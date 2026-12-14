@@ -2,13 +2,23 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { signIn, testState } from './support.js';
-import { gradeAttempt } from '../src/services/gradingService.js';
-import { studentQuestionShape } from '../src/utils/studentQuestionShape.js';
+import { gradeAttempt } from '../src/exam/gradingService.js';
+import { studentQuestionShape } from '../src/exam/studentQuestionShape.js';
 
 const apiBaseURL = process.env.E2E_API_BASE_URL || 'http://127.0.0.1:4000';
 
 const offlineGrading = {};
 runInNewContext(readFileSync(new URL('../../js/student/grading.js', import.meta.url), 'utf8'), offlineGrading);
+
+async function openTableEditor(page, draftId) {
+  const draft = page.locator(`.question-draft-card[data-draft-id="${draftId}"]`);
+  await draft.getByRole('button', { name: 'Add table' }).click();
+  const dialog = page.locator(`#tableEditor_${draftId}`);
+  await expect(dialog).toBeVisible();
+  const table = dialog.locator('.content-table-card');
+  await table.getByRole('button', { name: 'Enable answer cells' }).click();
+  return { draft, dialog, table };
+}
 
 test('section rows disable answer setup and normal rows allow dropdown answers', async ({ page }) => {
   const { runId, accounts } = await testState();
@@ -19,46 +29,53 @@ test('section rows disable answer setup and normal rows allow dropdown answers',
   await expect(page.locator('#questionModal')).toBeVisible();
 
   const draftId = await page.locator('#questionDraftList .question-draft-card').getAttribute('data-draft-id');
-  const draft = page.locator(`.question-draft-card[data-draft-id="${draftId}"]`);
-  await draft.getByRole('button', { name: 'Add Table' }).click();
-  const tableAnswerMode = draft.locator(`#tableAnswerMode_${draftId}`);
-  await expect(tableAnswerMode).toBeVisible();
-  await expect(draft.locator(`#useTableAnswers_${draftId}`)).not.toBeChecked();
+  const { draft, dialog, table } = await openTableEditor(page, draftId);
+  const answerEditor = table.locator('[data-cell-answer-editor]');
+  const answerType = answerEditor.locator('[data-editor-answer-type]');
+  await expect(draft.locator(`#tableMarksNote_${draftId}`)).toBeVisible();
+  await expect(draft.locator(`#answerOptionsUI_${draftId}`)).toBeHidden();
 
-  const table = page.locator(`#contentTables_${draftId} .content-table-card`);
   const rowStyle = table.locator('.content-table-row-style').first();
-  const answerType = table.locator('.content-table-editor-cell').first().locator('[data-editor-answer-type]');
   await rowStyle.selectOption('section');
   await table.locator('.content-table-cell').first().click();
   await expect(answerType).toBeDisabled();
-  await expect(table.locator('.content-table-editor-cell.is-selected [data-answer-type-note]')).toBeVisible();
+  await expect(answerEditor.locator('[data-answer-type-note]')).toBeVisible();
 
   await rowStyle.selectOption('normal');
   await expect(answerType).toBeEnabled();
   await answerType.selectOption('select');
-  await expect(table.locator('.content-table-editor-cell.is-selected .content-table-answer-choices-field')).toBeVisible();
-  const dropdownCell = table.locator('.content-table-editor-cell').first();
-  await dropdownCell.getByRole('textbox', { name: 'Dropdown choice 1' }).fill('Choice A');
-  await dropdownCell.getByRole('button', { name: 'Add choice' }).click();
-  await dropdownCell.getByRole('textbox', { name: 'Dropdown choice 2' }).fill('Choice B');
-  await dropdownCell.locator('[data-editor-answer-correct]').selectOption('Choice B');
+  const choicesField = answerEditor.locator('.content-table-answer-choices-field');
+  await expect(choicesField).toBeVisible();
+  await choicesField.getByRole('textbox', { name: 'Dropdown choice 1' }).fill('Choice A');
+  await choicesField.getByRole('button', { name: 'Add choice' }).click();
+  await choicesField.getByRole('textbox', { name: 'Dropdown choice 2' }).fill('Choice B');
+  await answerEditor.locator('[data-editor-answer-correct]').selectOption('Choice B');
+
+  const firstCell = table.locator('.content-table-editor-cell').first();
   await table.locator('.content-table-cell').nth(1).click();
-  await expect(dropdownCell.locator('[data-cell-answer-preview]')).toBeVisible();
-  await expect(dropdownCell.locator('[data-cell-answer-preview] select')).toHaveValue('Choice B');
-  await expect(dropdownCell.locator('[data-cell-answer-preview] select option')).toHaveText(['Choose…', 'Choice A', 'Choice B']);
-  await expect(dropdownCell.locator('[data-cell-answer-preview] .content-table-answer-choices-preview')).toContainText('Choice A');
-  await expect(dropdownCell.locator('[data-cell-answer-preview] .content-table-answer-choices-preview')).toContainText('Choice B');
-  await expect(dropdownCell.locator('[data-cell-answer-preview] li.is-correct-answer')).toHaveText('Choice B');
-  const numberCell = table.locator('.content-table-editor-cell').nth(1);
-  await numberCell.locator('[data-editor-answer-type]').selectOption('number');
-  await numberCell.locator('[data-editor-answer-correct]').fill('42');
-  await numberCell.locator('[data-editor-answer-tolerance]').fill('0.5');
+  const dropdownPreview = firstCell.locator('[data-cell-answer-preview]');
+  await expect(dropdownPreview).toBeVisible();
+  await expect(dropdownPreview.locator('select')).toHaveValue('Choice B');
+  await expect(dropdownPreview.locator('select option')).toHaveText(['Choose…', 'Choice A', 'Choice B']);
+  await expect(dropdownPreview.locator('.content-table-answer-choices-preview')).toContainText('Choice A');
+  await expect(dropdownPreview.locator('.content-table-answer-choices-preview')).toContainText('Choice B');
+  await expect(dropdownPreview.locator('li.is-correct-answer')).toHaveText('Choice B');
+
+  const secondCell = table.locator('.content-table-editor-cell').nth(1);
+  await answerType.selectOption('number');
+  await answerEditor.locator('[data-editor-answer-correct]').fill('42');
+  await answerEditor.locator('[data-editor-answer-tolerance]').fill('0.5');
   await table.locator('.content-table-cell').first().click();
-  await expect(numberCell.locator('[data-cell-answer-preview] input[type="number"]')).toHaveValue('42');
-  await expect(numberCell.locator('[data-cell-answer-preview]')).toContainText('accepted tolerance ±0.5');
+  const numberPreview = secondCell.locator('[data-cell-answer-preview]');
+  await expect(numberPreview.locator('input[type="number"]')).toHaveValue('42');
+  await expect(numberPreview).toContainText('accepted tolerance ±0.5');
+
+  await dialog.getByRole('button', { name: 'Apply to draft' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(draft.locator('.question-table-summary')).toContainText('2 columns');
 });
 
-test('table answer toggle saves fractional marks and keeps all grading paths in sync', async ({ page }) => {
+test('table answer mode saves fractional marks and keeps all grading paths in sync', async ({ page }) => {
   const { runId, accounts } = await testState();
   await signIn(page, accounts.admin, 'admin');
   await page.getByRole('button', { name: 'Exams' }).click();
@@ -67,29 +84,33 @@ test('table answer toggle saves fractional marks and keeps all grading paths in 
   await expect(page.locator('#questionModal')).toBeVisible();
 
   const draftId = await page.locator('#questionDraftList .question-draft-card').getAttribute('data-draft-id');
-  const draft = page.locator(`.question-draft-card[data-draft-id="${draftId}"]`);
-  await draft.getByRole('button', { name: 'Add Table' }).click();
-  const table = page.locator(`#contentTables_${draftId} .content-table-card`);
-  const toggle = draft.locator(`#useTableAnswers_${draftId}`);
-  await expect(draft.locator(`#tableAnswerMode_${draftId}`)).toBeVisible();
-  await expect(toggle).not.toBeChecked();
+  const { draft, dialog, table } = await openTableEditor(page, draftId);
+  const answerEditor = table.locator('[data-cell-answer-editor]');
+  const typeField = draft.locator(`#qType_${draftId}`);
+  await expect(typeField).toHaveValue('table');
+  await expect(draft.locator(`#tableMarksNote_${draftId}`)).toBeVisible();
+  await expect(draft.locator(`#qPoints_${draftId}`)).toBeHidden();
+  await expect(draft.locator(`#answerOptionsUI_${draftId}`)).toBeHidden();
+
   await table.locator('.content-table-cell').first().click();
-  await table.locator('.content-table-editor-cell.is-selected [data-editor-answer-type]').selectOption('number');
-  await expect(toggle).toBeChecked();
-  await expect(draft.locator('[data-answer-setup-heading]')).toHaveText('Table answers');
-  await expect(draft.locator(`#qPoints_${draftId}`).locator('..')).toBeHidden();
-  await expect(draft.locator(`#answerOptionsUI_${draftId}`)).toBeHidden();
-  await table.locator('.content-table-editor-cell.is-selected [data-editor-answer-correct]').fill('42');
-  await table.locator('.content-table-editor-cell.is-selected [data-editor-answer-weight]').fill('0.5');
-  await expect(page.locator('#questionMarksAssigned')).toHaveText('0.5 / 100');
+  await answerEditor.locator('[data-editor-answer-type]').selectOption('number');
+  await answerEditor.locator('[data-editor-answer-correct]').fill('42');
+  await answerEditor.locator('[data-editor-answer-weight]').fill('0.5');
   await expect(draft.locator('.table-marks-note')).toBeVisible();
-  await draft.locator(`#tableAnswerMode_${draftId} .toggle-switch`).click();
-  await expect(toggle).not.toBeChecked();
+  await expect(draft.locator(`#qCalculatedMarks_${draftId}`)).toHaveValue('0.5');
+
+  await typeField.selectOption('single');
   await expect(draft.locator(`#answerOptionsUI_${draftId}`)).toBeVisible();
-  await expect(draft.locator(`#qPoints_${draftId}`).locator('..')).toBeVisible();
-  await draft.locator(`#tableAnswerMode_${draftId} .toggle-switch`).click();
-  await expect(toggle).toBeChecked();
+  await expect(draft.locator(`#qPoints_${draftId}`)).toBeVisible();
+  await expect(draft.locator(`#tableMarksNote_${draftId}`)).toBeHidden();
+
+  await table.getByRole('button', { name: 'Enable answer cells' }).click();
+  await expect(typeField).toHaveValue('table');
   await expect(draft.locator(`#answerOptionsUI_${draftId}`)).toBeHidden();
+  await expect(draft.locator(`#qCalculatedMarks_${draftId}`)).toHaveValue('0.5');
+
+  await dialog.getByRole('button', { name: 'Apply to draft' }).click();
+  await expect(dialog).toBeHidden();
   const saveResponse = page.waitForResponse(response => response.request().method() === 'POST' && /\/api\/exams\/[^/]+\/questions$/.test(response.url()));
   await page.locator('#saveQuestionBtn').click();
   const savedQuestion = (await (await saveResponse).json()).question;
@@ -115,23 +136,28 @@ test('students can answer dropdown and numeric cells in a saved exam table', asy
   await page.getByRole('button', { name: 'Exams' }).click();
   await page.getByRole('row').filter({ hasText: `${runId} Student workflow` })
     .getByRole('button', { name: 'Add Questions' }).click();
+  await expect(page.locator('#questionModal')).toBeVisible();
+
   const draftId = await page.locator('#questionDraftList .question-draft-card').getAttribute('data-draft-id');
-  const draft = page.locator(`.question-draft-card[data-draft-id="${draftId}"]`);
-  await draft.getByRole('button', { name: 'Add Table' }).click();
-  const table = page.locator(`#contentTables_${draftId} .content-table-card`);
+  const { dialog, table } = await openTableEditor(page, draftId);
+  const answerEditor = table.locator('[data-cell-answer-editor]');
   const firstCell = table.locator('.content-table-editor-cell').nth(0);
   await table.locator('.content-table-cell').nth(0).fill('Choose an account');
-  await firstCell.locator('[data-editor-answer-type]').selectOption('select');
-  await firstCell.getByRole('textbox', { name: 'Dropdown choice 1' }).fill('Cash');
-  await firstCell.getByRole('button', { name: 'Add choice' }).click();
-  await firstCell.getByRole('textbox', { name: 'Dropdown choice 2' }).fill('Receivables');
-  await firstCell.locator('[data-editor-answer-correct]').selectOption('Cash');
+  await firstCell.locator('.content-table-cell').click();
+  await answerEditor.locator('[data-editor-answer-type]').selectOption('select');
+  await answerEditor.getByRole('textbox', { name: 'Dropdown choice 1' }).fill('Cash');
+  await answerEditor.getByRole('button', { name: 'Add choice' }).click();
+  await answerEditor.getByRole('textbox', { name: 'Dropdown choice 2' }).fill('Receivables');
+  await answerEditor.locator('[data-editor-answer-correct]').selectOption('Cash');
 
   const secondCell = table.locator('.content-table-editor-cell').nth(1);
   await table.locator('.content-table-cell').nth(1).fill('Enter the balance');
-  await secondCell.locator('[data-editor-answer-type]').selectOption('number');
-  await secondCell.locator('[data-editor-answer-correct]').fill('125');
-  await secondCell.locator('[data-editor-answer-weight]').fill('0.5');
+  await secondCell.locator('.content-table-cell').click();
+  await answerEditor.locator('[data-editor-answer-type]').selectOption('number');
+  await answerEditor.locator('[data-editor-answer-correct]').fill('125');
+  await answerEditor.locator('[data-editor-answer-weight]').fill('0.5');
+  await dialog.getByRole('button', { name: 'Apply to draft' }).click();
+  await expect(dialog).toBeHidden();
   const saveResponse = page.waitForResponse(response => response.request().method() === 'POST' && /\/api\/exams\/[^/]+\/questions$/.test(response.url()));
   await page.locator('#saveQuestionBtn').click();
   const savedQuestion = (await (await saveResponse).json()).question;
@@ -165,7 +191,7 @@ test('students can answer dropdown and numeric cells in a saved exam table', asy
       await studentPage.getByRole('button', { name: 'Next →' }).click();
     }
     const renderedQuestion = await studentPage.evaluate(() => {
-      const question = activeExam.questions[currentQ];
+      const question = examState.exam.questions[examState.questionIndex];
       return {
         type: question.type,
         tableQuestion: normalizeStudentQuestionType(question.type) === 'table',
@@ -183,7 +209,7 @@ test('students can answer dropdown and numeric cells in a saved exam table', asy
     const footerBottom = await footer.evaluate(element => element.getBoundingClientRect().bottom);
     const viewportHeight = await studentPage.evaluate(() => window.innerHeight);
     expect(Math.abs(footerBottom - viewportHeight)).toBeLessThanOrEqual(2);
-    await expect(studentPage.locator('#questionContentTablesWrap select.table-answer-select option')).toHaveText(['Choose…', 'Cash', 'Receivables']);
+    await expect(studentPage.locator('#questionContentTablesWrap select.table-answer-select option')).toHaveText(['', 'Cash', 'Receivables']);
     await expect(studentPage.locator('#questionContentTablesWrap input.table-answer-number')).toBeVisible();
     await studentPage.locator('#questionContentTablesWrap select.table-answer-select').selectOption('Cash');
     await studentPage.locator('#questionContentTablesWrap input.table-answer-number').fill('125');

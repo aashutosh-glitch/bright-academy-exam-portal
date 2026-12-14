@@ -60,7 +60,6 @@ function renderExamPage() {
   if (!tbody) return;
   const data = getData();
   const folders = data.examFolders || [];
-  const groupById = new Map((data.groups || []).map(group => [group.id, group]));
   const folderById = new Map(folders.map(folder => [folder.id, folder]));
   const folderFilter = document.getElementById('examFolderFilter');
   let selectedFolder = folderFilter?.value || '';
@@ -86,19 +85,18 @@ function renderExamPage() {
   tbody.innerHTML = exams.map(e => {
     const qCount = Number(e.questionCount || e.questions?.length || 0);
     const startStr = new Date(e.start).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-    const group = groupById.get(e.groupId) || e.group;
     const folder = folderById.get(e.folderId || e.folder?.id) || e.folder;
-    const groupLabel = group ? `<span class="badge badge-grey">${escapeHTML(group.name)}</span>` : '<span class="badge badge-amber">Open access</span>';
+    const groupLabel = e.groupId ? '<span class="badge badge-grey">Folder members</span>' : '<span class="badge badge-amber">Open access</span>';
     return `<tr class="exam-navigation-row" data-paper-id="${escapeAttr(e.id)}" data-paper-folder="${escapeAttr(folder?.id || '')}" onclick="if (!event.target.closest('button')) openQuestionFolder('${e.id}')">
       <td>${paperGrip(e)}</td>
-      <td>${e.subject}</td>
+      <td>${escapeHTML(e.subject)}</td>
       <td>${folder ? `<span class="exam-folder-label">${escapeHTML(folder.name)}</span>` : '<span class="table-muted">Unfiled</span>'}</td>
       <td>${groupLabel}</td>
       <td>${paperStatusBadge(e)}</td>
       <td class="table-muted">${e.timerEnabled === false ? "Open anytime" : startStr}</td>
       <td>${e.timerEnabled === false ? 'No timer' : `${e.duration} min`}</td>
       <td>${Number(e.totalMarks || 100)} total · ${Number(e.passMarks || 40)} pass</td>
-      <td><strong>${qCount}</strong> <button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${e.id}')">view</button></td>
+      <td class="exam-question-cell"><strong>${qCount}</strong> <button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${e.id}')">View</button></td>
       <td class="row-actions">
         <button class="btn btn-outline btn-sm" onclick="addQuestionsForExam('${e.id}')">Add Questions</button>
         <button class="btn btn-outline btn-sm" onclick="openEditExam('${e.id}')">Edit</button>
@@ -137,9 +135,12 @@ function paperGrip(exam) {
   return `<span class="paper-grip" title="Drag paper to a folder" data-paper-id="${escapeAttr(exam.id)}"><span aria-hidden="true">⠿</span> <strong>${escapeHTML(exam.title)}</strong></span>`;
 }
 
-function paperReviewButton(exam) {
+function paperReviewButton(exam, inFolder = false) {
   const state = exam.reviewEnabled ? 'open' : 'closed';
-  return `<button type="button" class="btn btn-sm paper-review-button review-${state}" title="Change student review settings" onclick="openReviewControl('${escapeAttr(exam.id)}')">Review ${state}</button>`;
+  const icon = exam.reviewEnabled
+    ? '<path d="M12 20H4V4h8m2 11-4 1 1-4 7-7 3 3-7 7Z"/>'
+    : '<path d="m5 12 4 4L19 6"/>';
+  return `<button type="button" class="btn btn-sm paper-review-button review-${state}" title="Change student review settings" onclick="openReviewControl('${escapeAttr(exam.id)}')">${inFolder ? `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>` : ''}Review ${state}</button>`;
 }
 
 function renderExamFolderManager(data = getData(), openFolder) {
@@ -153,25 +154,63 @@ function renderExamFolderManager(data = getData(), openFolder) {
     if (!papersByFolder.has(folderId)) papersByFolder.set(folderId, []);
     papersByFolder.get(folderId).push(exam);
   }
-  if (openFolder === undefined) openFolder = list.querySelector('.folder-tile[aria-expanded="true"]')?.dataset.folder;
-  const unfiledOptions = (openFolder ? papersByFolder.get('') || [] : [])
-    .map(exam => `<option value="${escapeAttr(exam.id)}">${escapeHTML(exam.title)}</option>`).join('');
-  list.innerHTML = [{ id: '', name: 'Unfiled' }, ...folders].map(folder => {
+  const previousFolder = list.querySelector('.folder-tile[aria-expanded="true"]')?.dataset.folder;
+  if (openFolder === undefined) openFolder = previousFolder;
+  const allFolders = [{ id: '', name: 'Unfiled' }, ...folders];
+  const activeFolder = allFolders.find(folder => folder.id === openFolder);
+  const opening = activeFolder && openFolder !== previousFolder;
+  const tiles = allFolders.map(folder => {
     const id = escapeAttr(folder.id);
+    const count = papersByFolder.get(folder.id)?.length || 0;
+    return `<button type="button" class="folder-tile exam-folder-shortcut" data-folder="${id}" id="folder-tab-${id}" aria-controls="papers-${id}" aria-expanded="${folder === activeFolder}" onclick="togglePaperFolder(this)">
+      <strong>${escapeHTML(folder.name)}</strong><small>${count} ${count === 1 ? 'paper' : 'papers'}</small>
+    </button>`;
+  }).join('');
+  const panels = allFolders.map(folder => {
+    const id = escapeAttr(folder.id);
+    if (folder !== activeFolder) return `<div id="papers-${id}" hidden></div>`;
     const papers = papersByFolder.get(folder.id) || [];
-    const open = openFolder === folder.id;
-    const tile = `<button type="button" class="folder-tile exam-folder-shortcut" data-folder="${id}" aria-controls="papers-${id}" aria-expanded="${open}" onclick="togglePaperFolder(this)"><strong>${escapeHTML(folder.name)}</strong><small>${papers.length} ${papers.length === 1 ? 'paper' : 'papers'}</small></button>`;
-    const panel = `<div id="papers-${id}" class="paper-folder-body folder-panel" data-folder="${id}" ${open ? '' : 'hidden'}>`;
-    if (!open) return tile + panel + '</div>';
     const filtered = papers.filter(paper => matchesPaperFilters(folder.id, paper)).sort(newestPaper);
-    return `${tile}${panel}
+    const unfiledOptions = id ? (papersByFolder.get('') || [])
+      .map(exam => `<option value="${escapeAttr(exam.id)}">${escapeHTML(exam.title)}</option>`).join('') : '';
+    return `<section id="papers-${id}" class="folder-panel${opening ? ' is-opening' : ''}" data-folder="${id}" aria-labelledby="folder-tab-${id}">
+      <header class="paper-folder-header">
+        <div class="paper-folder-heading">
+          <h3>${escapeHTML(folder.name)}</h3>
+          ${id ? `<span>${folder.accessGroupId ? 'Folder members' : 'Open access'}</span>` : ''}
+        </div>
+        <div class="paper-folder-actions">
+          <button type="button" class="btn btn-primary btn-sm" onclick="openExamModal(); document.getElementById('newExamFolder').value='${id}'">New paper</button>
+          ${id ? `<button type="button" class="btn btn-outline btn-sm" id="folder-access-${id}" onclick="openFolderAccess('${id}')">Access</button>
+          <details class="paper-folder-settings">
+            <summary class="btn btn-ghost btn-sm">Folder settings</summary>
+            <form class="paper-folder-row" onsubmit="saveExamFolder(event, '${id}')">
+              <input aria-label="Folder name" class="input-field" value="${escapeAttr(folder.name)}" maxlength="120" required>
+              <button class="btn btn-outline btn-sm">Rename</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="deleteExamFolder('${id}')">Delete folder</button>
+            </form>
+          </details>` : ''}
+        </div>
+      </header>
+      <div class="paper-folder-body">
+        ${unfiledOptions ? `<form class="paper-folder-row paper-folder-file" onsubmit="event.preventDefault(); filePaper(this.elements.paper.value, '${id}')"><select class="input-field" name="paper" aria-label="Unfiled paper" required><option value="">Choose an unfiled paper</option>${unfiledOptions}</select><button class="btn btn-outline btn-sm">Add paper</button></form>` : ''}
         ${paperTabs(folder.id, papers)}
-        ${filtered.map(exam => `<div class="paper-folder-row filed-paper" data-paper-id="${escapeAttr(exam.id)}"><div class="paper-title-review">${paperGrip(exam)}${paperReviewButton(exam)}</div><button class="btn btn-outline btn-sm" onclick="addQuestionsForExam('${escapeAttr(exam.id)}')">Add questions</button><button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${escapeAttr(exam.id)}')">View questions</button>${id ? `<button class="btn btn-ghost btn-sm" onclick="filePaper('${escapeAttr(exam.id)}', null)">Unfile</button>` : ''}</div>`).join('') || (papers.length ? '<p class="muted-note">No papers with this status.</p>' : '<p class="muted-note">Add a paper to start organizing its questions.</p>')}
-        <div class="paper-folder-row"><button class="btn btn-primary btn-sm" onclick="openExamModal(); document.getElementById('newExamFolder').value='${id}'">New paper</button>
-        ${id && unfiledOptions ? `<form class="paper-folder-row" onsubmit="event.preventDefault(); filePaper(this.elements.paper.value, '${id}')"><select class="input-field" name="paper" aria-label="Unfiled paper" required><option value="">Choose an unfiled paper</option>${unfiledOptions}</select><button class="btn btn-outline btn-sm">Add paper</button></form>` : ''}</div>
-        ${id ? `<details><summary>Folder settings</summary><form class="paper-folder-row" onsubmit="saveExamFolder(event, '${id}')"><input aria-label="Folder name" class="input-field" value="${escapeAttr(folder.name)}" maxlength="120" required><button class="btn btn-outline btn-sm">Rename</button><button type="button" class="btn btn-ghost btn-sm" onclick="deleteExamFolder('${id}')">Delete folder</button></form></details>` : ''}
-      </div>`;
-  }).join('') || '<p class="muted-note">No folders yet.</p>';
+        <div class="paper-folder-papers">
+          ${filtered.length ? '<div class="paper-folder-columns"><span>Paper</span><span>Status</span><span>Actions</span></div>' : ''}
+          ${filtered.map(exam => `<div class="paper-folder-row filed-paper" data-paper-id="${escapeAttr(exam.id)}">
+            ${paperGrip(exam)}
+            ${paperReviewButton(exam, true)}
+            <div class="paper-folder-actions">
+              <button class="btn btn-outline btn-sm" onclick="addQuestionsForExam('${escapeAttr(exam.id)}')">Add questions</button>
+              <button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${escapeAttr(exam.id)}')">View questions</button>
+              ${id ? `<button class="btn btn-ghost btn-sm" onclick="filePaper('${escapeAttr(exam.id)}', null)">Unfile</button>` : ''}
+            </div>
+          </div>`).join('') || `<p class="paper-folder-empty">${papers.length ? 'No papers with this status.' : 'This folder has no papers yet.'}</p>`}
+        </div>
+      </div>
+    </section>`;
+  }).join('');
+  list.innerHTML = `<div class="paper-folder-rail">${tiles}</div>${panels}`;
   const select = document.getElementById('newExamFolder');
   if (select) {
     const current = select.value;
@@ -234,13 +273,24 @@ document.addEventListener('pointerdown', down => {
   document.addEventListener('pointercancel',finish);
 });
 
+function confirmPaperMove(exam, destination) {
+  if ((exam.groupId || '') === (destination?.accessGroupId || '')) return false;
+  const audience = destination?.accessGroupId ? `members of “${destination.name}”` : 'all active students';
+  return confirm(`Move “${exam.title}”? When available, this paper will be accessible to ${audience}.`) || null;
+}
+
 async function filePaper(examId, folderId) {
+  const data = getData();
+  const exam = data.exams.find(item => item.id === examId);
+  const destination = data.examFolders.find(item => item.id === folderId) || null;
+  if (!exam) return;
+  const confirmAccessChange = confirmPaperMove(exam, destination);
+  if (confirmAccessChange === null) return;
   try {
-    await window.BrightAPI.filePaper(examId, folderId);
-    const data = getData();
-    const exam = data.exams.find(item => item.id === examId);
-    exam.folderId = folderId;
-    exam.folder = data.examFolders.find(item => item.id === folderId) || null;
+    const result = await window.BrightAPI.filePaper(examId, folderId, confirmAccessChange);
+    exam.folderId = result.exam.folderId;
+    exam.groupId = result.exam.groupId;
+    exam.folder = destination;
     for (const folder of data.examFolders) folder.examCount = data.exams.filter(item => item.folderId === folder.id).length;
     saveSharedData(data);
     refreshAll();
@@ -274,6 +324,7 @@ async function saveExamFolder(event, id) {
 
 async function deleteExamFolder(id) {
   const folder = getExamFolders().find(item => item.id === id);
+  if (folder?.accessGroupId && folder.examCount) { showToast('Move the papers before deleting this restricted folder.', 'error'); return; }
   if (!folder || !confirm(`Delete “${folder.name}”? Papers will stay and become Unfiled.`)) return;
   try {
     await window.BrightAPI.deleteExamFolder(id);
@@ -290,7 +341,6 @@ function openExamModal() {
   document.getElementById('newExamTitle').value = '';
   renderExamFolderManager();
   document.getElementById('newExamFolder').value = '';
-  updateExamGroupOptions('');
   document.getElementById('newExamSubject').value = '';
   document.getElementById('newExamDuration').value = '60';
   document.getElementById('newExamTotalMarks').value = '100';
@@ -312,7 +362,6 @@ function openEditExam(id) {
   document.getElementById('newExamTitle').value = exam.title;
   renderExamFolderManager();
   document.getElementById('newExamFolder').value = exam.folderId || exam.folder?.id || '';
-  updateExamGroupOptions(exam.groupId || '');
   document.getElementById('newExamSubject').value = exam.subject;
   document.getElementById('newExamDuration').value = exam.duration;
   document.getElementById('newExamTotalMarks').value = exam.totalMarks || 100;
@@ -359,7 +408,6 @@ async function saveExam(options={}) {
 
 async function saveExamUnlocked(options={}) {
   const title    = document.getElementById('newExamTitle').value.trim();
-  const groupId  = document.getElementById('newExamGroup')?.value || '';
   const folderId = document.getElementById('newExamFolder')?.value || '';
   const subject  = document.getElementById('newExamSubject').value.trim();
   const timerEnabled = document.getElementById('newExamMode').value === 'class';
@@ -378,11 +426,15 @@ async function saveExamUnlocked(options={}) {
   if (!examDatesAreReasonable(start, end)) { showToast('Please check the exam year. The date looks invalid.','error'); return; }
   if (end <= start) { showToast('End time must be after start time.','error'); return; }
 
+  const confirmAccessChange = Boolean(existing && (existing.folderId || '') !== folderId)
+    && confirmPaperMove(existing, getExamFolders().find(folder => folder.id === folderId));
+  if (confirmAccessChange === null) return;
+
   const payload = {
     id: editId || '',
     title,
-    groupId,
     folderId,
+    confirmAccessChange,
     subject,
     duration,
     totalMarks,

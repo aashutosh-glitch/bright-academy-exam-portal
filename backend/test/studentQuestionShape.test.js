@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { studentQuestionShape } from '../src/utils/studentQuestionShape.js';
+import { studentQuestionShape } from '../src/exam/studentQuestionShape.js';
 
 const baseQuestion = {
   id: 'question-1',

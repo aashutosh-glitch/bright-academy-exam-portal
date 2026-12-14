@@ -2,14 +2,14 @@ let pendingAdminProfileImageData = '';
 
 function adminAvatarHTML(name, imageData, id='profilePhotoPreview') {
   const initials = (name||'AD').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
-  return `<div class="profile-avatar-lg" id="${id}">${imageData ? `<img src="${escapeAttr(imageData)}" alt="">` : initials}</div>`;
+  return `<div class="profile-avatar-lg" id="${escapeAttr(id)}">${imageData ? `<img src="${escapeAttr(imageData)}" alt="">` : escapeHTML(initials)}</div>`;
 }
 
 function updateAdminSidebarAvatar() {
   const avatar = document.getElementById('sidebarAvatar');
   if (!avatar) return;
   const initials = (session.name||'AD').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
-  avatar.innerHTML = session.profileImageData ? `<img src="${escapeAttr(session.profileImageData)}" alt="">` : initials;
+  avatar.innerHTML = session.profileImageData ? `<img src="${escapeAttr(session.profileImageData)}" alt="">` : escapeHTML(initials);
 }
 
 function readAdminProfilePhoto(input) {
@@ -48,7 +48,7 @@ function openProfileModal() {
   document.getElementById('profileBody').innerHTML = `
     <div class="profile-photo-editor">
       ${adminAvatarHTML(session.name, pendingAdminProfileImageData)}
-      <div><div class="profile-name">${session.name||'Admin'}</div><div class="profile-email">${session.email||'Signed in account'}</div></div>
+      <div><div class="profile-name">${escapeHTML(session.name || 'Admin')}</div><div class="profile-email">${escapeHTML(session.email || 'Signed in account')}</div></div>
       <div class="profile-photo-actions">
         <label class="btn btn-outline btn-sm">Change Photo<input type="file" accept="image/png,image/jpeg,image/webp" class="is-hidden" onchange="readAdminProfilePhoto(this)"></label>
         <button class="btn btn-ghost btn-sm" type="button" onclick="removeAdminProfilePhoto()">Remove</button>

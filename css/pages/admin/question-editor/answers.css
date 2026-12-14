@@ -39,29 +39,13 @@
   margin-top: 12px;
 }
 
-.review-media-dropzone {
-  min-height: 92px;
+.question-review-media-editor .question-image-editor {
+  margin-bottom: 16px;
 }
 
-.question-media-preview {
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 10px;
-  flex-wrap: wrap;
-}
-
-.question-media-preview img,
-.question-media-preview video {
-  width: 220px;
-  max-width: 100%;
-  max-height: 150px;
-  border: 1px solid var(--grey-200);
-  border-radius: var(--radius-sm);
-  object-fit: contain;
-}
-
-.question-media-preview img {
-  background: var(--white);
+.question-video-error {
+  color: var(--red, var(--text-primary));
+  font-size: var(--text-sm, 0.875rem);
 }
 
 .question-media-preview video {
@@ -265,4 +249,8 @@
 
 .question-option-paste .btn {
   margin-top: 8px;
+}
+
+.matrix-editor-table .matrix-row-marks {
+  width: 5rem;
 }

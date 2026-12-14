@@ -27,7 +27,7 @@ function setAdminThemeMode(mode) {
 }
 
 function applyAdminThemePreference() {
-  const preferred = localStorage.getItem(ADMIN_THEME_KEY);
+  const preferred = readBrowserStorage('localStorage', ADMIN_THEME_KEY);
   if (preferred) setAdminThemeMode(preferred);
   else updateAdminThemeToggle(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 }
@@ -35,7 +35,7 @@ function applyAdminThemePreference() {
 function toggleAdminThemeMode() {
   const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
   const next = current === 'dark' ? 'light' : 'dark';
-  localStorage.setItem(ADMIN_THEME_KEY, next);
+  writeBrowserStorage('localStorage', ADMIN_THEME_KEY, next);
   setAdminThemeMode(next);
 }
 

@@ -1,28 +1,23 @@
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
+import { redis } from '../db/redis.js';
 import { getSessionUser } from '../services/sessionService.js';
-
-function parseCookie(header = '') {
-  return Object.fromEntries(
-    header.split(';').map(part => {
-      const [key, ...rest] = part.trim().split('=');
-      return [key, rest.join('=')];
-    }).filter(([key]) => key)
-  );
-}
-
-function isOriginAllowed(origin) {
-  if (!origin) return false;
-  try {
-    const url = new URL(origin);
-    const normalizedOrigin = `${url.protocol}//${url.host}`;
-    return env.frontendOrigins.includes(normalizedOrigin);
-  } catch {
-    return false;
-  }
-}
+import { recordProctorPresence } from '../services/proctorPresence.js';
+import { requireAuth } from '../middleware/auth.js';
+import { assertAttemptEnrollment } from '../exam/attemptService.js';
+import { forbidden } from '../utils/errors.js';
 
 const observerSessions = new WeakMap();
+const studentSockets = new WeakMap();
+
+export function publishEnrollmentRevocation(app, userId, groupId) {
+  const payload = JSON.stringify({ event: 'enrollment:revoked', groupId });
+  for (const socket of app.websocketServer?.clients || []) {
+    if (socket.readyState !== 1 || studentSockets.get(socket) !== userId) continue;
+    if (socket.bufferedAmount > 256 * 1024) socket.close(1013, 'Student connection is too slow');
+    else socket.send(payload, () => {});
+  }
+}
 
 export async function publishProctorEvent(app, teacherId, event) {
   const observers = Array.from(app.websocketServer?.clients || []).filter(socket => socket.readyState === 1 && observerSessions.has(socket));
@@ -36,60 +31,79 @@ export async function publishProctorEvent(app, teacherId, event) {
     const allowed = new Set(sessions.map(session => session.id));
     const payload = JSON.stringify(event);
     for (const socket of observers) {
-      if (socket.readyState === 1 && allowed.has(observerSessions.get(socket))) socket.send(payload);
+      if (socket.readyState !== 1 || !allowed.has(observerSessions.get(socket))) continue;
+      if (socket.bufferedAmount > 256 * 1024) socket.close(1013, 'Observer connection is too slow');
+      else socket.send(payload);
     }
-  } catch (err) {
-    app.log.warn({ err }, 'Proctor notification delivery failed');
+  } catch {
+    app.log.warn('Proctor notification delivery failed');
   }
 }
 
 export async function registerProctorSocket(app) {
-  app.get('/ws/proctor', { websocket: true }, (socket, request) => {
-    // Validate Origin during handshake
-    const origin = request.headers.origin;
-    if (!isOriginAllowed(origin)) {
-      request.log.warn({ origin }, 'WebSocket connection rejected: unauthorized origin');
-      socket.close(4401, 'Unauthorized origin');
-      return;
+  app.get('/ws/proctor', {
+    websocket: true,
+    config: { loadSessionProfile: false },
+    preHandler: async request => {
+      if (!env.frontendOrigins.includes(request.headers.origin)) throw forbidden('Unauthorized origin');
+      await requireAuth(request);
     }
-
-    if (!request.auth) return socket.close(4402, 'Authentication required');
+  }, (socket, request) => {
+    if (request.auth.user.role === 'STUDENT') studentSockets.set(socket, request.auth.user.id);
     if (['TEACHER', 'ADMIN', 'SUPER_ADMIN'].includes(request.auth.user.role)) {
       observerSessions.set(socket, request.auth.session.id);
+      socket.once('close', () => observerSessions.delete(socket));
     }
-    socket.on('message', async raw => {
+    let processing = false;
+    socket.on('message', async (raw, isBinary) => {
+      if (processing || socket.readyState !== 1) return;
+      let message;
       try {
-        const cookies = parseCookie(request.headers.cookie);
-        const auth = await getSessionUser(cookies[env.sessionCookieName]);
+        if (!isBinary) message = JSON.parse(raw.toString());
+      } catch {
+        // The protocol below accepts only a text heartbeat.
+      }
+      if (message?.event !== 'heartbeat' || typeof message.attemptId !== 'string' ||
+          message.attemptId.length === 0 || message.attemptId.length > 128) {
+        return socket.close(1008, 'Invalid socket message');
+      }
+      if (request.auth.user.role !== 'STUDENT') return socket.close(1008, 'Heartbeat requires a student session');
+      processing = true;
+      try {
+        if (await redis.incrWithExpiry(`proctor:ws-rate:${request.auth.user.id}`, 60) > env.proctorHeartbeatRateLimitPerMinute) {
+          return socket.close(1008, 'Heartbeat limit exceeded');
+        }
+        const auth = await getSessionUser(request.cookies[env.sessionCookieName], false);
         if (!auth) {
           socket.send(JSON.stringify({ event: 'error', message: 'Authentication required' }));
           return socket.close(4402, 'Authentication required');
         }
 
-        const message = JSON.parse(raw.toString());
-        if (message.event === 'heartbeat' && auth.user.role === 'STUDENT') {
+        if (auth.user.role === 'STUDENT') {
           // Validate that the attempt belongs to this user and is active
           const attempt = await prisma.examAttempt.findUnique({
             where: { id: message.attemptId },
-            select: { id: true, userId: true, status: true }
+            select: { id: true, userId: true, status: true, serverEndAt: true, exam: { select: { timerEnabled: true, groupId: true } } }
           });
           if (!attempt || attempt.userId !== auth.user.id) {
             socket.send(JSON.stringify({ event: 'error', message: 'Invalid attempt' }));
             return;
           }
-          if (!['STARTED', 'IN_PROGRESS'].includes(attempt.status)) {
+          await assertAttemptEnrollment(attempt);
+          const now = new Date();
+          if (!['STARTED', 'IN_PROGRESS'].includes(attempt.status) || (attempt.exam.timerEnabled && attempt.serverEndAt <= now)) {
             socket.send(JSON.stringify({ event: 'error', message: 'Attempt not active' }));
             return;
           }
-          await prisma.examAttempt.updateMany({
-            where: { id: message.attemptId, userId: auth.user.id, status: { in: ['STARTED', 'IN_PROGRESS'] } },
-            data: { lastHeartbeatAt: new Date() }
-          });
-          socket.send(JSON.stringify({ event: 'heartbeat:ack', at: new Date().toISOString() }));
+          await recordProctorPresence(attempt.id, now);
+          if (socket.readyState === 1) socket.send(JSON.stringify({ event: 'heartbeat:ack', at: now.toISOString() }));
         }
       } catch (error) {
-        request.log.error({ error }, 'proctor socket error');
-        socket.send(JSON.stringify({ event: 'error', message: 'Invalid socket message' }));
+        if (error.code === 'ENROLLMENT_REVOKED') return socket.close(4403, 'ENROLLMENT_REVOKED');
+        request.log.warn('Proctor heartbeat failed');
+        if (socket.readyState === 1) socket.close(1011, 'Heartbeat unavailable');
+      } finally {
+        processing = false;
       }
     });
   });

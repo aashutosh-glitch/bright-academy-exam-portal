@@ -1,6 +1,6 @@
 function populateExamDropdowns() {
   const exams = getExams();
-  const opts = exams.map(e=>`<option value="${e.id}">${e.title}</option>`).join('');
+  const opts = exams.map(e=>`<option value="${escapeAttr(e.id)}">${escapeHTML(e.title)}</option>`).join('');
 
   const assignEl = document.getElementById('qExamAssign');
   if (assignEl && assignEl.tagName === 'SELECT') assignEl.innerHTML = '<option value="">— Select an exam —</option>'+opts;
@@ -90,8 +90,8 @@ function renderQuestionBank() {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
         </span>
         <span class="question-folder-copy">
-          <span class="question-folder-title">${e.title}</span>
-        <span class="question-folder-meta">${e.subject} · ${Number(e.questionCount || e.questions?.length || 0)} question${Number(e.questionCount || e.questions?.length || 0)!==1?'s':''}</span>
+          <span class="question-folder-title">${escapeHTML(e.title)}</span>
+        <span class="question-folder-meta">${escapeHTML(e.subject)} · ${Number(e.questionCount || e.questions?.length || 0)} question${Number(e.questionCount || e.questions?.length || 0)!==1?'s':''}</span>
         </span>
         ${statusBadge(e.status)}
       </button>`;
@@ -317,7 +317,7 @@ function showStudentPaperPreview(exam, questions) {
       questions
     }, '*');
   }, { once: true });
-  frame.src = 'paper-preview.html?v=20261206-theme-label';
+  frame.src = 'paper-preview.html?v=20261211-centered-section-a';
   dialog.append(frame);
   function closeFromPreview(event) {
     if (event.source === frame.contentWindow && event.origin === 'null' && event.data === 'close-paper-preview') dialog.close();

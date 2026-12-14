@@ -1,6 +1,6 @@
 .registry-summary-grid {
   display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));
   gap:14px;
   margin-bottom:16px;
 }
@@ -197,7 +197,7 @@
 
 .registry-filter-panel {
   display:grid;
-  grid-template-columns:minmax(240px,1fr) minmax(150px,180px) minmax(150px,180px) minmax(150px,180px);
+  grid-template-columns:minmax(240px,1fr) minmax(150px,180px) minmax(150px,180px);
   gap:12px;
   align-items:end;
 }
@@ -315,3 +315,50 @@
   width:48px;
 }
 
+
+.registry-view-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.registry-view-switch .btn {
+  min-height: 44px;
+}
+
+.registry-request-panel {
+  margin-bottom: 16px;
+}
+
+.registry-request-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  overflow-wrap: anywhere;
+}
+
+.registry-request-row + .registry-request-row {
+  border-top: 1px solid var(--grey-200);
+}
+
+.registry-request-row h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.registry-request-row .table-muted {
+  color: var(--text-secondary);
+}
+
+.registry-request-empty {
+  padding: 16px 20px;
+  color: var(--text-secondary);
+}
+
+#page-students .is-hidden {
+  display: none;
+}

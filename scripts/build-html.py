@@ -39,6 +39,10 @@ PAGES = {
         "admin/modals/attempt-review.html",
         "admin/scripts.html",
     ],
+    "examination-policy.html": [
+        "policy/document.html",
+        "policy/body.html",
+    ],
     "paper-preview.html": [
         "student/document.html",
         "student/exam/preview-body.html",

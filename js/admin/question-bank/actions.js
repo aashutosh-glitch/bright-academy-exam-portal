@@ -1,24 +1,48 @@
 const pendingTableDrafts = new Map();
 
 function closeQuestionEditor() {
-  if (questionSaveInFlight) return;
-  const examId = document.getElementById('qExamAssign').value;
-  if (!document.getElementById('editQuestionId').value) {
-    const questions = collectQuestionDraftValues({ allowPartial: true });
-    if (questions.some(question => question.options.__contentTables?.length)) {
-      const section = document.getElementById('qAuthorSection').value;
-      pendingTableDrafts.set(examId, { questions, section, activeIndex: questionDraftIds.indexOf(activeQuestionDraftId) });
-    } else {
+  const examId = document.getElementById('qExamAssign')?.value;
+  if (examId && !document.getElementById('editQuestionId').value) {
+    // Closing must never depend on the draft being collectable: a draft that
+    // fails validation used to throw here and leave the editor stuck open.
+    try {
+      const questions = collectQuestionDraftValues({ allowPartial: true });
+      if (questions.some(question => question.options.__contentTables?.length)) {
+        const section = document.getElementById('qAuthorSection').value;
+        pendingTableDrafts.set(examId, { questions, section, activeIndex: questionDraftIds.indexOf(activeQuestionDraftId) });
+      } else {
+        pendingTableDrafts.delete(examId);
+      }
+    } catch {
       pendingTableDrafts.delete(examId);
     }
   }
+  // A dialog opened from inside the editor (case setup, table editor) sits in
+  // the top layer and would otherwise stay up after the editor hides.
+  document.querySelectorAll('#questionModal dialog[open]').forEach(dialog => dialog.close());
   closeModal('questionModal');
 }
+
+// Esc and a backdrop click close the editor the way every other modal is
+// expected to; without them the only way out was the header button.
+// Guarded because the script is also loaded in a document-less test sandbox.
+if (typeof document !== 'undefined') document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+  const modal = document.getElementById('questionModal');
+  if (modal && modal.style.display === 'flex') closeQuestionEditor();
+});
+if (typeof document !== 'undefined') document.addEventListener('click', event => {
+  const modal = document.getElementById('questionModal');
+  if (modal && modal.style.display === 'flex' && event.target === modal) closeQuestionEditor();
+});
 
 function openQuestionModal(preselectedExamId, sectionStart) {
   const examId = preselectedExamId || qFilter;
   const exam = getExams().find(e=>e.id===examId);
   if (!exam) { showToast('Open an exam folder before adding a question.','error'); return; }
+  // A second open request while the editor is already up would rebuild the
+  // drafts underneath the user; treat it as the same screen instead.
+  if (document.getElementById('questionModal').style.display === 'flex') return;
   const pending = !sectionStart && pendingTableDrafts.get(examId);
   questionDraftIds = (pending?.questions || [{}]).map(() => `draft${++questionDraftCounter}`);
   activeQuestionDraftId = questionDraftIds[pending?.activeIndex ?? 0];
@@ -26,7 +50,7 @@ function openQuestionModal(preselectedExamId, sectionStart) {
   document.getElementById('editQuestionId').value = '';
   populateExamDropdowns();
   document.getElementById('qExamAssign').value = examId;
-  document.getElementById('qExamContext').innerHTML = `<strong>${exam.title}</strong><span>${exam.subject} · ${exam.status}</span>`;
+  document.getElementById('qExamContext').innerHTML = `<strong>${escapeHTML(exam.title)}</strong><span>${escapeHTML(exam.subject)} · ${escapeHTML(exam.status)}</span>`;
   document.getElementById('saveQuestionBtn').textContent = 'Save Question';
   const section = document.getElementById('qAuthorSection');
   section.value = sectionStart || pending?.section || (exam.questions?.some(question => question.options?.__sectionStart === 'B') ? 'B' : 'A');
@@ -56,7 +80,7 @@ function openEditQuestion(examId, qId) {
 
   populateExamDropdowns();
   document.getElementById('qExamAssign').value = examId;
-  document.getElementById('qExamContext').innerHTML = `<strong>${exam.title}</strong><span>${exam.subject} · ${exam.status}</span>`;
+  document.getElementById('qExamContext').innerHTML = `<strong>${escapeHTML(exam.title)}</strong><span>${escapeHTML(exam.subject)} · ${escapeHTML(exam.status)}</span>`;
   document.getElementById('saveQuestionBtn').textContent = 'Save Question';
   renderQuestionDrafts(tasks);
   document.getElementById('questionModal').style.display = 'flex';

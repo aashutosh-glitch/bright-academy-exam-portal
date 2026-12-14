@@ -15,6 +15,8 @@ async function main() {
   const adminEmail = process.env.SEED_ADMIN_EMAIL || 'teacher.brightacademy@gmail.com';
   const adminPassword = requiredSeedEnv('SEED_ADMIN_PASSWORD');
   const adminName = process.env.SEED_ADMIN_NAME || 'Dr. A. Sharma';
+  const adminRole = process.env.SEED_ADMIN_ROLE;
+  if (adminRole && ![UserRole.ADMIN, UserRole.SUPER_ADMIN].includes(adminRole)) throw new Error('SEED_ADMIN_ROLE must be ADMIN or SUPER_ADMIN');
   const studentEmail = process.env.SEED_STUDENT_EMAIL || 'student.brightacademy@gmail.com';
   const studentPassword = requiredSeedEnv('SEED_STUDENT_PASSWORD');
   const studentName = process.env.SEED_STUDENT_NAME || 'Priya Thapa';
@@ -22,11 +24,11 @@ async function main() {
   const adminPasswordHash = await hashPassword(adminPassword);
   await prisma.user.upsert({
     where: { email: adminEmail },
-    update: { name: adminName, role: UserRole.ADMIN, passwordHash: adminPasswordHash },
+    update: { name: adminName, ...(adminRole ? { role: adminRole } : {}), passwordHash: adminPasswordHash },
     create: {
       email: adminEmail,
       name: adminName,
-      role: UserRole.ADMIN,
+      role: adminRole || UserRole.ADMIN,
       passwordHash: adminPasswordHash,
       teacherProfile: { create: { department: 'Examinations' } }
     }

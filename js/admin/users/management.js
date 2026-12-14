@@ -1,11 +1,9 @@
 function renderRegistrySummary() {
   const total = managedUsers.length;
   const activeStudents = managedUsers.filter(user => user.roleRaw === 'STUDENT' && user.status === 'ACTIVE').length;
-  const pendingTeachers = managedUsers.filter(user => user.roleRaw === 'TEACHER' && user.status === 'PENDING').length;
   const restricted = managedUsers.filter(user => ['DISABLED', 'LOCKED'].includes(user.status)).length;
   setRegistryText('registryTotalCount', total);
   setRegistryText('registryActiveStudentCount', activeStudents);
-  setRegistryText('registryPendingTeacherCount', pendingTeachers);
   setRegistryText('registryRestrictedCount', restricted);
   setRegistryText('registryVisibleCount', `${total} shown`);
 }
@@ -21,6 +19,7 @@ function userAvatarCell(user) {
 
 function updateUserRoleFields() {
   const role = document.getElementById('userRole')?.value || 'STUDENT';
+  document.getElementById('userRollNumberGroup')?.classList.toggle('is-hidden', role !== 'STUDENT');
   const sectionGroup = document.getElementById('userStudentSectionGroup');
   if (sectionGroup) sectionGroup.style.display = role === 'STUDENT' ? 'block' : 'none';
 }
@@ -31,7 +30,19 @@ function openUserModal(id='') {
   document.getElementById('editUserId').value = user?.id || '';
   document.getElementById('userName').value = user?.name || '';
   document.getElementById('userEmail').value = user?.email || '';
-  document.getElementById('userRole').value = user?.roleRaw || 'STUDENT';
+  const roleSelect = document.getElementById('userRole');
+  const role = user?.roleRaw || (registryShowingStaff ? 'TEACHER' : 'STUDENT');
+  const studentProfileOnly = user?.roleRaw === 'STUDENT' && session?.roleRaw === 'TEACHER';
+  document.getElementById('userEmail').readOnly = studentProfileOnly;
+  document.getElementById('userStatus').disabled = studentProfileOnly;
+  roleSelect.querySelector('[data-existing-role]')?.remove();
+  roleSelect.disabled = studentProfileOnly || ['ADMIN', 'SUPER_ADMIN'].includes(role);
+  if (['ADMIN', 'SUPER_ADMIN'].includes(role)) {
+    const option = new Option(role === 'ADMIN' ? 'Admin' : 'Super admin', role);
+    option.dataset.existingRole = '';
+    roleSelect.add(option);
+  }
+  roleSelect.value = role;
   updateUserRoleFields();
   document.getElementById('userStatus').value = user?.status || 'ACTIVE';
   const passwordInput = document.getElementById('userPassword');
@@ -43,6 +54,7 @@ function openUserModal(id='') {
   const profile = user?.profile || {};
   updateStudentSectionOptions(profile.studentSectionId || '');
   document.getElementById('userStudentSection').value = profile.studentSectionId || '';
+  document.getElementById('userRollNumber').value = profile.rollNumber || '';
   document.getElementById('userClass').value = profile.className || profile.department || '';
   document.getElementById('userPhone').value = profile.phone || '';
   document.getElementById('userGuardian').value = profile.guardian || '';
@@ -52,13 +64,13 @@ function openUserModal(id='') {
 
 function userProfileSummary(user) {
   const profile = user?.profile || {};
-  if ((user.roleRaw || '').toUpperCase() === 'TEACHER') {
+  if (user.role === 'admin') {
     return {
       primary: escapeHTML(profile.department || 'No department'),
       secondary: escapeHTML(profile.phone || 'No phone')
     };
   }
-  const classLine = [profile.studentSectionName, profile.className].filter(Boolean).join(' · ');
+  const classLine = [profile.studentSectionName, profile.className, profile.rollNumber && `Roll no. ${profile.rollNumber}`].filter(Boolean).join(' · ');
   const contactLine = [profile.phone, profile.guardian].filter(Boolean).join(' · ');
   return {
     primary: escapeHTML(classLine || 'No class details'),
@@ -70,7 +82,7 @@ function openStudentProfileDetails(id) {
   const user = userById(id);
   if (!user) return;
   const profile = user.profile || {};
-  const isTeacher = (user.roleRaw || '').toUpperCase() === 'TEACHER';
+  const isTeacher = user.role === 'admin';
   document.getElementById('studentProfileDetailTitle').textContent = user.name || 'Profile';
   document.getElementById('studentProfileDetailMeta').textContent = `${user.email || ''} · ${user.roleRaw || user.role || ''}`;
   const fields = isTeacher
@@ -82,6 +94,7 @@ function openStudentProfileDetails(id) {
     : [
         ['Section', profile.studentSectionName],
         ['Class', profile.className],
+        ['Roll number', profile.rollNumber],
         ['Phone', profile.phone],
         ['Guardian', profile.guardian],
         ['Address', profile.address]
@@ -100,14 +113,14 @@ function openStudentProfileDetails(id) {
         <span>Status</span>
         <strong>${escapeHTML(user.status || '—')}</strong>
       </div>
-      <div class="profile-field">
+      ${isTeacher ? '' : `<div class="profile-field">
         <span>Attempts</span>
         <strong>${Number(user.attemptCount || 0)}</strong>
       </div>
       <div class="profile-field">
         <span>Violations</span>
         <strong>${Number(user.violationCount || 0)}</strong>
-      </div>
+      </div>`}
       <div class="profile-field">
         <span>Last login</span>
         <strong>${user.lastLoginAt ? escapeHTML(new Date(user.lastLoginAt).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})) : 'Never'}</strong>
@@ -140,7 +153,7 @@ async function saveManagedUserUnlocked() {
       className: role === 'STUDENT' ? classOrDepartment : '',
       department: role === 'TEACHER' ? classOrDepartment : '',
       section: '',
-      rollNumber: '',
+      rollNumber: role === 'STUDENT' ? document.getElementById('userRollNumber').value.trim() : '',
       phone: document.getElementById('userPhone').value.trim(),
       guardian: document.getElementById('userGuardian').value.trim(),
       address: document.getElementById('userAddress').value.trim()
@@ -181,20 +194,21 @@ async function toggleUserStatus(id) {
   }, { busyText: 'Updating...' });
 }
 
-async function approveTeacherAccount(id) {
-  return runAdminActionOnce(`user:approve:${id}`, async () => {
-    const user = userById(id);
+async function decideTeacherRequest(id, approved) {
+  return runAdminActionOnce(`user:request:${id}`, async () => {
+    const user = teacherRequests.find(request => request.id === id);
     if (!user) return;
-    if (!confirm(`Approve teacher access for ${user.name}?`)) return;
+    if (!confirm(`${approved ? 'Approve' : 'Decline'} teacher access for ${user.name}?`)) return;
     try {
-      await window.BrightAPI.approveTeacher(id);
-      addAuditEntry('TEACHER_APPROVED', id);
-      showToast('Teacher approved. They can sign in now.', 'success');
-      renderStudents();
+      await window.BrightAPI.reviewTeacherRequest(id, approved);
+      addAuditEntry(approved ? 'TEACHER_APPROVED' : 'TEACHER_DECLINED', id);
+      showToast(approved ? 'Teacher approved. They can sign in now.' : 'Teacher request declined.', 'success');
+      await renderStudents();
+      document.getElementById('registryRequestTitle').focus();
     } catch(e) {
-      showToast(e.message || 'Could not approve teacher.', 'error');
+      showToast(e.message || 'Could not update teacher request.', 'error');
     }
-  }, { busyText: 'Approving...' });
+  }, { busyText: 'Saving…' });
 }
 
 async function resetManagedPassword(id) {

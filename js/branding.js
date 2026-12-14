@@ -143,6 +143,7 @@
 
     const logoSrc = brand.logoData || 'logo.png?v=20260627';
     document.querySelectorAll('[data-brand-logo]').forEach(img => {
+      if (img.tagName !== 'IMG') return;
       img.src = logoSrc;
       img.alt = brand.instituteName;
     });

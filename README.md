@@ -84,11 +84,7 @@ npm run integrity:check
 npm run healthcheck
 ```
 
-Run the 500-user readiness test before a real exam window:
-
-```bash
-LOAD_TEST_USERS=500 LOAD_TEST_CONCURRENCY=75 GLOBAL_RATE_LIMIT_PER_MINUTE=5000 AUTH_RATE_LIMIT_PER_MINUTE=1000 npm run load:test
-```
+Run the [500-student readiness test](backend/docs/DEPLOYMENT.md#9-500-user-readiness-test) on isolated staging before a real exam window.
 
 ## Production Deployment
 

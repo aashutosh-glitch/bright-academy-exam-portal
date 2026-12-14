@@ -1,8 +1,11 @@
 import { prisma } from '../db/prisma.js';
 
-const SECRET_KEYS = ['password', 'token', 'secret', 'webhooks'];
+const SECRET_KEYS = ['password', 'token', 'secret', 'webhooks', 'csrf', 'mfacode'];
 
 function redact(value) {
+  if (typeof value === 'string' && /^data:[^,]*;base64,/i.test(value)) {
+    return `[base64-media omitted: ${value.length} chars]`;
+  }
   if (!value || typeof value !== 'object') return value;
   if (Array.isArray(value)) return value.map(redact);
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [
@@ -18,8 +21,8 @@ export function auditSnapshot(entityType, value) {
   return redact(value);
 }
 
-export async function audit({ actorId, action, entityType, entityId, severity='INFO', request, before, after }) {
-  await prisma.auditLog.create({
+export async function audit({ actorId, action, entityType, entityId, severity='INFO', request, before, after }, db = prisma) {
+  await db.auditLog.create({
     data: {
       actorId,
       action,

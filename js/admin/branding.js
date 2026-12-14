@@ -126,24 +126,19 @@ function syncHighlightEnabledFromText(input) {
   setFieldChecked(`brandStat${match[1]}Enabled`, true);
 }
 
-function handleBrandLogoFile(file) {
+async function handleBrandLogoFile(file) {
   if (!file) return;
   if (!/^image\/(png|jpe?g|webp|svg\+xml)$/i.test(file.type)) {
     showToast('Logo must be PNG, JPG, WEBP, or SVG.', 'error');
     return;
   }
-  if (file.size > 1_500_000) {
-    showToast('Logo must be under 1.5 MB.', 'error');
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => {
-    brandLogoData = String(reader.result || '');
+  try {
+    brandLogoData = await preparePortalImage(file, 1_500_000, { rasterize: file.type === 'image/svg+xml' });
     previewBrandLogo();
     previewBrandingSettings();
-  };
-  reader.onerror = () => showToast('Could not read logo file.', 'error');
-  reader.readAsDataURL(file);
+  } catch {
+    showToast('Could not prepare this logo. Try another image file.', 'error');
+  }
 }
 
 function clearBrandLogo() {
@@ -271,7 +266,7 @@ function showBrandingPanel(panel, tab) {
   document.querySelectorAll('[data-brand-tab]').forEach(el => {
     el.classList.toggle('active', el === tab || el.dataset.brandTab === panel);
   });
-  localStorage.setItem('baBrandingPanel', panel);
+  writeBrowserStorage('localStorage', 'baBrandingPanel', panel);
 }
 
 function updateBrandDraftState() {
@@ -321,7 +316,7 @@ function setBrandingPreviewPosition(value) {
   const select = document.getElementById('brandingPreviewPosition');
   if (studio) studio.dataset.previewPosition = mode;
   if (select && select.value !== mode) select.value = mode;
-  localStorage.setItem('baBrandingPreviewPosition', mode);
+  writeBrowserStorage('localStorage', 'baBrandingPreviewPosition', mode);
 }
 
 document.addEventListener('branding:ready', event => {
@@ -330,8 +325,8 @@ document.addEventListener('branding:ready', event => {
 
 document.addEventListener('DOMContentLoaded', () => {
   if (document.getElementById('brandInstituteName')) {
-    const previewMode = localStorage.getItem('baBrandingPreviewPosition') || 'side';
-    const activePanel = localStorage.getItem('baBrandingPanel') || 'template';
+    const previewMode = readBrowserStorage('localStorage', 'baBrandingPreviewPosition') || 'side';
+    const activePanel = readBrowserStorage('localStorage', 'baBrandingPanel') || 'template';
     const previewSelect = document.getElementById('brandingPreviewPosition');
     if (previewSelect) previewSelect.value = previewMode;
     setBrandingPreviewPosition(previewMode);

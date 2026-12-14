@@ -9,10 +9,17 @@ export function assertTeacherOwnsExam(user, exam) {
 }
 
 export function assertGroupOwner(user, group) {
-  if (!group) throw notFound('Access group not found');
+  if (!group) throw notFound('Folder access not found');
   if (!['ADMIN', 'SUPER_ADMIN'].includes(user.role) && group.createdById !== user.id) {
     throw forbidden('Insufficient permissions');
   }
+}
+
+export function studentExamAccessWhere(userId) {
+  return { OR: [
+    { groupId: null },
+    { group: { enrollments: { some: { userId, status: 'ACTIVE' } } } }
+  ] };
 }
 
 export async function assertStudentCanAccessExam(userId, exam) {
@@ -21,7 +28,7 @@ export async function assertStudentCanAccessExam(userId, exam) {
     where: { groupId_userId: { groupId: exam.groupId, userId } }
   });
   if (!enrollment || enrollment.status !== 'ACTIVE') {
-    throw forbidden('You are not enrolled for this exam group');
+    throw forbidden('You are not enrolled in this exam folder');
   }
   return true;
 }

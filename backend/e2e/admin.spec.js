@@ -64,7 +64,7 @@ test('admin creates and edits a paper with timing controls and can reset login b
     const failed = await page.request.post(`${apiBaseURL}/api/auth/login`, {
       data: { email: accounts.student.email, password: 'WrongPassword9' }
     });
-    expect(failed.status()).toBe(403);
+    expect(failed.status()).toBe(i < 8 ? 403 : 429);
   }
   const reset = await resetStudentLogin(page.request, accounts.student.id);
   expect(reset.ok()).toBeTruthy();

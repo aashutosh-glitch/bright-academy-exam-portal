@@ -24,7 +24,6 @@ const checks = [
   ['MAX_REQUEST_BODY_BYTES is bounded', env.maxRequestBodyBytes >= 1_000_000 && env.maxRequestBodyBytes <= 40_000_000],
   ['MAX_IMAGE_DATA_BYTES is bounded', env.maxImageDataBytes > 0 && env.maxImageDataBytes <= 2_000_000],
   ['MAX_PROFILE_IMAGE_DATA_BYTES is bounded', env.maxProfileImageDataBytes > 0 && env.maxProfileImageDataBytes <= 1_000_000],
-  ['MAX_VIDEO_DATA_BYTES is bounded', env.maxVideoDataBytes > 0 && env.maxVideoDataBytes <= 30_000_000],
   ['MAX_PROCTOR_METADATA_BYTES is bounded', env.maxProctorMetadataBytes > 0 && env.maxProctorMetadataBytes <= 32_000],
   ['ANSWER_SAVE_RATE_LIMIT_PER_MINUTE is bounded', env.answerSaveRateLimitPerMinute > 0 && env.answerSaveRateLimitPerMinute <= 120],
   ['PROCTOR_EVENT_RATE_LIMIT_PER_MINUTE is bounded', env.proctorEventRateLimitPerMinute > 0 && env.proctorEventRateLimitPerMinute <= 120],

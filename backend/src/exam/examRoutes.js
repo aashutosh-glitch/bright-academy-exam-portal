@@ -1,4 +1,5 @@
-import { listMissedExams } from '../services/missedExams.js';
+import { invalidateStudentPaper } from './studentPaper.js';
+import { listMissedExams } from './missedExams.js';
 import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
@@ -6,12 +7,13 @@ import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { badRequest, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
-import { assertGroupOwner, assertTeacherOwnsExam } from '../utils/examAccess.js';
+import { assertTeacherOwnsExam, studentExamAccessWhere } from '../utils/examAccess.js';
 
 const examSchema = z.object({
   title: z.string().min(3).max(180),
   groupId: z.string().optional().nullable(),
   folderId: z.string().optional().nullable(),
+  confirmAccessChange: z.boolean().optional(),
   subjectName: z.string().min(2).max(120),
   durationMinutes: z.number().int().min(5).max(360),
   totalMarks: z.number().int().min(1).max(1000).default(100),
@@ -58,28 +60,13 @@ export async function registerExamRoutes(app, opts={}) {
 
   app.get(opts.prefix, { preHandler: requireAuth }, async (request) => {
     const isStaff = ['TEACHER', 'ADMIN', 'SUPER_ADMIN'].includes(request.auth.user.role);
-    const studentExamAccess = {
-      OR: [
-        { groupId: null },
-        {
-          group: {
-            enrollments: {
-              some: {
-                userId: request.auth.user.id,
-                status: 'ACTIVE'
-              }
-            }
-          }
-        }
-      ]
-    };
     const missed = isStaff ? [] : await listMissedExams({ studentId: request.auth.user.id });
     const missedIds = new Set(missed.map(row => row.examId));
     const exams = await prisma.exam.findMany({
       where: isStaff ? examOwnerWhere(request) : {
         AND: [
           { status: 'PUBLISHED' },
-          studentExamAccess,
+          studentExamAccessWhere(request.auth.user.id),
           {
             OR: [
               { endAt: { gt: new Date() } },
@@ -91,12 +78,12 @@ export async function registerExamRoutes(app, opts={}) {
       },
       include: {
         group: { select: { id: true, name: true, accessMode: true } },
-        ...(isStaff ? { folder: { select: { id: true, name: true } } } : {}),
+        folder: { select: { id: true, name: true } },
         _count: { select: { questions: true } }
       },
       orderBy: { startAt: 'asc' }
     });
-    return { exams: exams.map(exam => ({ ...examSummaryShape(exam, isStaff), missed: missedIds.has(exam.id) })) };
+    return { exams: exams.map(exam => ({ ...examSummaryShape(exam, true), missed: missedIds.has(exam.id) })) };
   });
 
   app.post(opts.prefix, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
@@ -105,20 +92,15 @@ export async function registerExamRoutes(app, opts={}) {
     const endAt = body.timerEnabled ? new Date(startAt.getTime() + body.durationMinutes * 60000) : new Date(body.endAt);
     assertReasonableExamDates(startAt, endAt);
     assertReasonableMarks(body.totalMarks, body.passMarks);
-    if (body.groupId) {
-      const group = await prisma.examGroup.findUnique({ where: { id: body.groupId } });
-      assertGroupOwner(request.auth.user, group);
-    }
-    if (body.folderId) {
-      const folder = await prisma.examFolder.findUnique({ where: { id: body.folderId } });
-      if (!folder || folder.createdById !== request.auth.user.id) throw badRequest('Selected folder is unavailable');
-    }
+    if (body.groupId) throw badRequest('Set exam access through its folder');
+    const folder = body.folderId ? await prisma.examFolder.findUnique({ where: { id: body.folderId } }) : null;
+    if (body.folderId && (!folder || folder.createdById !== request.auth.user.id)) throw badRequest('Selected folder is unavailable');
 
     const recentDuplicate = await prisma.exam.findFirst({
       where: {
         createdById: request.auth.user.id,
         title: body.title,
-        groupId: body.groupId || null,
+        groupId: folder?.accessGroupId || null,
         folderId: body.folderId || null,
         subjectName: body.subjectName,
         durationMinutes: body.durationMinutes,
@@ -136,7 +118,7 @@ export async function registerExamRoutes(app, opts={}) {
     const exam = await prisma.exam.create({
       data: {
         title: body.title,
-        groupId: body.groupId || null,
+        groupId: folder?.accessGroupId || null,
         folderId: body.folderId || null,
         subjectName: body.subjectName,
         durationMinutes: body.durationMinutes,
@@ -166,20 +148,19 @@ export async function registerExamRoutes(app, opts={}) {
       : body.endAt ? new Date(body.endAt) : existing.endAt;
     assertReasonableExamDates(startAt, endAt);
     assertReasonableMarks(body.totalMarks ?? existing.totalMarks, body.passMarks ?? existing.passMarks);
-    if (body.groupId && body.groupId !== existing.groupId) {
-      const group = await prisma.examGroup.findUnique({ where: { id: body.groupId } });
-      assertGroupOwner(request.auth.user, group);
+    if (body.groupId !== undefined && body.groupId !== existing.groupId) throw badRequest('Set exam access through its folder');
+    if (body.folderId !== undefined && body.folderId !== existing.folderId) {
+      const destination = body.folderId ? await prisma.examFolder.findUnique({ where: { id: body.folderId } }) : null;
+      if (body.folderId && (!destination || destination.createdById !== existing.createdById)) throw badRequest('Selected folder is unavailable');
+      const accessChanges = (destination?.accessGroupId || null) !== existing.groupId;
+      if (accessChanges && !body.confirmAccessChange) throw badRequest('Confirm the change to student access before moving this paper');
     }
-    if (body.folderId) {
-      const folder = await prisma.examFolder.findUnique({ where: { id: body.folderId } });
-      if (!folder || folder.createdById !== existing.createdById) throw badRequest('Selected folder is unavailable');
-    }
+    const { groupId, confirmAccessChange, ...changes } = body;
 
     const updateExam = prisma.exam.update({
       where: { id: request.params.id },
       data: {
-        ...body,
-        groupId: body.groupId === undefined ? existing.groupId : (body.groupId || null),
+        ...changes,
         folderId: body.folderId === undefined ? existing.folderId : (body.folderId || null),
         startAt,
         endAt,
@@ -195,6 +176,7 @@ export async function registerExamRoutes(app, opts={}) {
           })]
         : [])
     ]);
+    invalidateStudentPaper(exam.id);
     await audit({ actorId: request.auth.user.id, action: 'EXAM_UPDATED', entityType: 'Exam', entityId: exam.id, request, before: existing, after: exam });
     return { exam };
   });
@@ -203,6 +185,7 @@ export async function registerExamRoutes(app, opts={}) {
     const existing = await prisma.exam.findUnique({ where: { id: request.params.id } });
     assertTeacherOwnsExam(request.auth.user, existing);
     await prisma.exam.delete({ where: { id: request.params.id } });
+    invalidateStudentPaper(existing.id);
     await audit({ actorId: request.auth.user.id, action: 'EXAM_DELETED', entityType: 'Exam', entityId: existing.id, severity: 'WARNING', request, before: existing });
     return { ok: true };
   });
@@ -216,6 +199,7 @@ export async function registerExamRoutes(app, opts={}) {
       where: { id: request.params.id },
       data: { status: 'PUBLISHED', publishedAt: new Date() }
     });
+    invalidateStudentPaper(exam.id);
     await audit({ actorId: request.auth.user.id, action: 'EXAM_PUBLISHED', entityType: 'Exam', entityId: exam.id, request });
     return { exam };
   });

@@ -2,12 +2,13 @@ import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { redis } from '../db/redis.js';
-import { requireTeacherOrAdmin, requireAdmin, requireSelfOrAdmin } from '../middleware/auth.js';
+import { requireTeacherOrAdmin, requireAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
-import { badRequest, notFound, forbidden } from '../utils/errors.js';
+import { AppError, badRequest, notFound, forbidden } from '../utils/errors.js';
 import { assertGmailEmail, normalizeEmail } from '../utils/emailPolicy.js';
 import { assertStrongPassword, hashPassword } from '../utils/security.js';
 import { audit } from '../utils/audit.js';
+import { revokeAllUserSessions } from '../services/sessionService.js';
 
 const userSchema = z.object({
   name: z.string().min(2).max(120),
@@ -85,21 +86,24 @@ function isStaffRole(role) {
   return ['TEACHER', 'ADMIN', 'SUPER_ADMIN'].includes(role);
 }
 
-async function assertStaffAccountCanBeRestricted(existing, actorId, nextStatus) {
-  if (existing.id === actorId) throw badRequest('You cannot restrict your own signed-in account.');
-  if (!isStaffRole(existing.role)) return;
-  if (nextStatus === 'ACTIVE') return;
+function assertCanManageAccount(actor, target) {
+  if (actor.role !== 'SUPER_ADMIN' && ['ADMIN', 'SUPER_ADMIN'].includes(target.role)) {
+    throw forbidden('Only a super-admin can manage administrator accounts.');
+  }
+}
 
-  const remainingActiveStaff = await prisma.user.count({
+async function assertStaffAccountCanBeRestricted(tx, existing, actorId, nextStatus) {
+  if (existing.id === actorId) throw badRequest('You cannot restrict your own signed-in account.');
+  if (!isStaffRole(existing.role) || nextStatus === 'ACTIVE') return;
+  const remaining = await tx.user.count({
     where: {
       id: { not: existing.id },
-      role: { in: ['TEACHER', 'ADMIN', 'SUPER_ADMIN'] },
+      role: existing.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : { in: ['TEACHER', 'ADMIN', 'SUPER_ADMIN'] },
       status: 'ACTIVE'
     }
   });
-  if (remainingActiveStaff < 1) {
-    throw badRequest('At least one active teacher/admin account must remain.');
-  }
+  if (!remaining) throw badRequest(existing.role === 'SUPER_ADMIN'
+    ? 'At least one active super-admin must remain.' : 'At least one active teacher/admin account must remain.');
 }
 
 function studentProfilePayload(profile={}) {
@@ -156,8 +160,10 @@ export async function registerUserRoutes(app, opts={}) {
         ]
       } : {}),
       ...(['STUDENT', 'TEACHER', 'ADMIN', 'SUPER_ADMIN'].includes(role) ? { role } : {}),
+      ...(role === 'STAFF' ? { role: { in: ['TEACHER', 'ADMIN', 'SUPER_ADMIN'] } } : {}),
       ...(['PENDING', 'ACTIVE', 'DISABLED', 'LOCKED'].includes(status) ? { status } : {}),
-      ...(studentSectionId ? { studentProfile: { studentSectionId } } : {})
+      ...(studentSectionId ? { studentProfile: { studentSectionId } } : {}),
+      ...(role === 'TEACHER' && status === 'PENDING' ? { emailVerifiedAt: { not: null } } : {})
     };
 
     const users = await prisma.user.findMany({
@@ -220,53 +226,63 @@ export async function registerUserRoutes(app, opts={}) {
     return { user: userShape(user) };
   });
 
-  app.patch(`${opts.prefix}/:id`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.patch(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(userSchema.partial(), request.body);
-    const existing = await prisma.user.findUnique({ where: { id: request.params.id } });
-    if (!existing) throw notFound('User not found');
-    if (body.status && body.status !== existing.status) {
-      await assertStaffAccountCanBeRestricted(existing, request.auth.user.id, body.status);
-    }
+    const actor = request.auth.user;
+    const { user, existing } = await prisma.$transaction(async tx => {
+      const existing = await tx.user.findUnique({ where: { id: request.params.id } });
+      if (!existing) throw notFound('User not found');
+      assertCanManageAccount(actor, existing);
+      if (actor.role === 'TEACHER' && (existing.role !== 'STUDENT' ||
+          (body.role && body.role !== existing.role) || (body.status && body.status !== existing.status) ||
+          (body.email && normalizeEmail(body.email) !== existing.email))) {
+        throw forbidden('Teachers can edit student profile details only.');
+      }
+      if (existing.role === 'TEACHER' && existing.status === 'PENDING' &&
+          ((body.status === 'ACTIVE' && !existing.emailVerifiedAt) || (body.email && normalizeEmail(body.email) !== existing.email))) {
+        throw forbidden('A pending teacher must verify their Gmail before approval.');
+      }
+      if (body.status && body.status !== existing.status && body.status !== 'ACTIVE') {
+        await assertStaffAccountCanBeRestricted(tx, existing, actor.id, body.status);
+      }
 
-    const role = body.role || existing.role;
-    const email = body.email ? assertGmailEmail(body.email) : '';
-    const data = {
-      ...(body.name ? { name: body.name } : {}),
-      ...(email ? { email } : {}),
-      ...(body.role ? { role } : {}),
-      ...(body.status ? { status: body.status } : {})
-    };
-
-    const profile = body.profile || {};
-    if (role === 'STUDENT') {
-      const studentProfile = studentProfilePayload(profile);
-      data.studentProfile = {
-        upsert: {
-          create: studentProfile,
-          update: studentProfile
-        }
+      if (body.role && ['ADMIN', 'SUPER_ADMIN'].includes(existing.role)) {
+        throw badRequest('Administrator roles cannot be changed here.');
+      }
+      const role = body.role || existing.role;
+      const email = body.email ? assertGmailEmail(body.email) : '';
+      const data = {
+        ...(body.name ? { name: body.name } : {}),
+        ...(email ? { email } : {}),
+        ...(body.role ? { role } : {}),
+        ...(body.status ? { status: body.status } : {})
       };
-    }
-    if (role === 'TEACHER') {
-      data.teacherProfile = {
-        upsert: {
-          create: { department: profile.department, phone: profile.phone },
-          update: { department: profile.department, phone: profile.phone }
-        }
-      };
-    }
 
-    const user = await prisma.user.update({
-      where: { id: existing.id },
-      data,
-      include: userInclude()
-    });
-    if (body.status && body.status !== 'ACTIVE') {
-      await prisma.session.updateMany({
-        where: { userId: user.id, revokedAt: null },
-        data: { revokedAt: new Date() }
-      });
-    }
+      const profile = body.profile || {};
+      if (role === 'STUDENT') {
+        const studentProfile = studentProfilePayload(profile);
+        data.studentProfile = {
+          upsert: {
+            create: studentProfile,
+            update: studentProfile
+          }
+        };
+      }
+      if (role === 'TEACHER') {
+        data.teacherProfile = {
+          upsert: {
+            create: { department: profile.department, phone: profile.phone },
+            update: { department: profile.department, phone: profile.phone }
+          }
+        };
+      }
+
+      const user = await tx.user.update({ where: { id: existing.id }, data, include: userInclude() });
+      if ((body.status && body.status !== 'ACTIVE') || (body.role && body.role !== existing.role)) {
+        await revokeAllUserSessions(user.id, tx);
+      }
+      return { user, existing };
+    }, { isolationLevel: 'Serializable' });
     const action = body.status && body.status !== existing.status
       ? body.status === 'ACTIVE'
         ? 'USER_ENABLED'
@@ -279,41 +295,48 @@ export async function registerUserRoutes(app, opts={}) {
   app.post(`${opts.prefix}/:id/reset-password`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(resetPasswordSchema, request.body);
     try { assertStrongPassword(body.password); } catch (error) { throw badRequest(error.message); }
-    const user = await prisma.user.update({
-      where: { id: request.params.id },
-      data: { passwordHash: await hashPassword(body.password) },
-      include: userInclude()
+    const passwordHash = await hashPassword(body.password);
+    const user = await prisma.$transaction(async tx => {
+      const target = await tx.user.findUnique({ where: { id: request.params.id } });
+      if (!target) throw notFound('User not found');
+      assertCanManageAccount(request.auth.user, target);
+      const changed = await tx.user.update({ where: { id: target.id, role: target.role }, data: { passwordHash }, include: userInclude() });
+      await revokeAllUserSessions(changed.id, tx);
+      return changed;
     });
-    await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
     await audit({ actorId: request.auth.user.id, action: 'PASSWORD_RESET', entityType: 'User', entityId: user.id, request });
     return { user: userShape(user) };
   });
 
-  app.post(`${opts.prefix}/:id/approve`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
-    const existing = await prisma.user.findUnique({ where: { id: request.params.id } });
-    if (!existing) throw notFound('User not found');
-    if (existing.role !== 'TEACHER') throw badRequest('Only teacher accounts require approval.');
-
-    const user = await prisma.user.update({
-      where: { id: existing.id },
-      data: { status: 'ACTIVE' },
-      include: userInclude()
+  for (const decision of ['approve', 'decline']) {
+    app.post(`${opts.prefix}/:id/${decision}`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+      const approved = decision === 'approve';
+      const user = await prisma.user.update({
+        where: { id: request.params.id, role: 'TEACHER', status: 'PENDING', emailVerifiedAt: { not: null } },
+        data: { status: approved ? 'ACTIVE' : 'DISABLED' },
+        include: userInclude()
+      }).catch(error => {
+        if (error.code === 'P2025') throw badRequest('This teacher request is no longer pending or the Gmail address is unverified.');
+        throw error;
+      });
+      await audit({
+        actorId: request.auth.user.id,
+        action: approved ? 'TEACHER_APPROVED' : 'TEACHER_DECLINED',
+        entityType: 'User',
+        entityId: user.id,
+        request,
+        before: { status: 'PENDING' },
+        after: { status: user.status }
+      });
+      return { user: userShape(user) };
     });
-    await audit({
-      actorId: request.auth.user.id,
-      action: 'TEACHER_APPROVED',
-      entityType: 'User',
-      entityId: user.id,
-      request,
-      before: existing
-    });
-    return { user: userShape(user) };
-  });
+  }
 
   app.post(`${opts.prefix}/:id/force-logout`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const user = await prisma.user.findUnique({ where: { id: request.params.id } });
     if (!user) throw notFound('User not found');
-    await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+    assertCanManageAccount(request.auth.user, user);
+    await revokeAllUserSessions(user.id);
     await audit({ actorId: request.auth.user.id, action: 'FORCE_LOGOUT', entityType: 'User', entityId: user.id, request });
     return { ok: true };
   });
@@ -331,19 +354,23 @@ export async function registerUserRoutes(app, opts={}) {
   });
 
   app.delete(`${opts.prefix}/:id`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
-    const existing = await prisma.user.findUnique({
-      where: { id: request.params.id },
-      include: userInclude()
-    });
-    if (!existing) throw notFound('User not found');
-    if (existing.id === request.auth.user.id) throw badRequest('You cannot remove your own signed-in account.');
-    await assertStaffAccountCanBeRestricted(existing, request.auth.user.id, 'DELETED');
-
-    await prisma.exam.updateMany({
-      where: { createdById: existing.id },
-      data: { createdById: request.auth.user.id }
-    });
-    await prisma.user.delete({ where: { id: existing.id } });
+    const actor = request.auth.user;
+    const existing = await prisma.$transaction(async tx => {
+      const target = await tx.user.findUnique({ where: { id: request.params.id } });
+      if (!target) throw notFound('User not found');
+      assertCanManageAccount(actor, target);
+      if (target.role === 'TEACHER' && actor.role !== 'SUPER_ADMIN') {
+        const creator = await tx.auditLog.findFirst({
+          where: { entityType: 'User', entityId: target.id, action: { in: ['USER_CREATED', 'TEACHER_APPROVED'] } },
+          orderBy: { createdAt: 'asc' }, select: { actorId: true }
+        });
+        if (creator?.actorId !== actor.id) throw forbidden('Only the staff member who created or approved this teacher can remove them.');
+      }
+      await assertStaffAccountCanBeRestricted(tx, target, actor.id, 'DELETED');
+      await tx.exam.updateMany({ where: { createdById: target.id }, data: { createdById: actor.id } });
+      await tx.user.delete({ where: { id: target.id, role: target.role } });
+      return target;
+    }, { isolationLevel: 'Serializable' });
     await audit({
       actorId: request.auth.user.id,
       action: 'USER_DELETED',
@@ -364,7 +391,8 @@ export async function registerUserRoutes(app, opts={}) {
       try {
         created.push(userShape(await createManagedUser(row, request.auth.user.id, request)));
       } catch (error) {
-        errors.push({ index, email: row.email, message: error.message });
+        if (!(error instanceof AppError)) request.log.error({ index, code: error.code || 'USER_IMPORT_FAILED' }, 'User import row failed');
+        errors.push({ index, email: row.email, message: error instanceof AppError ? error.message : 'Could not import this user.' });
       }
     }
     return { created, errors };

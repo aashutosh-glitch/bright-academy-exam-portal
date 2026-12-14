@@ -5,8 +5,10 @@ import { prisma } from '../db/prisma.js';
 import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { badRequest, forbidden, notFound } from '../utils/errors.js';
-import { autoSubmitExpiredAttempts, finalizeAttempt, isActiveAttempt, isTerminalAttempt } from '../services/attemptService.js';
+import { assertAttemptEnrollment, enrollmentRevoked, autoSubmitExpiredAttempts, finalizeAttempt, finalizeAttemptInTransaction, isActiveAttempt, isTerminalAttempt } from '../exam/attemptService.js';
+import { sha256 } from '../utils/security.js';
 import { assertTeacherOwnsExam } from '../utils/examAccess.js';
+import { loadProctorPresence, recordProctorPresence } from '../services/proctorPresence.js';
 
 const eventSchema = z.object({
   type: z.string().min(2).max(80),
@@ -20,11 +22,13 @@ const heartbeatSchema = z.object({
   metadata: z.record(z.any()).optional()
 });
 
-function proctorAttemptShape(attempt) {
+function proctorAttemptShape(attempt, presence) {
   const metadata = attempt.proctorEvents[0]?.metadata || {};
-  const answered = attempt.answers.filter(answer => answer.selected.length > 0).length;
+  const answered = attempt._count.answers;
   const total = attempt.exam._count.questions;
   const now = Date.now();
+  const storedActivity = attempt.lastHeartbeatAt || attempt.updatedAt;
+  const presenceIsNewer = presence && Date.parse(presence.at) >= storedActivity.getTime();
   return {
     key: `${attempt.examId}:${attempt.userId}`,
     attemptId: attempt.id,
@@ -35,12 +39,12 @@ function proctorAttemptShape(attempt) {
     studentName: attempt.user.name,
     studentEmail: attempt.user.email,
     startedAt: attempt.startedAt,
-    lastSeen: attempt.lastHeartbeatAt || attempt.updatedAt,
+    lastSeen: presenceIsNewer ? presence.at : storedActivity,
     status: attempt.status,
     answered,
     total,
     progress: total ? Math.round((answered / total) * 100) : 0,
-    currentQuestion: metadata.currentQuestion || 1,
+    currentQuestion: (presenceIsNewer && presence.currentQuestion) || metadata.currentQuestion || 1,
     timeLeftMs: attempt.exam.timerEnabled ? Math.max(0, attempt.serverEndAt.getTime() - now) : null,
     violations: attempt.violationCount,
     events: attempt.proctorEvents.map(event => ({
@@ -66,17 +70,6 @@ function assertMetadataSize(metadata, label='metadata') {
   }
 }
 
-function clampViolationLimit(value) {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) return 3;
-  return Math.min(20, Math.max(1, Math.trunc(parsed)));
-}
-
-async function loadMaxViolationLimit() {
-  const row = await prisma.brandSetting.findUnique({ where: { id: 'default' } });
-  return clampViolationLimit(row?.settings?.proctor?.maxViolations);
-}
-
 async function loadActiveAttempts(where={}) {
   return prisma.examAttempt.findMany({
     where: {
@@ -86,7 +79,7 @@ async function loadActiveAttempts(where={}) {
     include: {
       exam: { select: { id: true, title: true, subjectName: true, timerEnabled: true, _count: { select: { questions: true } } } },
       user: { select: { id: true, name: true, email: true } },
-      answers: { select: { selected: true } },
+      _count: { select: { answers: { where: { selected: { isEmpty: false } } } } },
       proctorEvents: {
         select: { id: true, type: true, reason: true, severity: true, createdAt: true, metadata: true },
         orderBy: { createdAt: 'desc' },
@@ -107,9 +100,10 @@ export async function registerProctorRoutes(app, opts={}) {
     assertMetadataSize(body.metadata, 'Heartbeat metadata');
     const attempt = await prisma.examAttempt.findUnique({
       where: { id: request.params.attemptId },
-      include: { exam: { select: { timerEnabled: true, createdById: true } } }
+      include: { exam: { select: { timerEnabled: true, createdById: true, groupId: true } } }
     });
     if (!attempt || attempt.userId !== request.auth.user.id) throw notFound('Attempt not found');
+    await assertAttemptEnrollment(attempt);
     if (!isActiveAttempt(attempt.status)) throw forbidden('Attempt is not active');
     const now = new Date();
     if (attempt.exam.timerEnabled && attempt.serverEndAt <= now) {
@@ -117,17 +111,14 @@ export async function registerProctorRoutes(app, opts={}) {
       throw forbidden('Attempt time has expired and was auto-submitted');
     }
 
-    const updated = await prisma.examAttempt.update({
-      where: { id: attempt.id },
-      data: { lastHeartbeatAt: now }
-    });
+    await recordProctorPresence(attempt.id, now, body.metadata);
 
     await publishProctorEvent(app, attempt.exam.createdById, {
       event: 'proctor:heartbeat',
-      data: { attemptId: attempt.id, status: body.status, metadata: body.metadata, at: updated.lastHeartbeatAt }
+      data: { attemptId: attempt.id, status: body.status, metadata: body.metadata, at: now }
     });
 
-    return { ok: true, lastHeartbeatAt: updated.lastHeartbeatAt };
+    return { ok: true, lastHeartbeatAt: now };
   });
 
   app.post(`${opts.prefix}/attempts/:attemptId/proctor-events`, { preHandler: requireAuth, config: { rateLimit: eventRateLimit } }, async (request) => {
@@ -136,10 +127,25 @@ export async function registerProctorRoutes(app, opts={}) {
     assertMetadataSize(body.metadata, 'Proctor event metadata');
     const attempt = await prisma.examAttempt.findUnique({
       where: { id: request.params.attemptId },
-      include: { exam: { select: { timerEnabled: true, createdById: true } } }
+      include: { exam: { select: { timerEnabled: true, createdById: true, groupId: true } } }
     });
     if (!attempt || attempt.userId !== request.auth.user.id) throw notFound('Attempt not found');
+    await assertAttemptEnrollment(attempt);
     const reviewEvent = isReviewEvent(body.type);
+    const eventToken = body.metadata?.clientEventId;
+    const eventId = typeof eventToken === 'string' && /^[a-f0-9-]{36}$/i.test(eventToken)
+      ? sha256(`${attempt.id}:${eventToken}`) : undefined;
+    async function readReplay() {
+      if (!eventId) return null;
+      const event = await prisma.proctorEvent.findUnique({
+        where: { id: eventId }, include: { attempt: { select: { status: true } } }
+      });
+      if (!event || event.attemptId !== attempt.id) return null;
+      const { attempt: current, ...stored } = event;
+      return { event: stored, autoSubmitted: current.status === 'AUTO_SUBMITTED' };
+    }
+    const replay = await readReplay();
+    if (replay) return replay;
     if (!isActiveAttempt(attempt.status) && !(reviewEvent && isTerminalAttempt(attempt.status))) {
       throw forbidden('Attempt is not active');
     }
@@ -149,40 +155,53 @@ export async function registerProctorRoutes(app, opts={}) {
       throw forbidden('Attempt time has expired and was auto-submitted');
     }
 
-    const event = await prisma.proctorEvent.create({
-      data: {
-        attemptId: attempt.id,
-        type: body.type,
-        reason: body.reason,
-        severity: body.severity,
-        metadata: body.metadata
-      }
-    });
     const violationIncrement = body.severity === 'INFO' || reviewEvent ? 0 : 1;
-    const updatedAttempt = await prisma.examAttempt.update({
-      where: { id: attempt.id },
-      data: {
-        violationCount: { increment: violationIncrement },
-        lastHeartbeatAt: now
+    const result = await prisma.$transaction(async tx => {
+      const claimed = await tx.examAttempt.updateMany({
+        where: {
+          id: attempt.id,
+          status: { in: reviewEvent ? ['STARTED', 'IN_PROGRESS', 'SUBMITTED', 'AUTO_SUBMITTED', 'EXPIRED'] : ['STARTED', 'IN_PROGRESS'] },
+          ...(!reviewEvent && attempt.exam.timerEnabled ? { serverEndAt: { gt: new Date() } } : {})
+        },
+        data: { violationCount: { increment: violationIncrement }, lastHeartbeatAt: now }
+      });
+      if (!claimed.count) {
+        const current = await tx.examAttempt.findUnique({ where: { id: attempt.id }, select: { status: true } });
+        if (current?.status === 'VOIDED') throw enrollmentRevoked();
+        throw forbidden('Attempt is not active');
       }
+      const event = await tx.proctorEvent.create({
+        data: { id: eventId, attemptId: attempt.id, ...body }
+      });
+      if (violationIncrement) {
+        const current = await tx.examAttempt.findUnique({
+          where: { id: attempt.id }, select: { violationCount: true }
+        });
+        if (current.violationCount >= env.proctorMaxViolations) {
+          const finalized = await finalizeAttemptInTransaction(tx, attempt.id, 'AUTO_SUBMITTED', now);
+          return { event, autoSubmitted: finalized.status === 'AUTO_SUBMITTED', revoked: finalized.status === 'VOIDED' };
+        }
+      }
+      return { event, autoSubmitted: false };
+    }).catch(async error => {
+      if (!['P2002', 'FORBIDDEN'].includes(error.code)) throw error;
+      const duplicate = await readReplay();
+      if (!duplicate) throw error;
+      return { ...duplicate, replayed: true };
     });
-    let autoSubmitted = false;
-    if (violationIncrement > 0 && isActiveAttempt(updatedAttempt.status)) {
-      const maxViolations = await loadMaxViolationLimit();
-      if (updatedAttempt.violationCount >= maxViolations) {
-        await finalizeAttempt(attempt.id, 'AUTO_SUBMITTED', now);
-        autoSubmitted = true;
-      }
+    if (result.revoked) throw enrollmentRevoked();
+    if (!result.replayed) {
+      await publishProctorEvent(app, attempt.exam.createdById, { event: 'proctor:event', data: result.event });
     }
-    await publishProctorEvent(app, attempt.exam.createdById, { event: 'proctor:event', data: event });
-    return { event, autoSubmitted };
+    return { event: result.event, autoSubmitted: result.autoSubmitted };
   });
 
   app.get(`${opts.prefix}/proctor-feed`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
     const where = ['ADMIN', 'SUPER_ADMIN'].includes(request.auth.user.role) ? {} : { exam: { is: { createdById: request.auth.user.id } } };
     await autoSubmitExpiredAttempts(where);
     const attempts = await loadActiveAttempts(where);
-    return { attempts: attempts.map(proctorAttemptShape) };
+    const presence = await loadProctorPresence(attempts, request.log);
+    return { attempts: attempts.map((attempt, index) => proctorAttemptShape(attempt, presence[index])) };
   });
 
   app.get(`${opts.prefix}/exams/:examId/proctor-feed`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
@@ -190,6 +209,7 @@ export async function registerProctorRoutes(app, opts={}) {
     assertTeacherOwnsExam(request.auth.user, exam);
     await autoSubmitExpiredAttempts({ examId: request.params.examId });
     const attempts = await loadActiveAttempts({ examId: request.params.examId });
-    return { attempts: attempts.map(proctorAttemptShape) };
+    const presence = await loadProctorPresence(attempts, request.log);
+    return { attempts: attempts.map((attempt, index) => proctorAttemptShape(attempt, presence[index])) };
   });
 }

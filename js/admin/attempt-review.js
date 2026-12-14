@@ -106,24 +106,52 @@ async function openAttemptReview(examId, attemptId) {
 
   document.getElementById('attemptReviewBody').innerHTML = `
     <div class="attempt-review-summary">
-      <div class="profile-field"><span>Student</span><strong>${escapeHTML(attempt.studentName || attempt.userId || 'Student')}</strong></div>
       <div class="profile-field"><span>Score</span><strong>${gradeEarnedMarks(score, reviewExam)}/${gradeTotalMarks(reviewExam)} (${score.toFixed(1)}%)</strong></div>
       <div class="profile-field"><span>Pass mark</span><strong>${Number(reviewExam.passMarks || 40)}/${gradeTotalMarks(reviewExam)}</strong></div>
       <div class="profile-field"><span>Violations</span><strong>${attempt.violations || 0}</strong></div>
       <div class="profile-field"><span>Status</span><strong>${escapeHTML(attempt.status || 'submitted')}</strong></div>
     </div>
-    <div class="attempt-hash-box">Hash: ${escapeHTML(attempt.hash || '—')}</div>
+    <details class="attempt-hash-box">
+      <summary>Submission details</summary>
+      ${attempt.hash ? `<div class="attempt-hash-content">
+        <label for="attemptSubmissionHash">Submission hash</label>
+        <input class="input-field" id="attemptSubmissionHash" value="${escapeAttr(attempt.hash)}" readonly>
+        <button class="btn btn-outline btn-sm" type="button" onclick="copyAttemptSubmissionHash()">Copy</button>
+      </div>` : '<p>No submission hash available.</p>'}
+    </details>
     <div class="attempt-review-section"><div class="section-title">Answer sheet</div>${questionHTML || '<p class="empty-events-note">No questions found for this exam.</p>'}</div>
     <div class="attempt-review-section-spaced"><div class="section-title">Proctor events</div><div class="proctor-events-box">${eventsHTML}</div></div>
   `;
   document.getElementById('attemptReviewModal').style.display = 'flex';
+  document.getElementById('attemptReviewBody').scrollTop = 0;
+}
+
+async function copyAttemptSubmissionHash() {
+  const field = document.getElementById('attemptSubmissionHash');
+  if (!field?.value) return;
+  try {
+    await navigator.clipboard.writeText(field.value);
+    showToast('Submission hash copied.', 'success');
+  } catch {
+    field.focus();
+    field.select();
+    showToast('Copy the selected submission hash.', 'info');
+  }
 }
 
 function adminReviewVideoHTML(value) {
+  const drive = driveReviewVideoHTML(value);
+  if (drive) return drive;
   if (/^data:video\/(mp4|webm|ogg);base64,/i.test(value)) {
     return `<video class="answer-video-player" controls src="${escapeHTML(value)}"></video>`;
   }
+  if (!/^https?:\/\//i.test(value)) return '';
   return `<a class="answer-video-link" href="${escapeHTML(value)}" target="_blank" rel="noopener">Open video explanation</a>`;
+}
+
+function closeAttemptReview() {
+  document.getElementById('attemptReviewBody').innerHTML = '';
+  closeModal('attemptReviewModal');
 }
 
 function questionContentTablesHTML(question={}, answers=[]) {

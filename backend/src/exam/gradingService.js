@@ -28,7 +28,7 @@ export function gradeAttempt(exam, answers) {
       if (!rows.length) continue;
       const perRow = question.points / rows.length;
       for (const key of correct) {
-        if (selectedSet.has(key)) earned += perRow;
+        if (selectedSet.has(key)) earned += rows.find(row => row.id === key.split(':')[0])?.points ?? perRow;
       }
       continue;
     }

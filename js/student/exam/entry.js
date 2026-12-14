@@ -1,15 +1,15 @@
 async function startExam(examId) {
   try {
     const data = getSharedData() || {};
-    activeExam = (data.exams || []).find(e => e.id === examId);
-    if (!activeExam) { showToast('This exam could not be loaded. Refresh the page and try again.', 'error'); return; }
+    examState.exam = (data.exams || []).find(e => e.id === examId);
+    if (!examState.exam) { showToast('This exam could not be loaded. Refresh the page and try again.', 'error'); return; }
     if (data.submissions?.[examId]?.[session.userId]) {
       showToast('You have already submitted this exam.', 'warning'); return;
     }
     if (!data.activeAttempts?.[examId]) {
       pendingExamId = examId;
       showPreExamPage(0);
-      document.getElementById('preExamModal').style.display = 'flex';
+      document.getElementById('preExamModal').classList.remove('is-hidden');
       return;
     }
     await startExamAttempt(examId);
@@ -43,7 +43,7 @@ function showPreExamPage(index) {
   const isReady = index === preExamPages.length;
   document.getElementById('preExamStep').textContent = isReady ? 'Ready to begin' : `Instructions ${index + 1} of ${preExamPages.length}`;
   document.getElementById('preExamTitle').textContent = isReady ? 'Start Exam' : page.title;
-  document.getElementById('preExamExamTitle').textContent = activeExam.title;
+  document.getElementById('preExamExamTitle').textContent = examState.exam.title;
   document.querySelector('.pre-exam-main').classList.toggle('is-ready', isReady);
   document.querySelector('.pre-exam-main').classList.toggle('is-instructions', !isReady);
   document.querySelector('.pre-exam-intro > p').textContent = isReady
@@ -51,7 +51,7 @@ function showPreExamPage(index) {
     : 'Please read these instructions before starting. Select Next to continue.';
   document.getElementById('preExamContent').innerHTML = isReady ? '' : page.content;
   document.getElementById('preExamReady').classList.toggle('is-hidden', !isReady);
-  document.getElementById('preExamReadyExamTitle').textContent = activeExam.title;
+  document.getElementById('preExamReadyExamTitle').textContent = examState.exam.title;
   document.getElementById('preExamBack').disabled = index === 0;
   document.getElementById('preExamBack').classList.remove('is-hidden');
   document.getElementById('preExamBack').classList.toggle('is-first-page', index === 0);
@@ -63,7 +63,7 @@ function showPreExamPage(index) {
   document.getElementById('preExamStart').onclick = () => {
     const examId = pendingExamId;
     pendingExamId = null;
-    document.getElementById('preExamModal').style.display = 'none';
+    document.getElementById('preExamModal').classList.add('is-hidden');
     startExamAttempt(examId);
   };
   document.getElementById('preExamBack').onclick = () => showPreExamPage(index - 1);
@@ -71,26 +71,28 @@ function showPreExamPage(index) {
 
 async function startExamAttempt(examId) {
   const data = getSharedData() || {};
-  activeExam = (data.exams || []).find(e => e.id === examId);
-  if (!activeExam) { showToast('This exam could not be loaded. Refresh the page and try again.', 'error'); return; }
-  scenarioGroupIndex = 0;
-  currentQ = 0; answers = {}; violations = 0; activeAttempt = null; flaggedQuestions = new Set();
+  examState.exam = (data.exams || []).find(e => e.id === examId);
+  if (!examState.exam) { showToast('This exam could not be loaded. Refresh the page and try again.', 'error'); return; }
+  examState.scenarioGroupIndex = 0;
+  examState.renderedCase = null;
+  examState.questionIndex = 0;
+  examState.answers = {};
+  examState.violations = 0;
+  examState.attempt = null;
+  examState.flagged = new Set();
 
-  if (!await window.BrightAPI.isReady()) {
-    showToast('Connect to the exam server to start.', 'error');
-    return;
-  }
   try {
     const result = await window.BrightAPI.startAttempt(examId);
-    activeExam = {
-      ...activeExam,
+    examState.clock = result.clock;
+    examState.exam = {
+      ...examState.exam,
       ...result.exam,
-      reviewEnabled: result.exam.reviewEnabled !== undefined ? result.exam.reviewEnabled : activeExam.reviewEnabled,
+      reviewEnabled: result.exam.reviewEnabled !== undefined ? result.exam.reviewEnabled : examState.exam.reviewEnabled,
       timerEnabled: result.exam.timerEnabled !== false
     };
-    activeAttempt = result.attempt;
-    answers = activeAttempt.answers || {};
-    lastSavedAnswers = JSON.stringify(answers);
+    examState.attempt = result.attempt;
+    examState.answers = examState.attempt.answers || {};
+    rememberSavedAnswers();
     setSubmitBusy(false);
   } catch(e) {
     if (e.status === 403 && /submitted/i.test(e.message)) {
@@ -101,9 +103,9 @@ async function startExamAttempt(examId) {
     return;
   }
 
-  document.getElementById('examModal').style.display = 'flex';
-  document.getElementById('examRunnerTitle').textContent = activeExam.title;
-  document.getElementById('examRunnerSubject').textContent = activeExam.subject;
+  document.getElementById('examModal').classList.remove('is-hidden');
+  document.getElementById('examRunnerTitle').textContent = examState.exam.title;
+  document.getElementById('examRunnerSubject').textContent = examState.exam.subject;
   updateViolationUI();
   renderQuestionNav();
   renderQuestion();

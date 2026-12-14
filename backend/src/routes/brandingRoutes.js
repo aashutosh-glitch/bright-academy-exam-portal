@@ -1,8 +1,8 @@
 import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
-import { requireTeacherOrAdmin } from '../middleware/auth.js';
-import { validate } from '../utils/validation.js';
+import { requireSuperAdmin } from '../middleware/auth.js';
+import { validate, verifyRasterImage } from '../utils/validation.js';
 import { audit } from '../utils/audit.js';
 
 export const defaultBrandSettings = {
@@ -58,14 +58,15 @@ export const defaultBrandSettings = {
     ]
   },
   proctor: {
-    maxViolations: 3
+    maxViolations: env.proctorMaxViolations
   }
 };
 
 const colorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
 const imageSchema = z.string()
   .max(env.maxImageDataBytes)
-  .refine(value => !value || /^data:image\/(png|jpe?g|webp|svg\+xml);base64,/i.test(value), 'Logo must be PNG, JPG, WEBP, or SVG');
+  .refine(value => !value || /^data:image\/(png|jpe?g|webp|svg\+xml);base64,[A-Za-z0-9+/]+={0,2}$/i.test(value),
+    'Logo must be a base64 PNG, JPG, WEBP, or SVG image');
 
 const brandSchema = z.object({
   instituteName: z.string().min(2).max(120),
@@ -145,7 +146,7 @@ function mergeBrandSettings(settings={}) {
     ...settings,
     theme: { ...defaultBrandSettings.theme, ...(settings.theme || {}) },
     design: { ...defaultBrandSettings.design, ...(settings.design || {}) },
-    proctor: { ...defaultBrandSettings.proctor, ...(settings.proctor || {}) },
+    proctor: defaultBrandSettings.proctor,
     login: {
       ...defaultBrandSettings.login,
       ...(settings.login || {}),
@@ -168,6 +169,7 @@ function mergeBrandSettingsUpdate(current={}, incoming={}) {
 async function loadBrandSettings() {
   const row = await prisma.brandSetting.findUnique({ where: { id: 'default' } });
   const settings = mergeBrandSettings(row?.settings || {});
+  if (!imageSchema.safeParse(settings.logoData).success) settings.logoData = '';
   if (!brandSchema.shape.login.shape.footerLinkUrl.safeParse(settings.login.footerLinkUrl).success) {
     settings.login.footerLinkUrl = '';
   }
@@ -179,9 +181,10 @@ export async function registerBrandingRoutes(app, opts={}) {
 
   app.get(opts.prefix, async () => ({ branding: await loadBrandSettings() }));
 
-  app.patch(opts.prefix, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: brandingWriteRateLimit } }, async (request) => {
+  app.patch(opts.prefix, { preHandler: requireSuperAdmin(), config: { rateLimit: brandingWriteRateLimit } }, async (request) => {
     const current = await loadBrandSettings();
     const body = validate(brandSchema, mergeBrandSettingsUpdate(current, request.body || {}));
+    if (body.logoData !== current.logoData) await verifyRasterImage(body.logoData);
     // Merge only validated presentation keys, preserving concurrently stored integration settings.
     await prisma.$executeRaw`
       INSERT INTO "BrandSetting" (id, settings, "updatedById", "updatedAt")

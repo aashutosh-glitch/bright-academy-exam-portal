@@ -1,11 +1,10 @@
 // Bright Academy — Student Portal
 
 // ===================== BACKEND CACHE =====================
-function getSharedData() {
-  try { return JSON.parse(sessionStorage.getItem('ba_shared_data') || 'null'); } catch(e) { return null; }
-}
+let studentData = null;
+function getSharedData() { return studentData; }
 function saveSharedData(data) {
-  sessionStorage.setItem('ba_shared_data', JSON.stringify(data));
+  studentData = data;
 }
 
 function initSharedData() {
@@ -19,7 +18,7 @@ let studentProfileSyncInterval = null;
 const STUDENT_THEME_KEY = 'ba_student_theme_mode';
 
 function studentThemePreference() {
-  const value = localStorage.getItem(STUDENT_THEME_KEY);
+  const value = readBrowserStorage('localStorage', STUDENT_THEME_KEY);
   return value === 'dark' || value === 'light' ? value : '';
 }
 
@@ -64,7 +63,7 @@ function applyStudentThemePreference() {
 function toggleStudentThemeMode() {
   const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
   const next = current === 'dark' ? 'light' : 'dark';
-  localStorage.setItem(STUDENT_THEME_KEY, next);
+  writeBrowserStorage('localStorage', STUDENT_THEME_KEY, next);
   setStudentThemeMode(next);
 }
 
@@ -85,6 +84,7 @@ document.addEventListener('branding:ready', applyStudentThemePreference);
 
 document.addEventListener('DOMContentLoaded', async () => {
   try {
+    removeBrowserStorage('sessionStorage', 'ba_shared_data');
     applyStudentThemePreference();
     const auth = await window.BrightAPI.me();
     session = auth.user;
@@ -117,10 +117,16 @@ function renderStudentPortal() {
 }
 
 async function logout() {
-  window.BrightAPI.logout().catch(()=>{});
+  try {
+    await window.BrightAPI.logout();
+  } catch {
+    showToast('Could not sign out. Please retry.', 'error');
+    return;
+  }
   if (studentProfileSyncInterval) clearInterval(studentProfileSyncInterval);
-  sessionStorage.removeItem('ces_session');
-  sessionStorage.removeItem('ba_shared_data');
+  studentData = null;
+  removeBrowserStorage('sessionStorage', 'ces_session');
+  removeBrowserStorage('sessionStorage', 'ba_shared_data');
   window.location.href = 'index.html?v=20260627&logout=1';
 }
 

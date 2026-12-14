@@ -1,12 +1,14 @@
+import { invalidateStudentPaper } from '../exam/studentPaper.js';
 import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { requireTeacherOrAdmin } from '../middleware/auth.js';
-import { validate } from '../utils/validation.js';
+import { isRasterImageDataUrl, validate, verifyRasterImage } from '../utils/validation.js';
 import { badRequest, notFound } from '../utils/errors.js';
-import { studentQuestionShape } from '../utils/studentQuestionShape.js';
+import { studentQuestionShape } from '../exam/studentQuestionShape.js';
 import { audit } from '../utils/audit.js';
 import { assertTeacherOwnsExam } from '../utils/examAccess.js';
+import { driveVideoPreview } from '../utils/driveVideo.js';
 
 const questionSchema = z.object({
   type: z.enum(['SINGLE', 'MULTI', 'WRITTEN', 'TRUE_FALSE', 'NUMERIC', 'MATRIX', 'SCENARIO', 'TABLE']).default('SINGLE'),
@@ -16,25 +18,37 @@ const questionSchema = z.object({
   correctKeys: z.array(z.string().min(1).max(160)).default([]),
   remark: z.string().max(4000).optional().nullable(),
   remarkImageData: imageDataSchema().optional().nullable(),
-  remarkVideoUrl: videoDataSchema().optional().nullable().or(z.literal('')),
+  remarkVideoUrl: z.string().trim().transform((value, ctx) => {
+    if (!value) return '';
+    const preview = driveVideoPreview(value);
+    if (preview) return preview;
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Enter a valid HTTPS Google Drive video file link.' });
+    return z.NEVER;
+  }).nullable().optional(),
   points: z.number().min(0.01).max(100).default(1),
   sortOrder: z.number().int().min(0).default(0)
 });
 
 function imageDataSchema() {
   return z.string()
-    .max(env.maxImageDataBytes, 'Image is too large after compression')
-    .refine(value => !value || /^data:image\/(png|jpe?g|webp);base64,/i.test(value), 'Image must be PNG, JPG, JPEG, or WEBP');
+    .max(env.maxImageDataBytes, 'Image is too large after encoding. Choose a smaller image.')
+    .refine(value => !value || isRasterImageDataUrl(value), 'Image must be PNG, JPG, JPEG, or WEBP');
 }
 
-function videoDataSchema() {
-  return z.string()
-    .max(env.maxVideoDataBytes, 'Video is too large')
-    .refine(value => !value || /^data:video\/(mp4|webm|ogg);base64,/i.test(value), 'Video must be MP4, WEBM, or OGG');
+async function verifyQuestionImages(question, existing = {}) {
+  for (const [value, previous] of [
+    [question.imageData, existing.imageData],
+    [question.remarkImageData, existing.remarkImageData],
+    [question.options?.__caseImage, existing.options?.__caseImage]
+  ]) {
+    if (value !== previous) await verifyRasterImage(value);
+  }
 }
 
 function validateCorrectKeys(body) {
-  if (body.type !== 'TABLE') {
+  const weightedMatrix = body.type === 'MATRIX' && Array.isArray(body.options?.rows) &&
+    body.options.rows.some(row => row && Object.hasOwn(row, 'points'));
+  if (body.type !== 'TABLE' && !weightedMatrix) {
     if (body.options?.__caseId && Number(body.points.toFixed(2)) !== body.points) throw badRequest('Case task marks support up to two decimal places');
     if (!body.options?.__caseId && !Number.isInteger(body.points)) throw badRequest('Question marks must be a whole number from 1 to 100');
   }
@@ -111,14 +125,22 @@ function validateCorrectKeys(body) {
     rows.forEach((row, index) => {
       if (!row?.id || !String(row.text || '').trim()) throw badRequest(`Matrix row ${index + 1} is incomplete`);
     });
+    if (weightedMatrix) {
+      if (rows.some(({ points }) => !Number.isFinite(points) || points < 0 || points > 100 || Number(points.toFixed(2)) !== points)) {
+        throw badRequest('Every matrix row needs valid marks with up to two decimal places');
+      }
+      body.points = Number(rows.reduce((sum, row) => sum + row.points, 0).toFixed(2));
+      if (body.points < 0.01 || body.points > 100) throw badRequest('Matrix total marks must be from 0.01 to 100');
+    }
     columns.forEach((column, index) => {
       if (!column?.id || !String(column.label || '').trim()) throw badRequest(`Matrix column ${index + 1} is incomplete`);
     });
-    const validAnswers = new Set();
-    rows.forEach(row => columns.forEach(column => validAnswers.add(`${row.id}:${column.id}`)));
+    const validAnswers = new Map();
+    rows.forEach(row => columns.forEach(column => validAnswers.set(`${row.id}:${column.id}`, row.id)));
     if (body.correctKeys.length !== rows.length) throw badRequest('Matrix questions need one correct answer per row');
     const invalid = body.correctKeys.filter(key => !validAnswers.has(key));
     if (invalid.length) throw badRequest(`Matrix correct answer is invalid: ${invalid.join(', ')}`);
+    if (new Set(body.correctKeys.map(key => validAnswers.get(key))).size !== rows.length) throw badRequest('Matrix questions need one correct answer per row');
     return;
   }
 
@@ -260,6 +282,7 @@ export async function registerQuestionRoutes(app, opts={}) {
     for (const question of questions) {
       validateQuestionPrompt(question);
       validateCorrectKeys(question);
+      await verifyQuestionImages(question);
     }
 
     const saved = await prisma.$transaction(async tx => {
@@ -297,6 +320,7 @@ export async function registerQuestionRoutes(app, opts={}) {
       return savedTasks;
     }, { isolationLevel: 'Serializable' });
 
+    invalidateStudentPaper(examId);
     await audit({ actorId: request.auth.user.id, action: taskIds ? 'QUESTION_CASE_UPDATED' : 'QUESTION_CASE_CREATED', entityType: 'Exam', entityId: examId, request, after: { caseId, taskCount: saved.length } });
     return { questions: saved };
   });
@@ -325,6 +349,7 @@ export async function registerQuestionRoutes(app, opts={}) {
         });
       }
     }, { isolationLevel: 'Serializable' });
+    invalidateStudentPaper(examId);
     await audit({ actorId: request.auth.user.id, action: 'QUESTION_SECTIONS_UPDATED', entityType: 'Exam', entityId: examId, request, after: { questionId } });
     return { ok: true };
   });
@@ -333,6 +358,7 @@ export async function registerQuestionRoutes(app, opts={}) {
     const { authorSection, ...body } = validate(questionSchema.extend({ authorSection: z.enum(['A', 'B']).optional() }), request.body);
     validateQuestionPrompt(body);
     validateCorrectKeys(body);
+    await verifyQuestionImages(body);
     const exam = await prisma.exam.findUnique({ where: { id: request.params.examId } });
     assertTeacherOwnsExam(request.auth.user, exam);
 
@@ -364,6 +390,7 @@ export async function registerQuestionRoutes(app, opts={}) {
     const result = authorSection ? await prisma.$transaction(create, { isolationLevel: 'Serializable' }) : await create(prisma);
     if (result.duplicateSuppressed) return result;
     const { question } = result;
+    invalidateStudentPaper(exam.id);
     await audit({ actorId: request.auth.user.id, action: 'QUESTION_CREATED', entityType: 'Question', entityId: question.id, request, after: question });
     return { question };
   });
@@ -379,12 +406,15 @@ export async function registerQuestionRoutes(app, opts={}) {
     const merged = { ...existing, ...body };
     validateQuestionPrompt(merged);
     validateCorrectKeys(merged);
+    await verifyQuestionImages(merged, existing);
+    if (merged.type === 'MATRIX') body.points = merged.points;
     if (merged.type === 'TABLE') {
       body.points = merged.points;
       body.options = merged.options;
       body.correctKeys = merged.correctKeys;
     }
     const question = await prisma.question.update({ where: { id: request.params.id }, data: body });
+    invalidateStudentPaper(existing.examId);
     await audit({ actorId: request.auth.user.id, action: 'QUESTION_UPDATED', entityType: 'Question', entityId: question.id, request, before: existing, after: question });
     return { question };
   });
@@ -400,6 +430,7 @@ export async function registerQuestionRoutes(app, opts={}) {
       where: { examId: existing.examId, id: { not: existing.id }, options: { path: ['__caseId'], equals: existing.options.__caseId } }
     })) throw badRequest('Remove the other tasks before deleting the case background');
     await prisma.question.delete({ where: { id: request.params.id } });
+    invalidateStudentPaper(existing.examId);
     await audit({ actorId: request.auth.user.id, action: 'QUESTION_DELETED', entityType: 'Question', entityId: existing.id, severity: 'WARNING', request, before: existing });
     return { ok: true };
   });

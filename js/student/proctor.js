@@ -1,3 +1,9 @@
+let proctorHeartbeatInterval = null;
+let proctorActive = false;
+let proctorAccessSocket = null;
+let blurTimer = null;
+let lastVisibilityAt = 0;
+
 // ===================== PROCTOR =====================
 let proctorMode = 'exam';
 let reviewProctorAttemptId = '';
@@ -14,20 +20,37 @@ let maxAllowedViolations = 3;
 function initProctor() {
   proctorMode = 'exam';
   proctorActive = true;
+  watchExamEnrollment();
   loadStudentProctorSettings();
-  updateProctorSession('started');
-  sendProctorHeartbeat('started', true);
+  updateProctorSession();
   attachProctorGuards();
   patchScreenCaptureApi();
-  proctorHeartbeatInterval = setInterval(() => updateProctorSession(), 2500);
 }
-function stopProctor(status='ended') {
+function watchExamEnrollment() {
+  if (!examState.exam?.groupId || !examState.attempt || typeof WebSocket !== 'function') return;
+  const { id: attemptId } = examState.attempt;
+  const groupId = examState.exam.groupId;
+  try {
+    const endpoint = new URL('/ws/proctor', BA_API_BASE);
+    endpoint.protocol = endpoint.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(endpoint);
+    proctorAccessSocket = socket;
+    socket.addEventListener('message', event => {
+      const message = JSON.parse(event.data);
+      if (message.event === 'enrollment:revoked' && message.groupId === groupId) markExamAccessRevoked(attemptId);
+    });
+  } catch {
+    // HTTP heartbeats still enforce enrollment and update the runner.
+  }
+}
+function stopProctor() {
   proctorActive = false;
-  clearInterval(proctorHeartbeatInterval);
+  proctorAccessSocket?.close();
+  proctorAccessSocket = null;
+  clearTimeout(proctorHeartbeatInterval);
+  proctorHeartbeatInterval = null;
   detachProctorGuards();
   hidePrivacyShield();
-  updateProctorSession(status);
-  sendProctorHeartbeat(status, true);
 }
 
 function initReviewProctor(attemptId, exam) {
@@ -198,10 +221,15 @@ function handleAfterPrint() {
 function handleBeforeUnload() {
   if (proctorActive) updateProctorSession('navigation_attempt');
 }
-function updateProctorSession(status) {
-  if (proctorMode === 'review') return;
-  if (!activeExam) return;
-  sendProctorHeartbeat(status);
+function updateProctorSession() {
+  if (!proctorActive || proctorMode === 'review' || !examState.attempt || proctorHeartbeatInterval !== null) return;
+  const timer = setTimeout(async () => {
+    await sendProctorHeartbeat();
+    if (proctorHeartbeatInterval !== timer) return;
+    proctorHeartbeatInterval = null;
+    updateProctorSession();
+  }, 15000 + (Math.random() - 0.5) * 6000);
+  proctorHeartbeatInterval = timer;
 }
 
 function proctorMetadata(status) {
@@ -218,43 +246,35 @@ function proctorMetadata(status) {
       userAgent: navigator.userAgent
     };
   }
-  if (!activeExam) return {};
-  const answered = Object.keys(answers).filter(k => {
-    const a = answers[k]; return Array.isArray(a) ? a.length > 0 : !!a;
-  }).length;
-  const total = activeExam.questions.length || 0;
-  const examEnd = activeAttempt?.serverEndAt || Math.min(activeExam.end, activeExam.start + activeExam.duration*60*1000);
+  if (!examState.exam) return {};
+  const answered = countAnswered(examState.answers);
+  const total = examState.exam.questions.length || 0;
+  const examEnd = examDeadline(examState.exam, examState.attempt);
   return {
     status: status || 'active',
-    examId: activeExam.id,
-    examTitle: activeExam.title,
-    subject: activeExam.subject,
-    currentQuestion: currentQ + 1,
+    examId: examState.exam.id,
+    examTitle: examState.exam.title,
+    subject: examState.exam.subject,
+    currentQuestion: examState.questionIndex + 1,
     answered,
     total,
     progress: total ? Math.round((answered / total) * 100) : 0,
-    timeLeftMs: Math.max(0, examEnd - Date.now()),
-    violationCount: violations,
+    timeLeftMs: remainingExamTime(examEnd, examNow()),
+    violationCount: examState.violations,
     userAgent: navigator.userAgent
   };
 }
 
-async function sendProctorHeartbeat(status, force=false) {
-  if (proctorMode === 'review') return;
-  if (!activeAttempt || heartbeatInFlight) return;
-  const now = Date.now();
-  if (!force && now - lastBackendHeartbeatAt < 5000) return;
-  lastBackendHeartbeatAt = now;
-  heartbeatInFlight = true;
+async function sendProctorHeartbeat() {
+  if (!proctorActive || proctorMode === 'review' || !examState.attempt) return;
+  const attemptId = examState.attempt.id;
   try {
-    await window.BrightAPI.sendProctorHeartbeat(activeAttempt.id, {
-      status: status || 'active',
-      metadata: proctorMetadata(status)
+    await window.BrightAPI.sendProctorHeartbeat(attemptId, {
+      status: 'active',
+      metadata: proctorMetadata('active')
     });
   } catch(e) {
-    console.warn('Proctor heartbeat failed:', e.message);
-  } finally {
-    heartbeatInFlight = false;
+    if (!handleExamAccessRevoked(e, attemptId)) console.warn('Proctor heartbeat failed:', e.message);
   }
 }
 
@@ -276,7 +296,7 @@ function proctorEventType(reason) {
 
 function proctorSeverity(reason) {
   const text = String(reason || '').toLowerCase();
-  if (violations >= maxAllowedViolations) return 'CRITICAL';
+  if (examState.violations >= maxAllowedViolations) return 'CRITICAL';
   if (text.includes('tab') || text.includes('focus') || text.includes('fullscreen')) return 'HIGH';
   return 'WARNING';
 }
@@ -310,8 +330,8 @@ async function sendProctorEvent(reason) {
     await sendReviewProctorEvent(payload.type, reason, payload.severity);
     return;
   }
-  if (!activeAttempt) return;
-  queueProctorEvent(activeAttempt.id, payload);
+  if (!examState.attempt) return;
+  queueProctorEvent(examState.attempt.id, payload);
 }
 async function sendReviewProctorEvent(type, reason, severity='WARNING') {
   if (!reviewProctorAttemptId) return;
@@ -324,6 +344,8 @@ async function sendReviewProctorEvent(type, reason, severity='WARNING') {
 }
 
 function queueProctorEvent(attemptId, payload) {
+  const clientEventId = globalThis.crypto?.randomUUID?.();
+  if (clientEventId) payload.metadata = { ...payload.metadata, clientEventId };
   proctorEventQueue.push({ attemptId, payload, tries: 0 });
   flushProctorEvents();
 }
@@ -340,6 +362,7 @@ async function processProctorEventQueue() {
     await window.BrightAPI.sendProctorEvent(item.attemptId, item.payload);
     notifyProctorEventRecorded(item.payload.reason);
   } catch(e) {
+    if (handleExamAccessRevoked(e, item.attemptId)) return;
     item.tries += 1;
     console.warn('Proctor event failed:', e.message);
     if (item.tries < 3) {
@@ -369,24 +392,24 @@ function logViolation(reason) {
     showReviewViolationBanner(reason);
     return;
   }
-  violations++;
+  examState.violations++;
   sendProctorEvent(reason);
   updateProctorSession('active');
   updateViolationUI();
   const banner = document.getElementById('violationBanner');
   const limit = normalizeViolationLimit(maxAllowedViolations);
-  document.getElementById('violationBannerText').textContent = `⚠ ${reason}. Warning ${violations}/${limit}.${violations>=limit?' Auto-submitting...':''}`;
-  banner.style.display = 'flex';
-  setTimeout(()=>{ banner.style.display='none'; }, 5000);
-  if (violations >= limit) { showToast('Max violations reached. Auto-submitting.','error'); setTimeout(()=>autoSubmit(), 2000); }
+  document.getElementById('violationBannerText').textContent = `⚠ ${reason}. Warning ${examState.violations}/${limit}.${examState.violations>=limit?' Auto-submitting...':''}`;
+  banner.classList.remove('is-hidden');
+  setTimeout(() => banner.classList.add('is-hidden'), 5000);
+  if (examState.violations >= limit) { showToast('Max violations reached. Auto-submitting.','error'); setTimeout(()=>autoSubmit(), 2000); }
 }
 function updateViolationUI() {
   const count = document.getElementById('violationCount');
   const limit = document.getElementById('violationLimit');
   const indicator = document.getElementById('violationIndicator');
-  if (count) count.textContent = violations;
+  if (count) count.textContent = examState.violations;
   if (limit) limit.textContent = normalizeViolationLimit(maxAllowedViolations);
-  if (indicator) indicator.classList.toggle('has-violations', violations>0);
+  if (indicator) indicator.classList.toggle('has-violations', examState.violations>0);
 }
 
 function showReviewViolationBanner(reason) {

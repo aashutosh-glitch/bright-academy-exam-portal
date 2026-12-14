@@ -1,102 +1,20 @@
-import { listMissedExams } from '../services/missedExams.js';
+import { listMissedExams } from './missedExams.js';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
-import { z } from 'zod/v3';
+import { answerSaveSchema, validateAttemptAnswers } from './answerValidation.js';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { badRequest, forbidden, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
-import { autoSubmitExpiredAttempts, finalizeAttempt, isTerminalAttempt } from '../services/attemptService.js';
-import { assertStudentCanAccessExam, assertTeacherOwnsExam } from '../utils/examAccess.js';
-import { studentQuestionShape } from '../utils/studentQuestionShape.js';
+import { assertAttemptEnrollment, enrollmentRevoked, autoSubmitExpiredAttempts, createStartedAttempt, finalizeAttempt, isTerminalAttempt } from './attemptService.js';
+import { assertStudentCanAccessExam, assertTeacherOwnsExam, studentExamAccessWhere } from '../utils/examAccess.js';
+import { loadStudentPaper } from './studentPaper.js';
 import { questionPoints } from '../utils/questionPoints.js';
-
-const answerSaveSchema = z.object({
-  answers: z.array(z.object({
-    questionId: z.string(),
-    selected: z.array(z.string().max(8000)).max(100)
-  })).min(1)
-});
 
 function assertStudent(request) {
   if (request.auth.user.role !== 'STUDENT') throw forbidden('Only students can use exam attempts');
-}
-
-function validateAttemptAnswers(questions, answers) {
-  const questionById = new Map(questions.map(question => [question.id, question]));
-  for (const answer of answers) {
-    const question = questionById.get(answer.questionId);
-    if (!question) throw badRequest('Question does not belong to this attempt');
-
-    const uniqueSelected = new Set(answer.selected);
-    if (uniqueSelected.size !== answer.selected.length) throw badRequest('Duplicate option selected');
-    if (question.type === 'WRITTEN') {
-      if (answer.selected.length > 1) throw badRequest('Written-answer questions accept one response');
-      continue;
-    }
-
-    if (question.type === 'NUMERIC') {
-      if (answer.selected.length > 1) throw badRequest('Numeric questions accept one response');
-      if (answer.selected[0] && Number.isNaN(Number(answer.selected[0]))) throw badRequest('Numeric response must be a number');
-      continue;
-    }
-
-    if (question.type === 'MATRIX') {
-      const rows = Array.isArray(question.options?.rows) ? question.options.rows : [];
-      const columns = Array.isArray(question.options?.columns) ? question.options.columns : [];
-      const valid = new Set();
-      rows.forEach(row => columns.forEach(column => valid.add(`${row.id}:${column.id}`)));
-      const invalid = answer.selected.filter(key => !valid.has(key));
-      if (invalid.length) throw badRequest(`Matrix response not found: ${invalid.join(', ')}`);
-      continue;
-    }
-
-    if (question.type === 'SCENARIO') {
-      const parts = Array.isArray(question.options?.parts) ? question.options.parts : [];
-      const byId = new Map(parts.map(part => [part.id, part]));
-      const seen = new Set();
-      answer.selected.forEach(value => {
-        const [partId, ...rest] = String(value).split(':');
-        const part = byId.get(partId);
-        if (!part || seen.has(partId)) throw badRequest('Invalid or duplicate scenario response part');
-        seen.add(partId);
-        if (['SINGLE', 'MULTI'].includes(part.responseType)) {
-          const keys = rest.join(':').split(',');
-          if ((part.responseType === 'SINGLE' && keys.length !== 1) || new Set(keys).size !== keys.length
-            || keys.some(key => !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= part.choices.length)) throw badRequest('Invalid scenario choice');
-        }
-      });
-      continue;
-    }
-
-    if (question.type === 'TABLE') {
-      const cells = (question.options?.__contentTables || []).flatMap(table => (table.answerCells || []).map(cell => ({ ...cell, tableId: table.id })));
-      const cellMap = new Map(cells.map(cell => [`tc:${cell.tableId}:${cell.row}:${cell.column}`, cell]));
-      const answeredCells = new Set();
-      answer.selected.forEach(value => {
-        const [prefix, tableId, row, column, ...rest] = String(value).split(':');
-        const key = `${prefix}:${tableId}:${row}:${column}`;
-        const cell = cellMap.get(key);
-        const response = rest.join(':');
-        if (prefix !== 'tc' || !cell || !response) throw badRequest('Table answer cell not found');
-        if (answeredCells.has(key)) throw badRequest('Table answer cell was submitted more than once');
-        answeredCells.add(key);
-        if (cell.type === 'select' && !cell.choices?.includes(response)) throw badRequest('Table dropdown answer is invalid');
-        if (cell.type === 'number' && !Number.isFinite(Number(response))) throw badRequest('Table response must be a number');
-      });
-      continue;
-    }
-
-    if ((question.type === 'SINGLE' || question.type === 'TRUE_FALSE') && answer.selected.length > 1) {
-      throw badRequest('Single-answer questions accept only one option');
-    }
-
-    const optionKeys = new Set(Object.keys(question.options || {}).filter(key => !key.startsWith('__')));
-    const invalidKeys = answer.selected.filter(key => !optionKeys.has(key));
-    if (invalidKeys.length) throw badRequest(`Selected option not found: ${invalidKeys.join(', ')}`);
-  }
 }
 
 function attemptResultShape(attempt) {
@@ -199,21 +117,55 @@ export async function registerAttemptRoutes(app, opts={}) {
     return { attempts: attempts.map(attemptResultShape) };
   });
 
+  app.get(`${opts.prefix}/students/:studentId/exam-results`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+    const studentId = request.params.studentId;
+    const actor = request.auth.user;
+    const createdById = actor.role === 'TEACHER' ? actor.id : undefined;
+    const examScope = { ...studentExamAccessWhere(studentId), ...(createdById ? { createdById } : {}) };
+    const student = await prisma.user.findFirst({
+      where: { id: studentId, role: 'STUDENT' },
+      select: { id: true }
+    });
+    if (!student) throw notFound('Student not found');
+    const where = { userId: studentId, exam: examScope };
+    await autoSubmitExpiredAttempts(where);
+    const examFields = { id: true, title: true, subjectName: true, totalMarks: true, passMarks: true, endAt: true };
+    const [attempts, missed] = await Promise.all([
+      prisma.examAttempt.findMany({
+        where,
+        select: { id: true, status: true, score: true, submittedAt: true, violationCount: true, submissionHash: true, exam: { select: examFields } }
+      }),
+      listMissedExams({ studentId, createdById })
+    ]);
+    const missedExams = missed.length ? await prisma.exam.findMany({
+      where: { ...examScope, id: { in: missed.map(item => item.examId) } },
+      select: examFields
+    }) : [];
+    return { results: [...attempts, ...missedExams.map(exam => ({ exam, status: 'MISSED' }))]
+      .sort((a, b) => new Date(b.submittedAt || b.exam.endAt) - new Date(a.submittedAt || a.exam.endAt)) };
+  });
+
   app.get(`${opts.prefix}/exams/:examId/attempts`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
     const exam = await prisma.exam.findUnique({ where: { id: request.params.examId } });
     if (!exam) throw notFound('Exam not found');
     assertTeacherOwnsExam(request.auth.user, exam);
     await autoSubmitExpiredAttempts({ examId: exam.id });
+    const includeAnswers = request.query?.includeAnswers === 'true';
     const attempts = await prisma.examAttempt.findMany({
-      where: { examId: exam.id, status: { in: ['SUBMITTED', 'AUTO_SUBMITTED'] } },
+      where: {
+        examId: exam.id,
+        status: { in: ['SUBMITTED', 'AUTO_SUBMITTED'] },
+        ...(exam.groupId ? { user: { groupEnrollments: { some: { groupId: exam.groupId, status: 'ACTIVE' } } } } : {})
+      },
       include: {
-        user: { select: { id: true, name: true, email: true } },
+        ...(includeAnswers ? { answers: { select: { questionId: true, selected: true } } } : {}),
+        user: { select: { id: true, name: true, email: true, studentProfile: { select: { rollNumber: true, className: true } } } },
         exam: { select: { id: true, title: true, groupId: true, subjectName: true, durationMinutes: true, totalMarks: true, passMarks: true, timerEnabled: true, reviewEnabled: true, _count: { select: { questions: true } } } }
       },
       orderBy: [{ submittedAt: 'desc' }, { updatedAt: 'desc' }]
     });
     const missedStudents = await listMissedExams({ examId: exam.id });
-    return { attempts: attempts.map(staffAttemptSummaryShape), missedStudents };
+    return { attempts: attempts.map(attempt => ({ ...staffAttemptSummaryShape(attempt), ...(includeAnswers ? { answers: attempt.answers } : {}) })), missedStudents };
   });
 
   app.get(`${opts.prefix}/exams/:examId/attempts/:attemptId`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
@@ -233,89 +185,86 @@ export async function registerAttemptRoutes(app, opts={}) {
     return { attempt: staffAttemptDetailShape(attempt) };
   });
 
-  app.post(`${opts.prefix}/exams/:examId/start`, { preHandler: requireAuth, config: { rateLimit: attemptWriteRateLimit } }, async (request) => {
+  app.post(`${opts.prefix}/exams/:examId/start`, {
+    preHandler: requireAuth,
+    config: { rateLimit: attemptWriteRateLimit, loadSessionProfile: false }
+  }, async (request, reply) => {
     assertStudent(request);
     const now = new Date();
     const exam = await prisma.exam.findUnique({
       where: { id: request.params.examId },
-      include: { questions: { orderBy: { sortOrder: 'asc' } } }
+      select: {
+        id: true, title: true, groupId: true, subjectName: true, durationMinutes: true,
+        totalMarks: true, passMarks: true, timerEnabled: true, startAt: true, endAt: true,
+        reviewEnabled: true, status: true
+      }
     });
     if (!exam || exam.status !== 'PUBLISHED') throw notFound('Exam not found');
     await assertStudentCanAccessExam(request.auth.user.id, exam);
     if (exam.timerEnabled && (now < exam.startAt || now >= exam.endAt)) throw forbidden('Exam is not open');
-    if (!exam.questions.length) throw badRequest('Exam has no questions');
+    const paper = await loadStudentPaper(exam);
+    if (!paper.questionCount) throw badRequest('Exam has no questions');
 
     const serverEndAt = exam.endAt;
+    const userId = request.auth.user.id;
 
-    const existingAttempt = await prisma.examAttempt.findUnique({
-      where: { examId_userId: { examId: exam.id, userId: request.auth.user.id } },
-      include: { answers: true }
+    const findAttempt = () => prisma.examAttempt.findUnique({
+      where: { examId_userId: { examId: exam.id, userId } },
+      select: { id: true, status: true, serverEndAt: true }
     });
-    if (existingAttempt && exam.timerEnabled && existingAttempt.serverEndAt <= now && !isTerminalAttempt(existingAttempt.status)) {
-      await finalizeAttempt(existingAttempt.id, 'AUTO_SUBMITTED', now);
-      throw forbidden('Attempt time has expired and was auto-submitted');
-    }
-    if (existingAttempt && isTerminalAttempt(existingAttempt.status)) {
-      throw forbidden('Attempt is already submitted');
-    }
-
-    const attempt = existingAttempt
-      ? await prisma.examAttempt.update({
+    const resume = async existing => {
+      const resumedAt = new Date();
+      if (existing.status === 'VOIDED') throw enrollmentRevoked();
+      if (isTerminalAttempt(existing.status)) throw forbidden('Attempt is already submitted');
+      if (exam.timerEnabled && existing.serverEndAt <= resumedAt) {
+        await finalizeAttempt(existing.id, 'AUTO_SUBMITTED', resumedAt);
+        throw forbidden('Attempt time has expired and was auto-submitted');
+      }
+      return prisma.examAttempt.update({
         where: {
-          id: existingAttempt.id,
+          id: existing.id,
           status: { in: ['STARTED', 'IN_PROGRESS'] },
           ...(exam.timerEnabled ? { serverEndAt: { gt: new Date() } } : {})
         },
-        data: { status: 'IN_PROGRESS', lastHeartbeatAt: now },
+        data: { status: 'IN_PROGRESS', lastHeartbeatAt: resumedAt },
         include: { answers: true }
       }).catch(error => {
         if (error.code === 'P2025') throw forbidden('Attempt is locked');
         throw error;
-      })
-      : await prisma.examAttempt.create({
-        data: {
-        examId: exam.id,
-        userId: request.auth.user.id,
-        status: 'IN_PROGRESS',
-        serverEndAt,
-        lastHeartbeatAt: now
-      },
-        include: { answers: true }
       });
-    await audit({ actorId: request.auth.user.id, action: 'ATTEMPT_STARTED', entityType: 'ExamAttempt', entityId: attempt.id, request });
-
-    return {
-      attempt: {
-        id: attempt.id,
-        examId: exam.id,
-        serverEndAt: attempt.serverEndAt,
-        status: attempt.status,
-        answers: attempt.answers
-      },
-      exam: {
-        id: exam.id,
-        title: exam.title,
-        groupId: exam.groupId,
-        subjectName: exam.subjectName,
-        durationMinutes: exam.durationMinutes,
-        totalMarks: exam.totalMarks,
-        passMarks: exam.passMarks,
-        timerEnabled: exam.timerEnabled,
-        startAt: exam.startAt,
-        endAt: exam.endAt,
-        reviewEnabled: exam.reviewEnabled,
-        questions: exam.questions.map(studentQuestionShape)
-      }
     };
+    const canStart = !exam.timerEnabled || serverEndAt > new Date();
+    let attempt = canStart ? await createStartedAttempt(exam, userId, now, request) : null;
+    if (!attempt) {
+      const existing = await findAttempt();
+      if (!existing) {
+        await assertStudentCanAccessExam(userId, exam);
+        throw forbidden('Exam is not open');
+      }
+      attempt = await resume(existing);
+      await audit({ actorId: userId, action: 'ATTEMPT_STARTED', entityType: 'ExamAttempt', entityId: attempt.id, request });
+    }
+
+    const attemptJson = JSON.stringify({
+      id: attempt.id,
+      examId: exam.id,
+      serverEndAt: attempt.serverEndAt,
+      status: attempt.status,
+      answers: attempt.answers ?? []
+    });
+    return reply.type('application/json; charset=utf-8').send(Buffer.concat([
+      Buffer.from(`{"attempt":${attemptJson}`), paper.responseTail
+    ]));
   });
 
   app.patch(`${opts.prefix}/attempts/:attemptId/answers`, { preHandler: requireAuth, config: { rateLimit: attemptWriteRateLimit } }, async (request) => {
     assertStudent(request);
+    const now = new Date();
     const body = validate(answerSaveSchema, request.body);
     const attempt = await prisma.examAttempt.findUnique({
       where: { id: request.params.attemptId },
       include: { exam: { select: {
-        timerEnabled: true,
+        timerEnabled: true, groupId: true,
         questions: {
           where: { id: { in: body.answers.map(answer => answer.questionId) } },
           select: { id: true, type: true, options: true }
@@ -323,10 +272,11 @@ export async function registerAttemptRoutes(app, opts={}) {
       } } }
     });
     if (!attempt || attempt.userId !== request.auth.user.id) throw notFound('Attempt not found');
+    await assertAttemptEnrollment(attempt);
     if (!['STARTED', 'IN_PROGRESS'].includes(attempt.status)) throw forbidden('Attempt is locked');
-    const now = new Date();
-    if (attempt.exam.timerEnabled && attempt.serverEndAt <= now) {
-      await finalizeAttempt(attempt.id, 'AUTO_SUBMITTED', now);
+    const checkedAt = new Date();
+    if (attempt.exam.timerEnabled && attempt.serverEndAt <= checkedAt) {
+      await finalizeAttempt(attempt.id, 'AUTO_SUBMITTED', checkedAt);
       throw forbidden('Attempt time has expired and was auto-submitted');
     }
 
@@ -341,15 +291,22 @@ export async function registerAttemptRoutes(app, opts={}) {
         },
         data: { lastHeartbeatAt: now }
       });
-      if (!claimed.count) throw forbidden('Attempt is locked');
+      if (!claimed.count) {
+        const current = await tx.examAttempt.findUnique({ where: { id: attempt.id }, select: { status: true } });
+        if (current?.status === 'VOIDED') throw enrollmentRevoked();
+        throw forbidden('Attempt is locked');
+      }
       // One statement instead of one upsert per answer: autosave runs for every student, every few seconds.
       const rows = body.answers.map(answer =>
-        Prisma.sql`(${randomUUID()}, ${attempt.id}, ${answer.questionId}, ${answer.selected}::text[], ${now})`);
+        Prisma.sql`(${randomUUID()}, ${attempt.id}, ${answer.questionId}, ${answer.selected}::text[], ${now}::timestamptz AT TIME ZONE 'UTC')`);
+      // A legacy timezone-shifted save must not block current answers.
       await tx.$executeRaw`
         INSERT INTO "AttemptAnswer" ("id", "attemptId", "questionId", "selected", "savedAt")
         VALUES ${Prisma.join(rows)}
         ON CONFLICT ("attemptId", "questionId")
         DO UPDATE SET "selected" = EXCLUDED."selected", "savedAt" = EXCLUDED."savedAt"
+        WHERE "AttemptAnswer"."savedAt" <= EXCLUDED."savedAt"
+          OR "AttemptAnswer"."savedAt" > (clock_timestamp() AT TIME ZONE 'UTC') + INTERVAL '1 minute'
       `;
     });
     return { ok: true, savedAt: now.toISOString() };
@@ -359,16 +316,16 @@ export async function registerAttemptRoutes(app, opts={}) {
     assertStudent(request);
     const attempt = await prisma.examAttempt.findUnique({
       where: { id: request.params.attemptId },
-      include: { exam: { select: { timerEnabled: true } } }
+      include: { exam: { select: { timerEnabled: true, groupId: true } } }
     });
     if (!attempt || attempt.userId !== request.auth.user.id) throw notFound('Attempt not found');
+    await assertAttemptEnrollment(attempt);
     const now = new Date();
     const status = attempt.exam.timerEnabled && now >= attempt.serverEndAt ? 'AUTO_SUBMITTED' : 'SUBMITTED';
-    const updated = await finalizeAttempt(attempt.id, status, now);
-
-    if (!isTerminalAttempt(attempt.status)) {
-      await audit({ actorId: request.auth.user.id, action: status, entityType: 'ExamAttempt', entityId: attempt.id, request });
-    }
+    const updated = await finalizeAttempt(attempt.id, status, now, (finalized, tx) => audit({
+      actorId: request.auth.user.id, action: finalized.status, entityType: 'ExamAttempt', entityId: finalized.id, request
+    }, tx));
+    if (updated?.status === 'VOIDED') throw enrollmentRevoked();
     return { attempt: updated };
   });
 

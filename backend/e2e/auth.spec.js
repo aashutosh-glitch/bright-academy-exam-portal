@@ -6,7 +6,9 @@ import { csrfToken, routeApiToTestServer, signIn, testState } from './support.js
 test('login errors, session persistence, and logout', async ({ page }) => {
   const { accounts } = await testState();
   await routeApiToTestServer(page);
-  await page.goto('/index.html?forceLogin=1');
+  const loginPage = await page.goto('/index.html?forceLogin=1');
+  expect(loginPage.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(loginPage.headers()['x-frame-options']).toBe('DENY');
   await page.locator('#loginEmail').fill(accounts.student.email);
   await page.locator('#loginPassword').fill('WrongPassword9');
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -35,12 +37,19 @@ test('a teacher can enroll an authenticator and sign in through the browser', as
   try {
     const login = await api.post(`${apiBaseURL}/api/auth/login`, { data: { email: teacher.email, password: teacher.password } });
     expect(login.status()).toBe(200);
-    const headers = { 'x-csrf-token': await csrfToken(api) };
-    mfaRequest = (action, data) => api.post(`${apiBaseURL}/api/auth/mfa/${action}`, { data, headers });
+    mfaRequest = async (action, data) => api.post(`${apiBaseURL}/api/auth/mfa/${action}`, {
+      data, headers: { 'x-csrf-token': await csrfToken(api) }
+    });
     const setup = await mfaRequest('setup', { password: teacher.password });
     expect(setup.status()).toBe(200);
     secret = (await setup.json()).secret;
-    expect((await mfaRequest('verify', { code: currentCode() })).status()).toBe(200);
+    const oldSession = await playwright.request.newContext({ storageState: await api.storageState() });
+    try {
+      expect((await mfaRequest('verify', { code: currentCode() })).status()).toBe(200);
+      expect((await (await oldSession.get(`${apiBaseURL}/api/auth/me`)).json()).user).toBeNull();
+    } finally {
+      await oldSession.dispose();
+    }
 
     await page.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, route => route.abort());
     await routeApiToTestServer(page);

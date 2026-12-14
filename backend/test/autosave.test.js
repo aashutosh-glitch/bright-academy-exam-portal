@@ -8,7 +8,8 @@ test('idle autosave skips acknowledged answers and retries failed edits', async 
   let writes = 0;
   let heartbeats = 0;
   const state = {
-    answers: { q: ['A'] }, activeAttempt: { id: 'one' }, saveInFlight: false, pendingBackendSave: false,
+    examState: { answers: { q: ['A'] }, attempt: { id: 'one' } },
+    clearInterval() {}, renderAnswerSaveTime() {},
     setInterval(callback) { tick = callback; },
     updateProctorSession() { heartbeats++; },
     showToast() {}, document: { getElementById: () => ({}) },
@@ -17,13 +18,13 @@ test('idle autosave skips acknowledged answers and retries failed edits', async 
       return { ok: true, savedAt: new Date().toISOString() };
     } } }
   };
-  runInNewContext(readFileSync(new URL('../../js/student/timer-autosave.js', import.meta.url), 'utf8'), state);
+  runInNewContext(readFileSync(new URL('../../js/student/exam/persistence.js', import.meta.url), 'utf8'), state);
   state.startAutoSave();
   await state.saveAnswersToBackend();
   for (let i = 0; i < 120; i++) tick();
   assert.equal(writes, 1);
   assert.equal(heartbeats, 120);
-  state.answers.q = ['B'];
+  state.examState.answers.q = ['B'];
   await state.saveAnswersToBackend();
   tick();
   await new Promise(resolve => setImmediate(resolve));

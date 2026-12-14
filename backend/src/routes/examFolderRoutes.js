@@ -44,7 +44,13 @@ export async function registerExamFolderRoutes(app, opts = {}) {
   app.delete(`${opts.prefix}/:id`, write, async request => {
     const existing = await prisma.examFolder.findUnique({ where: { id: request.params.id } });
     assertOwner(request.auth.user, existing);
-    await prisma.examFolder.delete({ where: { id: existing.id } });
+    if (existing.accessGroupId && await prisma.exam.count({ where: { folderId: existing.id } })) {
+      throw badRequest('Move the papers before deleting this restricted folder');
+    }
+    await prisma.$transaction(async tx => {
+      const deleted = await tx.examFolder.delete({ where: { id: existing.id } });
+      if (deleted.accessGroupId) await tx.examGroup.delete({ where: { id: deleted.accessGroupId } });
+    });
     await audit({ actorId: request.auth.user.id, action: 'EXAM_FOLDER_DELETED', entityType: 'ExamFolder', entityId: existing.id, request, before: existing });
     return { ok: true };
   });

@@ -28,7 +28,7 @@ test('teacher creates five-choice and three-category questions for a student exa
   }
   await page.locator(`[data-draft-id="${firstDraftId}"]`).getByRole('button', { name: '+ Add option' }).click();
   await page.locator(`#opt_${firstDraftId}_E`).fill('Fifth');
-  await page.locator(`#correctKeySingle_${firstDraftId}`).selectOption('E');
+  await page.locator(`[data-draft-id="${firstDraftId}"]`).getByRole('radio', { name: 'Correct choice E' }).check();
   await page.getByRole('button', { name: 'Save Question' }).click();
   await expect(page.locator('#questionModal')).toBeHidden();
   await expect(page.locator('#questionBankRows')).toContainText('Select the fifth answer option.');
@@ -43,9 +43,10 @@ test('teacher creates five-choice and three-category questions for a student exa
   await matrixColumns.nth(1).fill('Associate');
   await page.getByRole('button', { name: '+ Column' }).click();
   await page.locator(`#matrixCol_${matrixDraftId}_c3`).fill('Investment');
+  await page.getByRole('button', { name: '+ Add statement' }).click();
   const matrixRows = page.locator(`#matrixRows_${matrixDraftId} .matrix-row-item`);
-  await matrixRows.nth(0).locator('.matrix-row-text input').fill('Proposal one');
-  await matrixRows.nth(1).locator('.matrix-row-text input').fill('Proposal two');
+  await matrixRows.nth(0).locator('.matrix-statement-input').fill('Proposal one');
+  await matrixRows.nth(1).locator('.matrix-statement-input').fill('Proposal two');
   await matrixRows.nth(0).locator('input[type="radio"]').nth(2).check();
   await matrixRows.nth(1).locator('input[type="radio"]').nth(0).check();
   await page.getByRole('button', { name: 'Save Question' }).click();

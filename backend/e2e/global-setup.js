@@ -14,6 +14,7 @@ async function removeSeed(prisma, ids) {
   }
   if (ids.userIds?.length) {
     await prisma.exam.deleteMany({ where: { createdById: { in: ids.userIds } } });
+    await prisma.examFolder.deleteMany({ where: { createdById: { in: ids.userIds } } });
     await prisma.examGroup.deleteMany({ where: { createdById: { in: ids.userIds } } });
   }
   if (ids.userIds?.length) await prisma.user.deleteMany({ where: { id: { in: ids.userIds } } });

@@ -11,7 +11,7 @@ async function syncMyGroupsFromApiIfReady() {
     saveSharedData(data);
     return true;
   } catch(e) {
-    showToast(e.message || 'Could not load exam groups.', 'error');
+    showToast(e.message || 'Could not load exam folders.', 'error');
     return false;
   }
 }

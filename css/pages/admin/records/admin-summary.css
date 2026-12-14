@@ -30,6 +30,20 @@
   color:var(--text-secondary);
 }
 
+.audit-date-controls,
+.audit-page-controls:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.audit-date-controls :is(.input-field, .btn) { min-height: 44px; }
+.audit-day-heading { flex-wrap: wrap; justify-content: flex-start; gap: 12px 20px; }
+.audit-page-status { font-size: .875rem; }
+.audit-table-scroll { overflow-x: auto; }
+.audit-table-scroll:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
 .score-suffix {
   color:var(--text-muted);
 }

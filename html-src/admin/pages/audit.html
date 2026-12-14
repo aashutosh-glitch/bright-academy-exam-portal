@@ -6,12 +6,32 @@
         <span class="audit-readonly-label">Read-only · Tamper-evident</span>
       </div>
       <div class="page-body">
-        <div class="card">
-          <table class="data-table">
-            <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Entity</th><th>Hash</th></tr></thead>
-            <tbody id="auditRows"></tbody>
-          </table>
+        <div class="card card-spaced card-section-body audit-date-controls">
+          <div>
+            <label class="input-label" for="auditDate">Audit date</label>
+            <input class="input-field" id="auditDate" type="date" onchange="selectAuditDay()">
+          </div>
+          <button class="btn btn-outline" type="button" onclick="selectAuditDay(-1)">Previous day</button>
+          <button class="btn btn-outline" id="auditNextDay" type="button" onclick="selectAuditDay(1)" disabled>Next day</button>
         </div>
+        <section class="card">
+          <header class="card-section-head-row audit-day-heading">
+            <div>
+              <h2 class="section-title" id="auditDayHeading">Audit entries</h2>
+              <p class="audit-page-status" id="auditStatus" role="status"></p>
+            </div>
+            <div class="audit-page-controls" id="auditPages" hidden>
+              <button class="btn btn-outline btn-sm" id="auditNewer" type="button">Newer entries</button>
+              <button class="btn btn-outline btn-sm" id="auditOlder" type="button">Older entries</button>
+            </div>
+          </header>
+          <div class="audit-table-scroll" tabindex="0" role="region" aria-labelledby="auditDayHeading">
+            <table class="data-table" aria-labelledby="auditDayHeading">
+              <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Entity</th><th>Entry ID</th></tr></thead>
+              <tbody id="auditRows"></tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </div>
 

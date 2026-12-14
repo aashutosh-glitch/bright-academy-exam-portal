@@ -11,7 +11,22 @@ const zlib = require('zlib');
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
 const ROOT = __dirname;
-const PAGES = new Set(['index.html', 'admin.html', 'student.html', 'paper-preview.html', 'logo.png', 'logo 2.png', 'robots.txt']);
+const PAGES = new Set(['index.html', 'admin.html', 'student.html', 'paper-preview.html', 'examination-policy.html', 'logo.png', 'logo 2.png', 'robots.txt']);
+
+const apiOrigin = process.env.PORTAL_API_ORIGIN ? new URL(process.env.PORTAL_API_ORIGIN) : null;
+if (apiOrigin && (!['http:', 'https:'].includes(apiOrigin.protocol) || apiOrigin.origin !== process.env.PORTAL_API_ORIGIN)) {
+  throw new Error('PORTAL_API_ORIGIN must be an HTTP or HTTPS origin');
+}
+const portalConnections = apiOrigin ? ` ${apiOrigin.origin} ${apiOrigin.origin.replace(/^http/, 'ws')}` : '';
+const developmentConnections = process.env.NODE_ENV === 'production' ? ''
+  : ' http://127.0.0.1:4000 http://localhost:4000 ws://127.0.0.1:4000 ws://localhost:4000';
+const pagePolicy = [
+  "default-src 'self'", "base-uri 'self'", "object-src 'none'", "frame-ancestors 'none'",
+  "form-action 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data: blob:", "media-src 'self' data: blob:",
+  "frame-src https://drive.google.com https://www.youtube.com https://player.vimeo.com",
+  `connect-src 'self'${portalConnections}${developmentConnections}`
+].join('; ');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -62,6 +77,13 @@ const server = http.createServer(async (req, res) => {
       'Cache-Control': ext === '.html' ? 'no-cache' : (req.url.includes('?v=') ? 'public, max-age=31536000, immutable' : 'no-cache'),
       'Vary': 'Accept-Encoding',
     };
+    if (ext === '.html') {
+      headers['Content-Security-Policy'] = pagePolicy;
+      headers['Content-Security-Policy-Report-Only'] = pagePolicy.replace("script-src 'self' 'unsafe-inline'", "script-src 'self'");
+      headers['X-Frame-Options'] = 'DENY';
+      headers['Referrer-Policy'] = 'strict-origin-when-cross-origin';
+      headers['Permissions-Policy'] = 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()';
+    }
     if (/\.(html|css|js|json|svg)$/.test(ext) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
       headers['Content-Encoding'] = 'gzip';
       res.writeHead(200, headers);

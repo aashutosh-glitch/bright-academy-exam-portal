@@ -57,25 +57,25 @@ NODE_ENV=production npm run validate:prod-env
 
 ## Load Testing
 
-The built-in load runner creates temporary students and a temporary exam, drives the real API flow, prints latency percentiles, then cleans up its test data.
+The [deployment runbook](docs/DEPLOYMENT.md#9-500-user-readiness-test) describes the disposable staging database and API configuration. The runner models a full exam, verifies submissions and final answers, then cleans up its fixtures.
 
 Small smoke run:
 
 ```bash
-npm run load:test
+LOAD_TEST_DATABASE_URL="$STAGING_TEST_DATABASE_URL" LOAD_TEST_USERS=6 LOAD_TEST_LOGIN_WAVE_MS=3000 LOAD_TEST_ACTIVE_MS=12000 npm run load:test
 ```
 
 Full 500-user run:
 
 ```bash
-LOAD_TEST_USERS=500 LOAD_TEST_CONCURRENCY=75 GLOBAL_RATE_LIMIT_PER_MINUTE=5000 AUTH_RATE_LIMIT_PER_MINUTE=1000 npm run load:test
+LOAD_TEST_DATABASE_URL="$STAGING_TEST_DATABASE_URL" LOAD_TEST_USERS=500 npm run load:test
 ```
 
 Useful options:
 
-- `LOAD_TEST_USERS`: number of temporary students, default `50`
-- `LOAD_TEST_CONCURRENCY`: simultaneous student flows, default `25`
-- `LOAD_TEST_CLEANUP=false`: keep generated users/exam for inspection
+- `LOAD_TEST_USERS`: concurrent synthetic students, default `500`
+- `LOAD_TEST_API_BASE`: loopback URL ending in `/api`, default `http://127.0.0.1:4000/api`
+- `LOAD_TEST_ORIGIN`: origin allowed by the staging API, default `https://load-test.invalid`
 - `LOAD_TEST_API_BASE`: API base URL, default local backend
 
 For high-concurrency local tests, raise the rate-limit environment variables before starting the backend too, otherwise the security limits will correctly throttle the run.

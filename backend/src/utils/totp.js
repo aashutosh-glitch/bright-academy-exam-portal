@@ -77,10 +77,15 @@ export function buildTotpUri(label, secret, issuer = 'BrightAcademy') {
  * Uses constant-time comparison.
  */
 export function verifyTotp(secret, code, window = 1) {
-  if (!secret || !code) return false;
-  const key = base32Decode(secret);
+  if (!secret || typeof code !== 'string' || !/^\d{6}$/.test(code)) return false;
+  let key;
+  try {
+    key = base32Decode(secret);
+  } catch {
+    return false;
+  }
+  if (!key.length) return false;
   const epoch = Math.floor(Date.now() / 30000);
-  const expectedCode = String(code).padStart(6, '0');
   for (let i = -window; i <= window; i++) {
     const counter = Buffer.alloc(8);
     const step = epoch + i;
@@ -92,7 +97,7 @@ export function verifyTotp(secret, code, window = 1) {
       (hmac[offset + 2] & 0xff) << 8 |
       (hmac[offset + 3] & 0xff)) % 1000000;
     const tokenStr = String(token).padStart(6, '0');
-    if (timingSafeEqual(tokenStr, expectedCode)) return true;
+    if (timingSafeEqual(tokenStr, code)) return true;
   }
   return false;
 }

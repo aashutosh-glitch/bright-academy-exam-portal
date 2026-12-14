@@ -23,21 +23,22 @@
 <link rel="stylesheet" href="css/common/components/checkbox.css?v=349b0e742ef5">
 <link rel="stylesheet" href="css/common/utilities/helpers.css?v=e19b3826f54d">
 <link rel="stylesheet" href="css/common/components/matrix.css?v=707cb1d1e9fd">
-<link rel="stylesheet" href="css/pages/admin/exams.css?v=835d65686d9b">
+<link rel="stylesheet" href="css/common/components/review-video.css?v=13f89b6be05e">
+<link rel="stylesheet" href="css/pages/admin/exams.css?v=50d57ca9b47a">
 <link rel="stylesheet" href="css/pages/admin/question-editor/builder.css?v=67feea93566e">
-<link rel="stylesheet" href="css/pages/admin/question-editor/content.css?v=00d8013f14e1">
-<link rel="stylesheet" href="css/pages/admin/question-editor/answers.css?v=fd36aeb57086">
-<link rel="stylesheet" href="css/pages/admin/question-editor/refinements.css?v=3e3a45b24010">
+<link rel="stylesheet" href="css/pages/admin/question-editor/content.css?v=5b9f3fb3a95c">
+<link rel="stylesheet" href="css/pages/admin/question-editor/answers.css?v=b74492506524">
+<link rel="stylesheet" href="css/pages/admin/question-editor/refinements.css?v=5744dae1d86c">
 <link rel="stylesheet" href="css/pages/admin/proctor.css?v=135ca7b5d9b9">
-<link rel="stylesheet" href="css/pages/admin/analytics.css?v=80a44cd0fd27">
-<link rel="stylesheet" href="css/pages/admin/access-groups/setup.css?v=1ee9c8367a8f">
-<link rel="stylesheet" href="css/pages/admin/access-groups/assignments.css?v=7a34d24a804a">
+<link rel="stylesheet" href="css/pages/admin/analytics.css?v=0865124a697a">
+<link rel="stylesheet" href="css/pages/admin/access-groups/setup.css?v=d494819cd268">
+<link rel="stylesheet" href="css/pages/admin/access-groups/assignments.css?v=0d14cc45639f">
 <link rel="stylesheet" href="css/pages/admin/question-bank/folders.css?v=395d6976fc22">
 <link rel="stylesheet" href="css/pages/admin/question-bank/questions.css?v=6c9597be058b">
 <link rel="stylesheet" href="css/pages/admin/records/question-review.css?v=2c5e41372984">
-<link rel="stylesheet" href="css/pages/admin/records/student-registry.css?v=92cd8930f405">
-<link rel="stylesheet" href="css/pages/admin/records/admin-summary.css?v=5b1a442ec001">
-<link rel="stylesheet" href="css/pages/admin/answer-review.css?v=ffaf381f9526">
+<link rel="stylesheet" href="css/pages/admin/records/student-registry.css?v=9c866cebda23">
+<link rel="stylesheet" href="css/pages/admin/records/admin-summary.css?v=8018aacf9a79">
+<link rel="stylesheet" href="css/pages/admin/answer-review.css?v=2fa5ef04eab9">
 <link rel="stylesheet" href="css/pages/admin/toggles.css?v=967099de2bd7">
 <link rel="stylesheet" href="css/pages/admin/branding/studio.css?v=c3490f9808d4">
 <link rel="stylesheet" href="css/pages/admin/branding/controls.css?v=1a87582f15b4">
@@ -75,7 +76,7 @@
       <button class="nav-item" onclick="showPage('audit',this)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Audit Log
       </button>
-      <button class="nav-item" onclick="showPage('branding',this)">
+      <button class="nav-item" id="brandingNav" disabled onclick="showPage('branding',this)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3H5a2 2 0 0 0-2 2v7"/><path d="M18.4 6.6a2 2 0 1 1 2.8 2.8L13 17.6 9 19l1.4-4z"/></svg> Branding
       </button>
       <button class="nav-item" id="adminThemeToggle" onclick="toggleAdminThemeMode()">
@@ -127,7 +128,7 @@
       <div class="page-header">
         <div>
           <div class="page-title">Exam Management</div>
-            <p class="muted-note">Prepare papers and organize them into folders. Access groups separately control student eligibility.</p>
+            <p class="muted-note">Organize papers and manage student access from each exam folder.</p>
         </div>
         <button class="btn btn-primary btn-sm" onclick="openExamModal()">+ Create Paper</button>
       </div>
@@ -148,16 +149,6 @@
             <thead><tr><th>Title</th><th>Subject</th><th>Folder</th><th>Access</th><th>Status</th><th>Start</th><th>Duration</th><th>Marks</th><th>Questions</th><th>Actions</th></tr></thead>
             <tbody id="examPageRows"></tbody>
           </table></div>
-        </div>
-        <div class="access-groups-panel">
-          <div class="access-groups-head">
-            <div>
-              <div class="section-title">Student access groups</div>
-              <p class="muted-note">Control which students can open assigned papers. These are separate from organization folders.</p>
-            </div>
-            <button class="btn btn-outline btn-sm" onclick="openAccessGroupModal()">+ New Access Group</button>
-          </div>
-          <div class="access-groups-grid" id="accessGroupList"></div>
         </div>
       </div>
     </div>
@@ -248,21 +239,27 @@
         </div>
       </div>
       <div class="page-body">
+        <div class="registry-view-switch" role="group" aria-label="Account view">
+          <button class="btn btn-primary" type="button" id="registryStudentsTab" aria-pressed="true" onclick="setRegistryView(false)">Students</button>
+          <button class="btn btn-outline" type="button" id="registryStaffTab" aria-pressed="false" onclick="setRegistryView(true)">Teachers &amp; Admins</button>
+        </div>
+        <section class="student-registry-table-card registry-request-panel is-hidden" id="registryRequests" aria-labelledby="registryRequestTitle">
+          <div class="student-registry-table-head">
+            <h2 class="section-title" id="registryRequestTitle" tabindex="-1">Pending teacher requests</h2>
+            <span class="badge badge-grey" id="registryPendingTeacherCount" role="status">…</span>
+          </div>
+          <div class="registry-request-list" id="registryRequestList" aria-live="polite"></div>
+        </section>
         <div class="registry-summary-grid">
           <div class="registry-summary-card">
             <span class="registry-summary-label">Shown Accounts</span>
             <strong id="registryTotalCount">0</strong>
             <span class="registry-summary-note">Based on current filters</span>
           </div>
-          <div class="registry-summary-card">
+          <div class="registry-summary-card" id="registryActiveStudentCard">
             <span class="registry-summary-label">Active Students</span>
             <strong id="registryActiveStudentCount">0</strong>
             <span class="registry-summary-note">Ready for exams</span>
-          </div>
-          <div class="registry-summary-card">
-            <span class="registry-summary-label">Teacher Requests</span>
-            <strong id="registryPendingTeacherCount">0</strong>
-            <span class="registry-summary-note">Waiting for approval</span>
           </div>
           <div class="registry-summary-card">
             <span class="registry-summary-label">Restricted</span>
@@ -271,7 +268,7 @@
           </div>
         </div>
 
-        <div class="student-sections-panel">
+        <div class="student-sections-panel" id="registryStudentSections">
           <div class="student-sections-head">
             <div>
               <div class="section-title">Student Sections</div>
@@ -288,18 +285,10 @@
               <span class="registry-filter-label">Search accounts</span>
               <input class="input-field" placeholder="Name or email" oninput="filterStudents(this.value)">
             </label>
-            <label class="registry-filter-group">
+            <label class="registry-filter-group" id="registrySectionFilterGroup">
               <span class="registry-filter-label">Section</span>
               <select class="input-field btn-sm input-width-sm" id="userSectionFilter" onchange="renderStudents()">
                 <option value="">All sections</option>
-              </select>
-            </label>
-            <label class="registry-filter-group">
-              <span class="registry-filter-label">Role</span>
-              <select class="input-field btn-sm input-width-sm" id="userRoleFilter" onchange="renderStudents()">
-                <option value="">All roles</option>
-                <option value="STUDENT">Students</option>
-                <option value="TEACHER">Teachers</option>
               </select>
             </label>
             <label class="registry-filter-group">
@@ -318,14 +307,13 @@
         <div class="student-registry-table-card">
           <div class="student-registry-table-head">
             <div>
-              <div class="section-title">Account List</div>
-              <p class="muted-note">Open details to view the full student profile and activity summary.</p>
+              <h2 class="section-title" id="registryListTitle">Student accounts</h2>
             </div>
             <span class="badge badge-grey" id="registryVisibleCount">0 shown</span>
           </div>
           <div class="student-registry-table-scroll">
             <table class="data-table student-registry-table">
-              <thead><tr><th>Name</th><th>Email</th><th>Profile</th><th>Role</th><th>Status</th><th>Attempts</th><th>Violations</th><th>Last Login</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Name</th><th>Email</th><th>Profile</th><th>Role</th><th>Status</th><th id="registryAttemptsHeader">Attempts</th><th id="registryViolationsHeader">Violations</th><th>Last Login</th><th>Actions</th></tr></thead>
               <tbody id="studentRows"></tbody>
             </table>
           </div>
@@ -343,11 +331,11 @@
         <div class="proctor-settings-card">
           <div>
             <div class="section-title">Proctor Settings</div>
-            <p class="muted-note">Automatically submit an exam after the selected number of saved violations.</p>
+            <p class="muted-note">Automatically submit an exam at the school-wide saved violation limit.</p>
           </div>
           <label class="proctor-setting-field">
             <span>Auto-submit after</span>
-            <input class="input-field" id="proctorMaxViolations" type="number" min="1" max="20" step="1" value="3" onchange="saveProctorSettings()">
+            <input class="input-field" id="proctorMaxViolations" type="number" min="1" max="20" step="1" value="3" readonly>
             <small>violations</small>
           </label>
         </div>
@@ -357,23 +345,83 @@
 
     <!-- ===== GRADES ===== -->
     <div id="page-grades" class="is-hidden">
-      <div class="page-header">
-        <div class="page-title">Grades &amp; Analytics</div>
-        <div class="toolbar-row">
-          <select class="input-field btn-sm input-width-sm" id="gradeExamSelect" onchange="renderGrades()">
-          </select>
+      <header class="page-header">
+        <h1 class="page-title">Grades &amp; Analytics</h1>
+      </header>
+      <div class="page-body grades-workspace">
+        <div class="grade-view-switch" aria-label="Grades view" role="group">
+          <button class="btn btn-outline" type="button" data-grade-view="exam" aria-controls="gradeExamView" aria-pressed="true" onclick="setGradeView('exam')">By exam</button>
+          <button class="btn btn-outline" type="button" data-grade-view="student" aria-controls="gradeStudentView" aria-pressed="false" onclick="setGradeView('student')">By student</button>
         </div>
-      </div>
-      <div class="page-body">
-        <div class="card card-spaced">
-          <table class="data-table">
-            <thead><tr><th>Student</th><th>Score</th><th>Grade</th><th>Submitted</th><th>Violations</th><th>Hash</th><th>Actions</th></tr></thead>
-            <tbody id="gradeRows"></tbody>
-          </table>
+
+        <div class="grade-view" id="gradeExamView">
+          <div class="card grade-filter-panel">
+            <div class="grade-exam-filter">
+              <label class="input-label" for="gradeExamSelect">Exam</label>
+              <select class="input-field" id="gradeExamSelect" onchange="renderGrades()"></select>
+            </div>
+            <div class="grade-exam-filter">
+              <label class="input-label" for="gradeClassSelect">Class</label>
+              <select class="input-field" id="gradeClassSelect" onchange="renderGrades()"><option value="">All classes</option></select>
+            </div>
+            <dl class="grade-metrics" id="gradeExamMetrics" aria-label="Selected exam summary">
+              <div><dt>Submitted</dt><dd id="gradeSubmitted">—</dd></div>
+              <div><dt>Pass rate</dt><dd id="gradePassRate">—</dd></div>
+              <div><dt>Average score</dt><dd id="gradeAverage">—</dd></div>
+              <div><dt>Absent</dt><dd id="gradeAbsent">—</dd></div>
+            </dl>
+          </div>
+          <section class="card grade-card">
+            <header class="card-section-head"><h2 class="section-title" id="gradeResultsHeading">Exam results</h2></header>
+            <details class="grade-export" id="gradeExportOptions" hidden>
+              <summary class="btn btn-primary">Export results</summary>
+              <form onsubmit="event.preventDefault(); exportGradeResults(this)">
+                <fieldset>
+                  <legend>Columns to include</legend>
+                  <label><input type="checkbox" name="columns" value="name" checked> Student name</label>
+                  <label><input type="checkbox" name="columns" value="roll" checked> Roll no.</label>
+                  <label><input type="checkbox" name="columns" value="class" checked> Grade / class</label>
+                  <label><input type="checkbox" name="columns" value="marks" checked> Marks earned</label>
+                  <label><input type="checkbox" name="columns" value="total" checked> Total marks</label>
+                  <label><input type="checkbox" name="columns" value="score" checked> Score (%)</label>
+                  <label><input type="checkbox" name="columns" value="result" checked> Result</label>
+                  <label><input type="checkbox" name="columns" value="submitted"> Submitted</label>
+                  <label><input type="checkbox" name="columns" value="violations"> Violations</label>
+                </fieldset>
+                <button class="btn btn-primary btn-sm" type="submit">Download CSV</button>
+              </form>
+            </details>
+            <div class="grade-results-scroll" tabindex="0" role="region" aria-label="Exam results">
+              <table class="data-table" aria-labelledby="gradeResultsHeading">
+                <thead><tr><th>Roll no.</th><th>Student</th><th>Score</th><th>Status</th><th>Submitted</th><th>Violations</th><th>Actions</th></tr></thead>
+                <tbody id="gradeRows"></tbody>
+              </table>
+            </div>
+          </section>
+          <div class="analytics-row">
+            <section class="card grade-card"><header class="card-section-head"><h2 class="section-title">Score distribution</h2><p class="grade-note" id="scoreDistSummary"></p></header><div class="card-section-body" id="scoreDist"></div></section>
+            <section class="card grade-card"><header class="card-section-head"><h2 class="section-title">Hardest questions</h2></header><div class="card-section-body" id="hardQList"></div></section>
+          </div>
         </div>
-        <div class="analytics-row">
-          <div class="card"><div class="card-section-head"><div class="section-title">Score distribution</div></div><div class="card-section-body" id="scoreDist"></div></div>
-          <div class="card"><div class="card-section-head"><div class="section-title">Hardest questions</div></div><div class="card-section-body" id="hardQList"></div></div>
+
+        <div class="grade-view is-hidden" id="gradeStudentView">
+          <form class="card grade-filter-panel grade-filter-form" onsubmit="event.preventDefault(); searchGradeStudents()">
+            <div>
+              <label class="input-label" for="gradeStudentSearch">Student name or email</label>
+              <input class="input-field" type="search" id="gradeStudentSearch" placeholder="Search students" autocomplete="off" oninput="scheduleGradeStudentSearch()">
+            </div>
+            <button class="btn btn-primary" type="submit">Search</button>
+          </form>
+          <div class="grade-student-workspace">
+            <section class="card grade-card">
+              <header class="card-section-head grade-matches-heading">
+                <h2 class="section-title">Search results</h2>
+                <p class="grade-note" id="gradeStudentStatus" role="status"></p>
+              </header>
+              <ul class="grade-student-list" id="gradeStudentMatches" onclick="const row = event.target.closest('[data-grade-student]'); if (row) renderGradeStudent(row.dataset.gradeStudent)"></ul>
+            </section>
+            <section class="card grade-card" id="gradeStudentResult"></section>
+          </div>
         </div>
       </div>
     </div>
@@ -385,12 +433,32 @@
         <span class="audit-readonly-label">Read-only · Tamper-evident</span>
       </div>
       <div class="page-body">
-        <div class="card">
-          <table class="data-table">
-            <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Entity</th><th>Hash</th></tr></thead>
-            <tbody id="auditRows"></tbody>
-          </table>
+        <div class="card card-spaced card-section-body audit-date-controls">
+          <div>
+            <label class="input-label" for="auditDate">Audit date</label>
+            <input class="input-field" id="auditDate" type="date" onchange="selectAuditDay()">
+          </div>
+          <button class="btn btn-outline" type="button" onclick="selectAuditDay(-1)">Previous day</button>
+          <button class="btn btn-outline" id="auditNextDay" type="button" onclick="selectAuditDay(1)" disabled>Next day</button>
         </div>
+        <section class="card">
+          <header class="card-section-head-row audit-day-heading">
+            <div>
+              <h2 class="section-title" id="auditDayHeading">Audit entries</h2>
+              <p class="audit-page-status" id="auditStatus" role="status"></p>
+            </div>
+            <div class="audit-page-controls" id="auditPages" hidden>
+              <button class="btn btn-outline btn-sm" id="auditNewer" type="button">Newer entries</button>
+              <button class="btn btn-outline btn-sm" id="auditOlder" type="button">Older entries</button>
+            </div>
+          </header>
+          <div class="audit-table-scroll" tabindex="0" role="region" aria-labelledby="auditDayHeading">
+            <table class="data-table" aria-labelledby="auditDayHeading">
+              <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Entity</th><th>Entry ID</th></tr></thead>
+              <tbody id="auditRows"></tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </div>
 
@@ -782,14 +850,9 @@
         <div class="two-column-grid">
           <div class="input-group"><label class="input-label">Module / subject *</label><input class="input-field" id="newExamSubject" placeholder="e.g. Financial Accounting (FA)"></div>
           <div class="input-group">
-            <label class="input-label" for="newExamFolder">Organization folder</label>
+            <label class="input-label" for="newExamFolder">Exam folder</label>
             <select class="input-field" id="newExamFolder"><option value="">Unfiled</option></select>
-          </div>
-          <div class="input-group">
-            <label class="input-label">Access group</label>
-            <select class="input-field" id="newExamGroup">
-              <option value="">Open to all active students</option>
-            </select>
+            <p class="field-help">The paper follows the selected folder’s student access.</p>
           </div>
         </div>
       </section>
@@ -852,125 +915,131 @@
   </div>
 </div>
 
-<!-- ===== ACCESS GROUP MODAL ===== -->
-<div class="modal-backdrop is-hidden" id="accessGroupModal">
-  <div class="modal modal-wide access-setup-modal">
-    <div class="modal-header">
-      <h2 id="accessGroupModalTitle">Create Access Group</h2>
-      <button class="modal-close" onclick="closeModal('accessGroupModal')">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      </button>
+<!-- ===== FOLDER ACCESS MODAL ===== -->
+<div class="modal-backdrop" id="accessGroupModal" hidden onkeydown="handleFolderAccessKeys(event)">
+<div class="modal modal-wide access-setup-modal" role="dialog" aria-modal="true" aria-labelledby="accessGroupModalTitle">
+  <header class="modal-header">
+    <div>
+      <h2 id="accessGroupModalTitle">Folder access</h2>
+      <p id="accessFolderName"></p>
     </div>
-    <div class="modal-body access-setup-body">
-      <input type="hidden" id="editAccessGroupId">
-      <section class="access-setup-panel access-setup-basics">
-        <div class="access-setup-panel-head">
-          <span class="access-step">1</span>
-          <div>
-            <h3>Group details</h3>
-            <p>Name the batch or subject folder students will belong to.</p>
-          </div>
-        </div>
-        <div class="access-setup-fields">
-          <div class="input-group"><label class="input-label">Group name *</label><input class="input-field" id="accessGroupName" placeholder="e.g. ACCA FA Batch 2026"></div>
-          <div class="input-group">
-            <label class="input-label" id="accessGroupCodeLabel">Access code *</label>
-            <input class="input-field" id="accessGroupCode" placeholder="e.g. FA2026-BRIGHT">
-            <div class="field-help" id="accessGroupCodeHelp">Students enter this code after signing in.</div>
-          </div>
-          <div class="input-group access-field-wide"><label class="input-label">Description</label><input class="input-field" id="accessGroupDescription" placeholder="Short note for this batch or subject"></div>
-        </div>
-      </section>
+    <button class="modal-close" type="button" aria-label="Close folder access" onclick="closeFolderAccess()">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </header>
 
-      <section class="access-setup-panel">
-        <div class="access-setup-panel-head">
-          <span class="access-step">2</span>
-          <div>
-            <h3>Access mode</h3>
-            <p>Choose how students enter this group.</p>
-          </div>
-        </div>
-        <div class="input-group access-mode-field">
-          <select class="input-field" id="accessGroupMode" onchange="updateAccessGroupModeUi()">
+  <div class="access-view-switch" role="group" aria-label="Folder access view">
+    <button class="btn btn-ghost" id="accessSettingsButton" type="button" aria-controls="accessSettings" aria-pressed="true" onclick="showFolderAccessView(false)">Settings</button>
+    <button class="btn btn-ghost" id="accessRequestsButton" type="button" aria-controls="accessEnrollmentPanel" aria-pressed="false" onclick="showFolderAccessView(true)">
+      Students &amp; requests <span class="badge badge-amber" id="accessPendingCount" hidden></span>
+    </button>
+  </div>
+
+  <div class="modal-body access-setup-body">
+    <input type="hidden" id="editAccessGroupId">
+    <input type="hidden" id="accessFolderId">
+    <div id="accessSettings">
+      <div class="access-setup-fields">
+        <div>
+          <label class="input-label" for="accessGroupMode">How students join</label>
+          <select class="input-field" id="accessGroupMode" aria-describedby="accessGroupModeHelp" onchange="updateAccessGroupModeUi()">
+            <option value="CODE">Access code</option>
             <option value="ALLOWLIST_CODE">Allowed Gmail + access code</option>
             <option value="APPROVAL_REQUIRED">Allowed Gmail + teacher approval</option>
             <option value="INVITE_ONLY">Invite only</option>
           </select>
-          <div class="field-help" id="accessGroupModeHelp"></div>
+          <p class="field-help" id="accessGroupModeHelp"></p>
         </div>
-      </section>
-
-      <section class="access-exam-panel access-setup-panel" id="accessExamPanel">
-        <div class="access-exam-head">
-          <div class="access-panel-title-row">
-            <span class="access-step">3</span>
-            <div>
-              <h3>Examinations</h3>
-              <p>Select the exams available inside this group.</p>
-            </div>
+        <div id="accessCodeField">
+          <label class="input-label" for="accessGroupCode">Folder code</label>
+          <div class="access-code-controls">
+            <input class="input-field" id="accessGroupCode" maxlength="40" placeholder="Generated when you save">
+            <button class="btn btn-outline" type="button" id="copyFolderCode" hidden onclick="copyAccessCode(this.dataset.code)">Copy code</button>
           </div>
-          <span class="badge badge-grey" id="accessExamCount">0 selected</span>
         </div>
-        <div class="access-exam-list" id="accessExamList"></div>
-      </section>
+      </div>
 
-      <section class="access-student-picker access-setup-panel" id="accessStudentPickerPanel">
+      <section class="access-student-picker" id="accessStudentPickerPanel">
         <div class="access-student-picker-head">
-          <div class="access-panel-title-row">
-            <span class="access-step">4</span>
-            <div>
-              <h3 id="accessStudentPickerTitle">Allowed students</h3>
-              <p id="accessStudentPickerHelp">Tick registered students who can use this group’s access code.</p>
-            </div>
+          <div>
+            <h3 id="accessStudentPickerTitle">Allowed students</h3>
+            <p class="field-help" id="accessStudentPickerHelp"></p>
           </div>
-          <span class="badge badge-grey" id="accessStudentCount">0 selected</span>
+          <span class="badge badge-grey" id="accessStudentCount" role="status">0 selected</span>
         </div>
         <div class="access-student-tools">
-          <input class="input-field" id="accessStudentSearch" placeholder="Search student name or Gmail" oninput="renderAccessStudentPicker()">
-          <select class="input-field" id="accessStudentSectionFilter" onchange="renderAccessStudentPicker()">
-            <option value="">All sections</option>
-          </select>
-          <button class="btn btn-outline btn-sm" type="button" id="accessSelectSectionBtn" onclick="selectAccessStudentSection()">Select section</button>
-          <button class="btn btn-outline btn-sm" type="button" onclick="setAllAccessStudents(true)">Select all shown</button>
+          <div>
+            <label class="input-label" for="accessStudentSearch">Find students</label>
+            <input class="input-field" id="accessStudentSearch" type="search" placeholder="Name or Gmail" oninput="renderAccessStudentPicker()">
+          </div>
+          <div>
+            <label class="input-label" for="accessStudentSectionFilter">Section</label>
+            <select class="input-field" id="accessStudentSectionFilter" onchange="renderAccessStudentPicker()">
+              <option value="">All sections</option>
+            </select>
+          </div>
+        </div>
+        <div class="access-selection-tools">
+          <button class="btn btn-ghost btn-sm" type="button" id="accessSelectSectionBtn" onclick="selectAccessStudentSection()">Select section</button>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="setAllAccessStudents(true)">Select shown</button>
           <button class="btn btn-ghost btn-sm" type="button" onclick="setAllAccessStudents(false)">Clear shown</button>
         </div>
         <div class="access-student-list" id="accessStudentList"></div>
-        <details class="access-extra-students">
-          <summary id="accessExtraStudentsSummary">Add Gmail accounts that are not registered yet</summary>
-          <textarea class="input-field" id="accessGroupStudents" rows="4" placeholder="student1@gmail.com&#10;Priya Thapa &lt;priya@gmail.com&gt;"></textarea>
-          <div class="field-help" id="accessExtraStudentsHelp">Optional. These Gmail accounts will be allowed after they create an account.</div>
+        <details class="access-disclosure">
+          <summary>Add unregistered Gmail accounts</summary>
+          <label class="input-label" for="accessGroupStudents">Gmail addresses, one per line</label>
+          <textarea class="input-field" id="accessGroupStudents" rows="3" placeholder="student@gmail.com"></textarea>
         </details>
       </section>
-
-      <section class="access-enrollment-panel access-setup-panel" id="accessEnrollmentPanel">
-        <div class="access-enrollment-head">
-          <div class="access-panel-title-row">
-            <span class="access-step">5</span>
-            <div>
-              <h3 id="accessEnrollmentTitle">Enrollment control</h3>
-              <p id="accessEnrollmentHelp">Approve requests or directly invite existing Gmail accounts.</p>
-            </div>
+      <details class="access-disclosure">
+        <summary>More settings</summary>
+        <div class="access-extra-settings">
+          <div>
+            <label class="input-label" for="accessGroupDescription">Description (optional)</label>
+            <input class="input-field" id="accessGroupDescription">
           </div>
+          <button class="btn btn-outline" type="button" id="rotateFolderCode" hidden onclick="rotateFolderCode()">Generate new code</button>
         </div>
-        <div class="access-invite-row">
-          <input class="input-field" id="accessInviteEmail" type="email" placeholder="student@gmail.com">
-          <input class="input-field" id="accessInviteName" placeholder="Student name optional">
-          <select class="input-field" id="accessInviteStatus">
-            <option value="ACTIVE">Enroll now</option>
-            <option value="PENDING">Require approval</option>
-          </select>
-          <button class="btn btn-outline btn-sm" id="accessInviteButton" onclick="inviteAccessGroupStudent()">Add Student</button>
-        </div>
-        <div class="access-enrollment-list" id="accessEnrollmentList"></div>
-      </section>
+      </details>
     </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModal('accessGroupModal')">Cancel</button>
-      <button class="btn btn-primary" onclick="saveAccessGroup()">Save Group</button>
-    </div>
-  </div>
-</div>
 
+    <section id="accessEnrollmentPanel" hidden aria-labelledby="accessEnrollmentTitle">
+      <div class="access-enrollment-head">
+        <h3 id="accessEnrollmentTitle">Requests and enrollments</h3>
+        <button class="btn btn-outline btn-sm" id="accessRefreshRequests" type="button" hidden onclick="refreshAccessRequests()">Refresh</button>
+      </div>
+      <div class="access-enrollment-list" id="accessEnrollmentList"></div>
+      <details class="access-disclosure" id="accessManualEnrollment" hidden>
+        <summary>Add a student manually</summary>
+        <form class="access-invite-row" onsubmit="event.preventDefault(); inviteAccessGroupStudent()">
+          <div>
+            <label class="input-label" for="accessInviteEmail">Student Gmail</label>
+            <input class="input-field" id="accessInviteEmail" type="email" required>
+          </div>
+          <div>
+            <label class="input-label" for="accessInviteName">Name (optional)</label>
+            <input class="input-field" id="accessInviteName">
+          </div>
+          <div>
+            <label class="input-label" for="accessInviteStatus">Access</label>
+            <select class="input-field" id="accessInviteStatus">
+              <option value="ACTIVE">Enroll now</option>
+              <option value="PENDING">Require approval</option>
+            </select>
+          </div>
+          <button class="btn btn-outline" id="accessInviteButton" type="submit">Add student</button>
+        </form>
+      </details>
+    </section>
+  </div>
+
+  <footer class="modal-footer">
+    <p class="access-feedback" id="accessFeedback" role="status"></p>
+    <button class="btn btn-outline" type="button" onclick="closeFolderAccess()">Close</button>
+    <button class="btn btn-primary" id="accessSaveButton" type="button" onclick="saveAccessGroup()">Save access</button>
+  </footer>
+</div>
+</div>
 <!-- ===== ADD / EDIT QUESTION MODAL ===== -->
 <div class="modal-backdrop is-hidden" id="questionModal">
   <div class="modal modal-wide question-builder-modal">
@@ -1116,6 +1185,7 @@
           <option value="">No section assigned</option>
         </select>
       </div>
+      <div class="input-group" id="userRollNumberGroup"><label class="input-label" for="userRollNumber">Student roll number</label><input class="input-field" id="userRollNumber" inputmode="numeric" maxlength="20"></div>
       <div class="input-group"><label class="input-label">Programme / Department</label><input class="input-field" id="userClass" placeholder="e.g. ACCA Applied Knowledge"></div>
       <div class="input-group"><label class="input-label">Phone</label><input class="input-field" id="userPhone"></div>
       <div class="input-group"><label class="input-label">Guardian</label><input class="input-field" id="userGuardian"></div>
@@ -1212,56 +1282,58 @@
 
 <!-- ===== ATTEMPT REVIEW MODAL ===== -->
 <div class="modal-backdrop is-hidden" id="attemptReviewModal">
-  <div class="modal modal-wide">
+  <div class="modal modal-wide attempt-review-dialog" role="dialog" aria-modal="true" aria-labelledby="attemptReviewTitle">
     <div class="modal-header">
       <div>
         <h2 id="attemptReviewTitle">Submission Review</h2>
         <p class="modal-subtitle" id="attemptReviewMeta">—</p>
       </div>
-      <button class="modal-close" onclick="closeModal('attemptReviewModal')">
+      <button class="modal-close" type="button" aria-label="Close submission review" onclick="closeAttemptReview()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="modal-body" id="attemptReviewBody"></div>
-    <div class="modal-footer"><button class="btn btn-primary" onclick="closeModal('attemptReviewModal')">Done</button></div>
+    <div class="modal-footer"><button class="btn btn-primary" onclick="closeAttemptReview()">Done</button></div>
   </div>
 </div>
 
 <div class="toast-area"></div>
-<script defer src="js/frontend-config.js?v=20261129-file-preview-api-1"></script>
-<script defer src="js/branding.js?v=20261204-audit-fixes"></script>
-<script defer src="js/api/http.js?v=20261204-audit-fixes"></script>
-<script defer src="js/api/user-normalizers.js?v=20260725-student-sections-1"></script>
-<script defer src="js/api/payloads.js?v=20261205-unified-authoring"></script>
-<script defer src="js/api/attempt-normalizers.js?v=20261203-summary"></script>
-<script defer src="js/api/client.js?v=20261205-unified-authoring"></script>
-<script defer src="js/shared/portal-format.js?v=20261204-case-workspace"></script>
+<script defer src="js/shared/browser-storage.js?v=20261212-exam-runtime"></script>
+<script defer src="js/shared/review-video.js?v=20261212-security-audit"></script>
+<script defer src="js/frontend-config.js?v=20261212-production-hardening"></script>
+<script defer src="js/branding.js?v=20261212-security-audit"></script>
+<script defer src="js/api/http.js?v=20261212-security-audit"></script>
+<script defer src="js/api/user-normalizers.js?v=20261211-teacher-requests"></script>
+<script defer src="js/api/payloads.js?v=20261212-drive-video"></script>
+<script defer src="js/api/attempt-normalizers.js?v=20261211-roll-review"></script>
+<script defer src="js/api/client.js?v=20261213-security-fixes"></script>
+<script defer src="js/shared/portal-format.js?v=20261213-security-fixes"></script>
 <script defer src="js/shared/ui.js?v=20261207-shared-toast"></script>
-<script defer src="js/admin/core.js?v=20261204-visible-sections"></script>
-<script defer src="js/admin/profile.js?v=20261125-question-bank-timeout-1"></script>
+<script defer src="js/admin/core.js?v=20261213-security-fixes"></script>
+<script defer src="js/admin/profile.js?v=20261212-security-audit"></script>
 <script defer src="js/admin/dashboard.js?v=20261202-class-tests"></script>
-<script defer src="js/admin/groups.js?v=20261204-security"></script>
-<script defer src="js/admin/exams.js?v=20261203-performance"></script>
+<script defer src="js/admin/groups.js?v=20261211-folder-access-layout"></script>
+<script defer src="js/admin/exams.js?v=20261212-security-audit"></script>
 <script defer src="js/admin/question-bank/state.js?v=20261125-image-only-question-1"></script>
-<script defer src="js/admin/question-bank/list.js?v=20261206-theme-label"></script>
+<script defer src="js/admin/question-bank/list.js?v=20261212-security-audit"></script>
 <script defer src="js/admin/question-bank/question-data.js?v=20261206-grouped-choices"></script>
-<script defer src="js/admin/question-bank/editor-templates.js?v=20261207-compact-answer-options"></script>
-<script defer src="js/admin/question-bank/editor-controls.js?v=20261205-manual-fill-choices"></script>
-<script defer src="js/admin/question-bank/draft-editor.js?v=20261207-grid-answer-panel"></script>
-<script defer src="js/admin/question-bank/actions.js?v=20261205-resume-table-draft"></script>
+<script defer src="js/admin/question-bank/editor-templates.js?v=20261213-security-fixes"></script>
+<script defer src="js/admin/question-bank/editor-controls.js?v=20261213-security-fixes"></script>
+<script defer src="js/admin/question-bank/draft-editor.js?v=20261213-security-fixes"></script>
+<script defer src="js/admin/question-bank/actions.js?v=20261212-security-audit"></script>
 <script defer src="js/admin/review-settings.js?v=20260721-action-guard-1"></script>
 <script defer src="js/admin/users/state.js?v=20260725-student-sections-1"></script>
-<script defer src="js/admin/users/registry.js?v=20261204-security"></script>
-<script defer src="js/admin/users/sections.js?v=20260725-student-sections-1"></script>
-<script defer src="js/admin/users/management.js?v=20261204-security"></script>
+<script defer src="js/admin/users/registry.js?v=20261213-security-fixes"></script>
+<script defer src="js/admin/users/sections.js?v=20261211-roll-review"></script>
+<script defer src="js/admin/users/management.js?v=20261213-security-fixes"></script>
 <script defer src="js/admin/users/bulk-import.js?v=20260725-student-sections-1"></script>
-<script defer src="js/admin/proctor.js?v=20261204-audit-fixes"></script>
-<script defer src="js/admin/grades.js?v=20261204-audit-fixes"></script>
-<script defer src="js/admin/attempt-review.js?v=20261205-table-answer-key"></script>
-<script defer src="js/admin/audit.js?v=20260629-2"></script>
-<script defer src="js/admin/branding.js?v=20260725-preview-decoration-1"></script>
+<script defer src="js/admin/proctor.js?v=20261212-production-hardening"></script>
+<script defer src="js/admin/grades.js?v=20261211-grade-export"></script>
+<script defer src="js/admin/attempt-review.js?v=20261212-drive-video"></script>
+<script defer src="js/admin/audit.js?v=20261211-audit-pagination"></script>
+<script defer src="js/admin/branding.js?v=20261213-security-fixes"></script>
 <script defer src="js/admin/ui.js?v=20261207-shared-toast"></script>
-<script defer src="js/admin/theme.js?v=20261206-theme-persistence"></script>
+<script defer src="js/admin/theme.js?v=20261212-exam-runtime"></script>
 <script defer src="js/password-visibility.js?v=20261125-1"></script>
 </body>
 </html>

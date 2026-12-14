@@ -1,23 +1,83 @@
 
     <!-- ===== GRADES ===== -->
     <div id="page-grades" class="is-hidden">
-      <div class="page-header">
-        <div class="page-title">Grades &amp; Analytics</div>
-        <div class="toolbar-row">
-          <select class="input-field btn-sm input-width-sm" id="gradeExamSelect" onchange="renderGrades()">
-          </select>
+      <header class="page-header">
+        <h1 class="page-title">Grades &amp; Analytics</h1>
+      </header>
+      <div class="page-body grades-workspace">
+        <div class="grade-view-switch" aria-label="Grades view" role="group">
+          <button class="btn btn-outline" type="button" data-grade-view="exam" aria-controls="gradeExamView" aria-pressed="true" onclick="setGradeView('exam')">By exam</button>
+          <button class="btn btn-outline" type="button" data-grade-view="student" aria-controls="gradeStudentView" aria-pressed="false" onclick="setGradeView('student')">By student</button>
         </div>
-      </div>
-      <div class="page-body">
-        <div class="card card-spaced">
-          <table class="data-table">
-            <thead><tr><th>Student</th><th>Score</th><th>Grade</th><th>Submitted</th><th>Violations</th><th>Hash</th><th>Actions</th></tr></thead>
-            <tbody id="gradeRows"></tbody>
-          </table>
+
+        <div class="grade-view" id="gradeExamView">
+          <div class="card grade-filter-panel">
+            <div class="grade-exam-filter">
+              <label class="input-label" for="gradeExamSelect">Exam</label>
+              <select class="input-field" id="gradeExamSelect" onchange="renderGrades()"></select>
+            </div>
+            <div class="grade-exam-filter">
+              <label class="input-label" for="gradeClassSelect">Class</label>
+              <select class="input-field" id="gradeClassSelect" onchange="renderGrades()"><option value="">All classes</option></select>
+            </div>
+            <dl class="grade-metrics" id="gradeExamMetrics" aria-label="Selected exam summary">
+              <div><dt>Submitted</dt><dd id="gradeSubmitted">—</dd></div>
+              <div><dt>Pass rate</dt><dd id="gradePassRate">—</dd></div>
+              <div><dt>Average score</dt><dd id="gradeAverage">—</dd></div>
+              <div><dt>Absent</dt><dd id="gradeAbsent">—</dd></div>
+            </dl>
+          </div>
+          <section class="card grade-card">
+            <header class="card-section-head"><h2 class="section-title" id="gradeResultsHeading">Exam results</h2></header>
+            <details class="grade-export" id="gradeExportOptions" hidden>
+              <summary class="btn btn-primary">Export results</summary>
+              <form onsubmit="event.preventDefault(); exportGradeResults(this)">
+                <fieldset>
+                  <legend>Columns to include</legend>
+                  <label><input type="checkbox" name="columns" value="name" checked> Student name</label>
+                  <label><input type="checkbox" name="columns" value="roll" checked> Roll no.</label>
+                  <label><input type="checkbox" name="columns" value="class" checked> Grade / class</label>
+                  <label><input type="checkbox" name="columns" value="marks" checked> Marks earned</label>
+                  <label><input type="checkbox" name="columns" value="total" checked> Total marks</label>
+                  <label><input type="checkbox" name="columns" value="score" checked> Score (%)</label>
+                  <label><input type="checkbox" name="columns" value="result" checked> Result</label>
+                  <label><input type="checkbox" name="columns" value="submitted"> Submitted</label>
+                  <label><input type="checkbox" name="columns" value="violations"> Violations</label>
+                </fieldset>
+                <button class="btn btn-primary btn-sm" type="submit">Download CSV</button>
+              </form>
+            </details>
+            <div class="grade-results-scroll" tabindex="0" role="region" aria-label="Exam results">
+              <table class="data-table" aria-labelledby="gradeResultsHeading">
+                <thead><tr><th>Roll no.</th><th>Student</th><th>Score</th><th>Status</th><th>Submitted</th><th>Violations</th><th>Actions</th></tr></thead>
+                <tbody id="gradeRows"></tbody>
+              </table>
+            </div>
+          </section>
+          <div class="analytics-row">
+            <section class="card grade-card"><header class="card-section-head"><h2 class="section-title">Score distribution</h2><p class="grade-note" id="scoreDistSummary"></p></header><div class="card-section-body" id="scoreDist"></div></section>
+            <section class="card grade-card"><header class="card-section-head"><h2 class="section-title">Hardest questions</h2></header><div class="card-section-body" id="hardQList"></div></section>
+          </div>
         </div>
-        <div class="analytics-row">
-          <div class="card"><div class="card-section-head"><div class="section-title">Score distribution</div></div><div class="card-section-body" id="scoreDist"></div></div>
-          <div class="card"><div class="card-section-head"><div class="section-title">Hardest questions</div></div><div class="card-section-body" id="hardQList"></div></div>
+
+        <div class="grade-view is-hidden" id="gradeStudentView">
+          <form class="card grade-filter-panel grade-filter-form" onsubmit="event.preventDefault(); searchGradeStudents()">
+            <div>
+              <label class="input-label" for="gradeStudentSearch">Student name or email</label>
+              <input class="input-field" type="search" id="gradeStudentSearch" placeholder="Search students" autocomplete="off" oninput="scheduleGradeStudentSearch()">
+            </div>
+            <button class="btn btn-primary" type="submit">Search</button>
+          </form>
+          <div class="grade-student-workspace">
+            <section class="card grade-card">
+              <header class="card-section-head grade-matches-heading">
+                <h2 class="section-title">Search results</h2>
+                <p class="grade-note" id="gradeStudentStatus" role="status"></p>
+              </header>
+              <ul class="grade-student-list" id="gradeStudentMatches" onclick="const row = event.target.closest('[data-grade-student]'); if (row) renderGradeStudent(row.dataset.gradeStudent)"></ul>
+            </section>
+            <section class="card grade-card" id="gradeStudentResult"></section>
+          </div>
         </div>
       </div>
     </div>

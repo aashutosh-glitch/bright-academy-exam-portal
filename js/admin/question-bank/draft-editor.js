@@ -107,7 +107,7 @@ function renderQuestionDrafts(questions=[]) {
     bindQuestionDraftEnterFlow(draftId);
   });
   list.oninput = event => {
-    if (event.target.id.startsWith('qPoints_') || event.target.id.startsWith('scenarioPoints_') || event.target.matches('[data-editor-answer-weight]')) updateQuestionMarksSummary();
+    if (event.target.id.startsWith('qPoints_') || event.target.id.startsWith('scenarioPoints_') || event.target.matches('[data-editor-answer-weight], .matrix-row-marks')) updateQuestionMarksSummary();
   };
   const saveBtn = document.getElementById('saveQuestionBtn');
   const editId = document.getElementById('editQuestionId')?.value;
@@ -136,6 +136,11 @@ function formatMarks(value) {
   return String(Number(Number(value).toFixed(2)));
 }
 
+function matrixDraftMarks(draftId) {
+  return Number(formatMarks(Array.from(document.querySelectorAll(`#matrixRows_${draftId} .matrix-row-marks`))
+    .reduce((sum, input) => sum + Number(input.value || 0), 0)));
+}
+
 function updateQuestionMarksSummary() {
   const examId = document.getElementById('qExamAssign')?.value;
   const exam = getExams().find(item => item.id === examId);
@@ -152,7 +157,7 @@ function updateQuestionMarksSummary() {
   const editedPoints = (exam?.questions || []).reduce((sum, question) => sum + (editedIds.has(question.id) ? assignedPoints(question) : 0), 0);
   const drafts = questionDraftIds.reduce((sum, draftId) => {
     const type = useTableAnswers(draftId) ? 'table' : document.getElementById(`qType_${draftId}`)?.value;
-    const points = type === 'scenario'
+    const points = type === 'matrix' ? matrixDraftMarks(draftId) : type === 'scenario'
       ? Array.from(document.querySelectorAll(`#scenarioParts_${draftId} .scenario-part-item`)).reduce((partSum, part) => partSum + Number(document.getElementById(`scenarioPoints_${draftId}_${part.dataset.partId}`)?.value || 0), 0)
       : type === 'table'
         ? tableAnswerPoints(collectContentTablesFromDraft(draftId, { allowEmpty:true }))
@@ -319,7 +324,7 @@ function updateCorrectKeyUI(draftId) {
   scenarioEl.style.display = type === 'scenario' ? 'block' : 'none';
   writtenEl.style.display = type === 'written' ? 'flex' : 'none';
   optionsEl.style.display = (type === 'single' || type === 'multi') ? 'grid' : 'none';
-  const usesCalculatedMarks = tableModeOn || type === 'scenario';
+  const usesCalculatedMarks = tableModeOn || type === 'scenario' || type === 'matrix';
   if (marksField) {
     marksField.hidden = usesCalculatedMarks;
     marksField.disabled = usesCalculatedMarks;
@@ -339,6 +344,7 @@ function addMatrixRow(draftId) {
   const columns = Array.from(document.querySelectorAll(`#matrixColumns_${draftId} .matrix-column-input`)).map(input => ({ id: input.dataset.columnId, label: input.value.trim() }));
   rowsEl.insertAdjacentHTML('beforeend', matrixRowTemplate(draftId, { id: rowId, text: '' }, rowsEl.children.length, columns, ''));
   document.getElementById(`matrixRowText_${draftId}_${rowId}`)?.focus();
+  updateQuestionMarksSummary();
 }
 
 function removeMatrixRow(draftId, rowId) {
@@ -349,9 +355,11 @@ function removeMatrixRow(draftId, rowId) {
   rowEl.remove();
   Array.from(rowsEl.children).forEach((row, index) => {
     row.querySelector('.matrix-statement-input').setAttribute('aria-label', `Statement ${index + 1}`);
+    row.querySelector('.matrix-row-marks').setAttribute('aria-label', `Marks for statement ${index + 1}`);
     row.querySelector('.matrix-remove-statement').setAttribute('aria-label', `Remove statement ${index + 1}`);
   });
   focusRow?.querySelector('.matrix-statement-input')?.focus();
+  updateQuestionMarksSummary();
 }
 
 function addMatrixColumn(draftId) {
@@ -622,7 +630,15 @@ function getDraftQuestionData(draftId, index, opts={}) {
   const remark = document.getElementById(`qRemark_${draftId}`)?.value.trim() || '';
   const imageData = document.getElementById(`imageData_${draftId}`)?.value || '';
   const remarkImageData = document.getElementById(`remarkImageData_${draftId}`)?.value || '';
-  const remarkVideoUrl = document.getElementById(`remarkVideoData_${draftId}`)?.value || '';
+  const videoInput = document.getElementById(`remarkVideoData_${draftId}`);
+  const videoLink = videoInput?.value.trim() || '';
+  const preview = videoLink ? validateQuestionVideoField(videoInput) : '';
+  if (videoLink && !preview && !opts.allowPartial) {
+    const error = new Error('Enter a valid HTTPS Google Drive video file link.');
+    error.field = videoInput;
+    throw error;
+  }
+  const remarkVideoUrl = preview || videoLink || (videoInput?.dataset.legacy === 'true' ? preservedReviewVideo : '');
   const type = useTableAnswers(draftId) ? 'table' : normalizeQuestionType(document.getElementById(`qType_${draftId}`)?.value || 'single');
   const contentTables = collectContentTablesFromDraft(draftId);
   const imageFollowUpText = document.getElementById(`imageFollowUp_${draftId}`)?.value.trim() || '';
@@ -646,7 +662,7 @@ function getDraftQuestionData(draftId, index, opts={}) {
       __caseImageFollowUp: document.getElementById(`caseImageFollowUp_${draftId}`)?.value.trim() || ''
     } : {})
   });
-  const points = type === 'table'
+  const points = type === 'matrix' ? matrixDraftMarks(draftId) : type === 'table'
     ? tableAnswerPoints(contentTables)
     : Number(document.getElementById(`qPoints_${draftId}`)?.value || 1);
   const options = Object.fromEntries(Array.from(document.querySelectorAll(`#questionOptions_${draftId} .question-option-input`)).map(input => [input.closest('[data-option-key]').dataset.optionKey, input.value.trim()]));
@@ -665,7 +681,8 @@ function getDraftQuestionData(draftId, index, opts={}) {
       const rowId = rowEl.dataset.rowId || `r${rowIndex + 1}`;
       return {
         id: rowId,
-        text: document.getElementById(`matrixRowText_${draftId}_${rowId}`)?.value.trim() || ''
+        text: document.getElementById(`matrixRowText_${draftId}_${rowId}`)?.value.trim() || '',
+        points: Number(rowEl.querySelector('.matrix-row-marks')?.value || 0)
       };
     });
     const correctKeys = rows.map(row => {
@@ -729,10 +746,10 @@ function getDraftQuestionData(draftId, index, opts={}) {
 
   const label = caseId ? `Task ${index + 1}` : `Question ${questionDraftNumberOffset() + index + 1}`;
   if (text.length < 3 && !imageData && !(type === 'table' && contentTables.length > 0)) throw new Error(`${label}: enter question text, add a question photo, or add table content.`);
-  if (!['table', 'scenario'].includes(type) && caseId && (!Number.isFinite(points) || Number(points.toFixed(2)) !== points || points < 0.01 || points > 100)) {
+  if (!['table', 'scenario', 'matrix'].includes(type) && caseId && (!Number.isFinite(points) || Number(points.toFixed(2)) !== points || points < 0.01 || points > 100)) {
     throw new Error(`${label}: task marks must be from 0.01 to 100 with at most two decimal places.`);
   }
-  if (!['table', 'scenario'].includes(type) && !caseId && (!Number.isInteger(points) || points < 1 || points > 100)) throw new Error(`${label}: marks must be a whole number from 1 to 100.`);
+  if (!['table', 'scenario', 'matrix'].includes(type) && !caseId && (!Number.isInteger(points) || points < 1 || points > 100)) throw new Error(`${label}: marks must be a whole number from 1 to 100.`);
   if (type === 'table' && (!Number.isFinite(points) || points < 0.01 || points > 100)) throw new Error(`${label}: table answer marks must total from 0.01 to 100.`);
 
   if (type === 'table') {
@@ -774,6 +791,7 @@ function getDraftQuestionData(draftId, index, opts={}) {
 
   if (type === 'matrix') {
     const matrix = buildMatrix();
+    if (points < 0.01 || points > 100 || matrix.options.rows.some(row => !Number.isFinite(row.points) || row.points < 0 || Number(row.points.toFixed(2)) !== row.points)) throw new Error(`${label}: enter valid row marks with up to two decimal places and a total from 0.01 to 100.`);
     const emptyRows = matrix.options.rows.filter(row => !row.text);
     if (emptyRows.length) throw new Error(`${label}: fill every matrix row.`);
     if (matrix.options.columns.some(column => !column.label)) throw new Error(`${label}: fill every matrix column.`);
@@ -820,10 +838,18 @@ function getDraftQuestionData(draftId, index, opts={}) {
 function collectQuestionDraftValues(opts={}) {
   return questionDraftIds.map((draftId, index) => {
     try {
+      if (!opts.allowPartial && ['imageData', 'caseImage', 'remarkImageData'].some(field =>
+        document.getElementById(`${field}_${draftId}`)?.pendingImageFile)) {
+        throw new Error('Wait for the image to finish processing before saving.');
+      }
       return getDraftQuestionData(draftId, index, opts);
     } catch (error) {
       if (!opts.allowPartial) {
         showQuestionDraft(draftId, true);
+        if (error.field) {
+          error.field.closest('details')?.setAttribute('open', '');
+          error.field.focus();
+        }
         if (error.tableCell) {
           const { tableId, row, column } = error.tableCell;
           const list = document.getElementById(`contentTables_${draftId}`);

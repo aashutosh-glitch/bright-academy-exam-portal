@@ -1,4 +1,17 @@
-import { questionPoints } from './questionPoints.js';
+import { questionPoints } from '../utils/questionPoints.js';
+
+const privateOptionKeys = new Set([
+  'answer', 'tolerance', 'correctanswer', 'correctanswers', 'correctoption', 'correctoptions',
+  'correctkeys', 'correctchoices', 'explanation', 'remark', 'remarkimagedata', 'remarkvideourl'
+]);
+
+function stripPrivateOptionFields(value) {
+  if (Array.isArray(value)) return value.map(stripPrivateOptionFields);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => !privateOptionKeys.has(key.toLowerCase()))
+    .map(([key, item]) => [key, stripPrivateOptionFields(item)]));
+}
 
 export function studentQuestionShape(question) {
   const source = question.options || {};
@@ -21,7 +34,8 @@ export function studentQuestionShape(question) {
   if (['SINGLE', 'MULTI', 'TRUE_FALSE'].includes(question.type)) {
     if (question.type !== 'TRUE_FALSE' && source.__optionLabelStyle === 'roman') options.__optionLabelStyle = 'roman';
     for (const [key, value] of Object.entries(source)) {
-      if (!key.startsWith('__') && !['answer', 'tolerance', 'correctAnswer', 'correctKeys'].includes(key)) options[key] = value;
+      if (!key.startsWith('__') && !privateOptionKeys.has(key.toLowerCase()) &&
+          ['string', 'number', 'boolean'].includes(typeof value)) options[key] = value;
     }
   } else if (question.type === 'MATRIX') {
     options.rows = (Array.isArray(source.rows) ? source.rows : []).map(({ id, text }) => ({ id, text }));
@@ -53,7 +67,7 @@ export function studentQuestionShape(question) {
     id: question.id,
     type: question.type,
     text: question.text,
-    options,
+    options: stripPrivateOptionFields(options),
     points: questionPoints(question),
     sortOrder: question.sortOrder,
     imageData: question.imageData

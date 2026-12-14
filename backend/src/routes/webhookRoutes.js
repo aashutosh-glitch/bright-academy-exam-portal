@@ -5,7 +5,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
-import { requireTeacherOrAdmin } from '../middleware/auth.js';
+import { requireSuperAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { badRequest, forbidden, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
@@ -72,7 +72,7 @@ function verifyWebhookSignature(payload, signature, secret) {
 }
 
 async function deliverWebhook(webhook, event, payload) {
-  const body = JSON.stringify({ event, timestamp: new Date().toISOString(), data: payload });
+  const body = JSON.stringify({ event, timestamp: new Date().toISOString(), deliveryId: crypto.randomUUID(), data: payload });
   const signature = 'sha256=' + crypto.createHmac('sha256', webhook.secret).update(body).digest('hex');
   
   try {
@@ -111,16 +111,16 @@ export async function registerWebhookRoutes(app, opts={}) {
   const adminWriteRateLimit = { max: env.adminWriteRateLimitPerMinute, timeWindow: '1 minute' };
 
   // Webhook configuration (stored in BrandSetting for simplicity)
-  app.get('/api/webhooks', { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.get('/api/webhooks', { preHandler: requireSuperAdmin() }, async (request) => {
     const settings = await prisma.brandSetting.findUnique({ where: { id: 'default' } });
     const webhooks = settings?.settings?.webhooks || [];
     return { webhooks: webhooks.map(w => ({ ...w, secret: '***' })) };
   });
 
-  app.post('/api/webhooks', { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.post('/api/webhooks', { preHandler: requireSuperAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(webhookSchema, request.body);
     await validateWebhookUrl(body.url);
-    if (!webhookEventTypes.every(e => body.events.includes(e))) {
+    if (!body.events.every(event => webhookEventTypes.includes(event))) {
       throw badRequest('Invalid event types');
     }
 
@@ -140,7 +140,7 @@ export async function registerWebhookRoutes(app, opts={}) {
     return { webhook: { ...newWebhook, secret: '***' } };
   });
 
-  app.delete('/api/webhooks/:id', { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.delete('/api/webhooks/:id', { preHandler: requireSuperAdmin() }, async (request) => {
     const settings = await prisma.brandSetting.findUnique({ where: { id: 'default' } });
     if (!settings?.settings?.webhooks) throw notFound('No webhooks configured');
     const webhooks = settings.settings.webhooks.filter(w => w.id !== request.params.id);
@@ -159,7 +159,12 @@ export async function registerWebhookRoutes(app, opts={}) {
     const match = typeof header === 'string' && /^(?:sha256=)?([\da-f]{64})$/i.exec(header);
     if (!match) throw forbidden('Invalid webhook signature');
     const signature = Buffer.from(match[1], 'hex');
-    const event = request.headers['x-webhook-event'] || '';
+    const { event, timestamp, deliveryId } = validate(z.object({
+      event: z.enum(webhookEventTypes), timestamp: z.string().datetime(), deliveryId: z.string().uuid()
+    }), request.body);
+    if (request.headers['x-webhook-event'] !== event || Math.abs(Date.now() - Date.parse(timestamp)) > 5 * 60_000) {
+      throw forbidden('Invalid or expired webhook delivery');
+    }
     const payload = JSON.stringify(request.body);
     if (payload === undefined) throw badRequest('Webhook payload is required');
     
@@ -169,12 +174,11 @@ export async function registerWebhookRoutes(app, opts={}) {
     for (const webhook of webhooks) {
       if (webhook.enabled && webhook.events.includes(event)) {
         if (verifyWebhookSignature(payload, signature, webhook.secret)) {
-          await audit({ 
-            action: `WEBHOOK_RECEIVED_${event.toUpperCase()}`, 
-            entityType: 'Webhook', 
-            entityId: webhook.id, 
-            request,
-            after: { event, verified: true }
+          const id = crypto.createHash('sha256').update(JSON.stringify([webhook.id, deliveryId])).digest('hex');
+          await prisma.auditLog.createMany({
+            data: [{ id, action: `WEBHOOK_RECEIVED_${event.toUpperCase()}`, entityType: 'Webhook',
+              entityId: webhook.id, ipAddress: request.ip, after: { event, verified: true } }],
+            skipDuplicates: true
           });
           return { ok: true };
         }

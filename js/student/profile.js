@@ -31,9 +31,13 @@ async function ensureStudentSectionAssigned() {
 
 async function syncStudentProfileFromApi() {
   try {
-    if (!await window.BrightAPI.isReady()) return;
+    if (!await window.BrightAPI.isBackendOnline()) return;
     const result = await window.BrightAPI.me();
-    if (!result.user || result.user.role !== 'student') return;
+    if (!result.user || result.user.role !== 'student' || result.user.userId !== session?.userId) {
+      saveSharedData(null);
+      window.location.href = 'index.html?forceLogin=1';
+      return;
+    }
     const previousSectionId = session?.profile?.studentSectionId || '';
     session = { ...session, ...result.user };
     updateSidebarAvatar();
@@ -52,14 +56,14 @@ async function syncStudentProfileFromApi() {
 
 function profileAvatarHTML(name, imageData, sizeClass='profile-avatar-lg') {
   const initials = (name||'ST').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
-  return `<div class="${sizeClass}" id="profilePhotoPreview">${imageData ? `<img src="${escapeAttr(imageData)}" alt="">` : initials}</div>`;
+  return `<div class="${escapeAttr(sizeClass)}" id="profilePhotoPreview">${imageData ? `<img src="${escapeAttr(imageData)}" alt="">` : escapeHTML(initials)}</div>`;
 }
 
 function updateSidebarAvatar() {
   const avatar = document.getElementById('sidebarAvatar');
   if (!avatar) return;
   const initials = (session.name||'ST').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
-  avatar.innerHTML = session.profileImageData ? `<img src="${escapeAttr(session.profileImageData)}" alt="">` : initials;
+  avatar.innerHTML = session.profileImageData ? `<img src="${escapeAttr(session.profileImageData)}" alt="">` : escapeHTML(initials);
 }
 
 function readProfilePhoto(input) {
@@ -104,7 +108,7 @@ async function openProfileModal() {
   document.getElementById('profileBody').innerHTML = `
     <div class="profile-photo-editor">
       ${profileAvatarHTML(session.name, pendingProfileImageData)}
-      <div><div class="profile-name">${session.name||'Student'}</div><div class="profile-email">${session.email||'Signed in account'}</div></div>
+      <div><div class="profile-name">${escapeHTML(session.name || 'Student')}</div><div class="profile-email">${escapeHTML(session.email || 'Signed in account')}</div></div>
       <div class="profile-photo-actions">
         <label class="btn btn-outline btn-sm">Change Photo<input type="file" accept="image/png,image/jpeg,image/webp" class="is-hidden" onchange="readProfilePhoto(this)"></label>
         <button class="btn btn-ghost btn-sm" type="button" onclick="removeProfilePhoto()">Remove</button>

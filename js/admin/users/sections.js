@@ -145,11 +145,12 @@ function renderStudentSectionMembers(section, users=[]) {
       user.email,
       profile.studentSectionName,
       profile.className,
+      profile.rollNumber,
       profile.phone,
       profile.guardian,
       profile.address
     ].some(value => String(value || '').toLowerCase().includes(query));
-  });
+  }).sort((a, b) => compareStudentRollNumbers({ ...a.profile, name: a.name }, { ...b.profile, name: b.name }));
   if (!users.length) {
     body.innerHTML = '<div class="section-members-empty">No students are assigned to this section yet.</div>';
     return;
@@ -170,7 +171,7 @@ function renderStudentSectionMembers(section, users=[]) {
             <div class="section-member-main">
               <strong>${escapeHTML(user.name || user.email)}</strong>
               <span>${escapeHTML(user.email)}</span>
-              <small>${escapeHTML([profile.className, profile.phone, profile.guardian].filter(Boolean).join(' · ') || 'No extra details')}</small>
+              <small>${escapeHTML([profile.rollNumber && `Roll no. ${profile.rollNumber}`, profile.className, profile.phone, profile.guardian].filter(Boolean).join(' · ') || 'No extra details')}</small>
             </div>
             <select class="input-field section-member-select" id="sectionMove_${escapeAttr(user.id)}" data-current-section="${escapeAttr(profile.studentSectionId || '')}" onchange="updateSectionMoveButton('${escapeAttr(user.id)}')">
               ${sectionMemberOptions(profile.studentSectionId || '')}

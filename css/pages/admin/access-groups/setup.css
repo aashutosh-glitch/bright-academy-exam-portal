@@ -20,78 +20,92 @@
 }
 
 .access-setup-modal {
-  max-width:min(1120px,calc(100vw - 32px));
+  --access-gutter: clamp(16px, 4vw, 28px);
+  display: flex;
+  flex-direction: column;
+  max-width: 800px;
+  border: 1px solid var(--border-md);
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+#accessGroupModal { background: rgb(0 0 0 / 58%); }
+#accessGroupModal[hidden],
+.access-setup-modal [hidden] { display: none; }
+
+.access-setup-modal .modal-header {
+  gap: 12px;
+  padding: 20px var(--access-gutter) 16px;
+}
+
+.access-setup-modal .modal-header p {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.access-view-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 var(--access-gutter);
+  border-bottom: 1px solid var(--border);
+}
+
+.access-view-switch .btn {
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  border-bottom: 2px solid transparent;
+  white-space: normal;
+}
+
+.access-view-switch [aria-pressed="true"] {
+  background: var(--red-50);
+  border-bottom-color: var(--focus-ring);
+  color: var(--text-primary);
+  font-weight: 700;
 }
 
 .access-setup-body {
-  display:grid;
-  gap:14px;
-  background:var(--grey-50);
-}
-
-.access-setup-panel {
-  border:1px solid var(--border);
-  border-radius:var(--radius-lg);
-  background:var(--white);
-  box-shadow:var(--shadow-sm);
-}
-
-.access-setup-basics,
-.access-setup-body > .access-setup-panel:not(.access-exam-panel):not(.access-student-picker):not(.access-enrollment-panel) {
-  padding:16px;
-}
-
-.access-setup-panel-head,
-.access-panel-title-row {
-  display:flex;
-  align-items:flex-start;
-  gap:12px;
-}
-
-.access-setup-panel-head {
-  margin-bottom:14px;
-}
-
-.access-setup-panel-head h3,
-.access-panel-title-row h3 {
-  margin:0;
-  color:var(--text-primary);
-  font-size:.96rem;
-}
-
-.access-setup-panel-head p,
-.access-panel-title-row p {
-  margin:3px 0 0;
-  color:var(--text-muted);
-  font-size:.78rem;
-  line-height:1.45;
-}
-
-.access-step {
-  width:28px;
-  height:28px;
-  display:inline-grid;
-  place-items:center;
-  border-radius:50%;
-  background:var(--primary);
-  color:var(--white);
-  flex:0 0 auto;
-  font-size:.78rem;
-  font-weight:800;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px var(--access-gutter);
+  scrollbar-gutter: stable;
 }
 
 .access-setup-fields {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: start;
+  gap: 16px;
 }
 
-.access-field-wide {
-  grid-column:1/-1;
+.access-code-controls,
+.access-extra-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
 }
 
-.access-mode-field {
-  max-width:520px;
+.access-code-controls .input-field { font-family: var(--font-mono); }
+
+.access-setup-modal .modal-footer {
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 12px var(--access-gutter);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.access-setup-modal :is(.btn, .input-field, .modal-close) { min-height: 44px; }
+.access-feedback { margin-inline-end: auto; font-size: .875rem; overflow-wrap: anywhere; }
+.access-feedback:empty { display: none; }
+.access-feedback.is-error { color: var(--focus-ring); }
+
+@media (max-width: 560px) {
+  .access-setup-modal .input-field { font-size: 1rem; }
+  .access-feedback { flex-basis: 100%; }
+  .access-extra-settings { grid-template-columns: minmax(0, 1fr); }
+  .access-extra-settings .btn { justify-self: start; }
 }
 
 .access-groups-grid {

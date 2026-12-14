@@ -67,3 +67,9 @@
     flex-direction:column;
   }
 }
+
+.joined-group-list [aria-pressed="true"] {
+  background: var(--red-600);
+  border-color: var(--red-600);
+  color: #fff;
+}

@@ -61,6 +61,7 @@ enum AuditSeverity {
 }
 
 enum GroupAccessMode {
+  CODE
   ALLOWLIST_CODE
   APPROVAL_REQUIRED
   INVITE_ONLY
@@ -75,6 +76,7 @@ enum EnrollmentStatus {
 model User {
   id              String        @id @default(cuid())
   email           String        @unique
+  emailVerifiedAt DateTime?
   emailChangeHash String?
   emailChangeExpiresAt DateTime?
   passwordHash    String
@@ -202,6 +204,7 @@ model Exam {
 
 model ExamFolder {
   id          String   @id @default(cuid())
+  accessGroupId String? @unique
   name        String
   createdById String
   createdAt   DateTime @default(now())
@@ -209,6 +212,7 @@ model ExamFolder {
 
   createdBy User   @relation("ExamFolderCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
   exams     Exam[]
+  accessGroup ExamGroup? @relation(fields: [accessGroupId], references: [id], onDelete: Restrict)
 
   @@unique([createdById, name])
   @@index([createdById])
@@ -226,6 +230,7 @@ model ExamGroup {
 
   createdBy       User            @relation("GroupCreatedBy", fields: [createdById], references: [id])
   exams           Exam[]
+  folder          ExamFolder?
   allowedStudents GroupAllowedStudent[]
   enrollments     GroupEnrollment[]
 
@@ -237,6 +242,7 @@ model GroupAllowedStudent {
   groupId     String
   email       String
   name        String?
+  claimedUserId String?
   createdAt   DateTime  @default(now())
 
   group       ExamGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
@@ -352,6 +358,7 @@ model AuditLog {
 
   actor       User?         @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
 
+  @@index([createdAt, id])
   @@index([actorId, createdAt])
   @@index([entityType, entityId])
   @@index([action, createdAt])

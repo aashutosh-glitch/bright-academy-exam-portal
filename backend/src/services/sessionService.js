@@ -2,12 +2,12 @@ import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { randomToken, sha256 } from '../utils/security.js';
 
-export async function createSession({ userId, request }) {
+export async function createSession({ userId, request }, db = prisma) {
   const rawToken = randomToken(48);
   const tokenHash = sha256(rawToken);
   const expiresAt = new Date(Date.now() + env.sessionTtlSeconds * 1000);
 
-  await prisma.session.create({
+  await db.session.create({
     data: {
       userId,
       tokenHash,
@@ -20,12 +20,14 @@ export async function createSession({ userId, request }) {
   return { rawToken, expiresAt };
 }
 
-export async function getSessionUser(rawToken) {
+export async function getSessionUser(rawToken, loadProfile = true) {
   if (!rawToken) return null;
   const tokenHash = sha256(rawToken);
   const session = await prisma.session.findUnique({
     where: { tokenHash },
-    include: { user: { include: { studentProfile: true, teacherProfile: true } } }
+    include: { user: loadProfile
+      ? { include: { studentProfile: true, teacherProfile: true } }
+      : { select: { id: true, role: true, status: true } } }
   });
 
   if (!session || session.revokedAt) return null;
@@ -49,8 +51,8 @@ export async function revokeSession(rawToken) {
   });
 }
 
-export async function revokeAllUserSessions(userId) {
-  await prisma.session.updateMany({
+export async function revokeAllUserSessions(userId, db = prisma) {
+  await db.session.updateMany({
     where: { userId, revokedAt: null },
     data: { revokedAt: new Date() }
   });

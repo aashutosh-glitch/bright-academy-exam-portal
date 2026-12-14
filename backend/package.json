@@ -11,6 +11,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
+    "mfa:encrypt-legacy": "node scripts/encrypt-legacy-totp.js",
     "prisma:studio": "prisma studio",
     "seed": "node prisma/seed.js",
     "import:mock1": "node prisma/import-mock1-practice.js",
@@ -38,6 +39,7 @@
     "ioredis": "^5.4.1",
     "nodemailer": "^10.6.1",
     "prisma": "^5.22.0",
+    "sharp": "^0.34.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {

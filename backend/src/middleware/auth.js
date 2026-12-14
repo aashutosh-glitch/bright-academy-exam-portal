@@ -4,7 +4,7 @@ import { getSessionUser } from '../services/sessionService.js';
 
 export async function attachUser(request) {
   const token = request.cookies?.[env.sessionCookieName];
-  const result = await getSessionUser(token);
+  const result = await getSessionUser(token, request.routeOptions?.config?.loadSessionProfile !== false);
   request.auth = result;
 }
 

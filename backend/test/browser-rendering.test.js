@@ -4,12 +4,67 @@ import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 
 function browserScripts(...paths) {
-  const context = createContext({ window: {} });
-  for (const path of ['js/shared/portal-format.js', ...paths]) {
+  const context = createContext({ window: {}, URL });
+  for (const path of ['js/shared/portal-format.js', 'js/shared/review-video.js', 'js/shared/browser-storage.js', 'js/student/exam/state.js', ...paths]) {
     runInContext(readFileSync(new URL('../../' + path, import.meta.url), 'utf8'), context);
   }
+  context.examState = runInContext('examState', context);
   return context;
 }
+
+test('folder access prioritizes pending requests and keeps manual approvals pending by default', () => {
+  const ctx = browserScripts('js/admin/groups.js');
+  const elements = Object.fromEntries([
+    'accessEnrollmentList', 'accessPendingCount', 'accessRefreshRequests', 'accessManualEnrollment', 'accessInviteStatus'
+  ].map(id => [id, { dataset: {} }]));
+  ctx.document = { getElementById: id => elements[id] };
+  ctx.renderEnrollmentControl({ id: 'folder', accessMode: 'APPROVAL_REQUIRED', enrollments: [
+    { id: 'active', status: 'ACTIVE', user: { name: 'Enrolled student' } },
+    { id: 'pending', status: 'PENDING', user: { name: 'Waiting student' } }
+  ] });
+  assert.equal(elements.accessPendingCount.textContent, '1 pending');
+  assert.equal(elements.accessInviteStatus.value, 'PENDING');
+  const html = elements.accessEnrollmentList.innerHTML;
+  assert.ok(html.indexOf('Waiting student') < html.indexOf('Enrolled student'));
+  assert.match(html, /btn-primary[^>]+>Approve</);
+  ctx.renderEnrollmentControl({ id: 'folder', accessMode: 'APPROVAL_REQUIRED', enrollments: [] });
+  assert.equal(elements.accessPendingCount.hidden, true);
+});
+
+test('audit navigation paginates one local calendar day and resets on a date change', async () => {
+  const ctx = browserScripts('js/admin/audit.js');
+  const elements = Object.fromEntries([
+    'page-audit', 'auditDayHeading', 'auditRows', 'auditStatus', 'auditPages', 'auditNewer', 'auditOlder', 'auditNextDay'
+  ].map(id => [id, {}]));
+  elements.auditDate = {
+    value: '2026-03-08',
+    get valueAsDate() { return new Date(this.value); }
+  };
+  const calls = [];
+  ctx.getComputedStyle = () => ({ display: 'block' });
+  ctx.document = { getElementById: id => elements[id] };
+  ctx.window.BrightAPI = { async listAuditLogs(params) {
+    calls.push(params);
+    return { logs: [{ action: 'USER_LOGIN', actorEmail: '<actor>' }], nextCursor: params.cursor ? null : 'entry-25' };
+  } };
+
+  await ctx.renderAudit();
+  assert.equal(calls[0].from, new Date(2026, 2, 8).toISOString());
+  assert.equal(calls[0].before, new Date(2026, 2, 9).toISOString());
+  assert.equal(elements.auditStatus.textContent, 'Showing entries 1–1');
+  assert.match(elements.auditRows.innerHTML, /&lt;actor&gt;/);
+  await elements.auditOlder.onclick();
+  assert.equal(calls[1].cursor, 'entry-25');
+  elements.auditDate.value = '2026-03-07';
+  await ctx.selectAuditDay();
+  assert.equal(calls[2].cursor, null);
+  assert.equal(calls[2].before, calls[0].from);
+
+  ctx.window.BrightAPI.listAuditLogs = async () => ({ logs: [{ action: 'USER_LOGIN' }] });
+  await ctx.renderAudit();
+  assert.match(elements.auditStatus.textContent, /does not support audit date filtering/);
+  assert.doesNotMatch(elements.auditRows.innerHTML, /USER_LOGIN/);
+});
 
 test('exam option labels and keys are rendered as data', () => {
   const ctx = browserScripts('js/student/exam/runner.js');
@@ -21,7 +76,7 @@ test('exam option labels and keys are rendered as data', () => {
 
 test('blank table answers use the full cell and have a non-visible accessible name', () => {
   const ctx = browserScripts('js/student/exam/runner.js');
-  ctx.answers = { schedule: ['tc:assets:0:1:400'] };
+  ctx.examState.answers = { schedule: ['tc:assets:0:1:400'] };
   const html = ctx.questionContentTablesHTML({ id: 'schedule', type: 'table', options: { __contentTables: [{
     id: 'assets', columns: ['Particulars', 'Land & buildings'], rows: [['Additions', '']],
     answerCells: [{ row: 0, column: 1, type: 'number' }]
@@ -48,12 +103,12 @@ test('registry logout keeps the displayed name out of the button handler', async
   const button = { dataset: { logoutUser: 'student' } };
   const tbody = { innerHTML: '', querySelectorAll: () => [button] };
   Object.assign(ctx, {
-    document: { getElementById: id => id === 'studentRows' ? tbody : null },
+    document: { getElementById: id => id === 'studentRows' ? tbody : { value: '', classList: { toggle() {} }, querySelectorAll: () => [] } },
     window: { BrightAPI: { listUsers: async () => ({
-      users: [{ id: 'student', name: "Anne O'Neil", status: 'ACTIVE' }]
+      users: [{ id: 'student', name: "Anne O'Neil", status: 'ACTIVE', roleRaw: 'STUDENT' }]
     }) } },
-    session: { id: 'staff' }, studentSearch: '',
-    syncStudentSections() {}, renderRegistrySummary() {}, userAvatarCell: () => '',
+    session: { id: 'staff', roleRaw: 'ADMIN' }, studentSearch: '',
+    syncStudentSections() {}, renderRegistrySummary() {}, setRegistryText() {}, userAvatarCell: () => '',
     userProfileSummary: () => ({}), forceLogout: id => { loggedOut = id; }
   });
   await ctx.renderStudents();
@@ -109,14 +164,16 @@ test('the login API sends the entered authenticator code', async () => {
 });
 
 test('staff portal data is never written to browser session storage', () => {
+  let writes = 0;
   const ctx = browserScripts();
   Object.assign(ctx, {
     document: { addEventListener() {} },
-    sessionStorage: { setItem: () => assert.fail('Staff data was persisted'), getItem: () => null }
+    sessionStorage: { setItem: () => { writes++; }, getItem: () => null }
   });
   runInContext(readFileSync(new URL('../../js/admin/core.js', import.meta.url), 'utf8'), ctx);
   ctx.initSharedData();
   ctx.saveSharedData({ exams: [{ title: 'Staff paper' }] });
+  assert.equal(writes, 0);
   assert.equal(ctx.getSharedData().exams[0].title, 'Staff paper');
 });
 
@@ -160,7 +217,7 @@ test('teacher preview accepts its parent paper and opens review on the last ques
     document: {
       documentElement: { dataset: {} },
       getElementById(id) {
-        if (!elements.has(id)) elements.set(id, { classList: { remove() {} }, style: {}, closest: () => ({}), setAttribute() {} });
+        if (!elements.has(id)) elements.set(id, { classList: { remove() {}, add() {} }, style: {}, closest: () => ({}), setAttribute() {} });
         return elements.get(id);
       },
       querySelector: () => ({})
@@ -182,7 +239,7 @@ test('teacher preview accepts its parent paper and opens review on the last ques
   assert.equal(elements.get('examThemeToggle').textContent, 'Light mode');
   ctx.nextQuestion();
   assert.equal(reviews, 1);
-  runInContext(readFileSync(new URL('../../js/student/submission.js', import.meta.url), 'utf8'), ctx);
+  runInContext(readFileSync(new URL('../../js/student/exam/submission.js', import.meta.url), 'utf8'), ctx);
   ctx.doSubmit = () => assert.fail('Preview must not submit.');
   await ctx.finalSubmit();
 });
@@ -648,14 +705,14 @@ test('case tasks share a navigator entry and keep ordinary question indices', ()
   ];
   const rows = {};
   Object.assign(ctx, {
-    activeExam: { questions }, currentQ: 2, answers: {}, flaggedQuestions: new Set(),
     document: { getElementById: () => rows }
   });
+  Object.assign(ctx.examState, { exam: { questions }, questionIndex: 2 });
   ctx.renderQuestionNavigatorRows();
   assert.equal((rows.innerHTML.match(/class="q-nav-btn/g) || []).length, 3);
   assert.match(rows.innerHTML, /Question 2, current/);
   assert.match(rows.innerHTML, /Section B/);
-  assert.match(rows.innerHTML, /jumpFromNavigator\(4\)/);
+  assert.match(rows.innerHTML, /data-action="navigator-question" data-question-index="4"/);
 });
 
 test('moving the first case task keeps background and reference tables at the case start', () => {
@@ -691,6 +748,11 @@ test('classification editor starts with one statement and retains legacy True/Fa
   assert.equal(grid, ctx.matrixAnswerTemplate('draft'));
   assert.match(grid, /<table class="matrix-editor-table"/);
   assert.match(grid, /aria-label="Answer column 1"[^>]+value="Yes"/);
+  const weighted = ctx.matrixAnswerTemplate('draft', { points: 2, options: {
+    rows: [{ id: 'r1', text: 'First', points: 0.5 }, { id: 'r2', text: 'Second', points: 1.5 }]
+  } });
+  assert.match(weighted, /aria-label="Marks for statement 1" value="0.5"/);
+  assert.match(weighted, /aria-label="Marks for statement 2" value="1.5"/);
   assert.equal((grid.match(/class="matrix-row-item"/g) || []).length, 1);
   assert.doesNotMatch(ctx.questionDraftTemplate('draft', 1), /<option value="true_false"/);
   assert.match(ctx.questionDraftTemplate('draft', 1, { type: 'true_false' }), /<option value="true_false" selected>/);
@@ -781,4 +843,129 @@ test('the in-exam theme toggle uses the saved student preference', () => {
   assert.equal(ctx.document.documentElement.dataset.theme, 'dark');
   ctx.toggleStudentThemeMode();
   assert.equal(toggle.textContent, 'Dark mode');
+});
+
+test('review navigation updates its fixed controls and resets question scrolling', () => {
+  const ctx = browserScripts('js/student/review.js');
+  const fields = Object.fromEntries(
+    ['reviewBody', 'reviewPrevious', 'reviewNext', 'reviewQuestionCount', 'reviewQuestionProgress']
+      .map(id => [id, { style: {} }])
+  );
+  ctx.document = { getElementById: id => fields[id] };
+  ctx.reviewQuestionCardHTML = question => question.text;
+  ctx.window.reviewState.questions = [{ text: 'Short prompt' }, { text: 'Long prompt '.repeat(200) }];
+  ctx.renderReviewStep();
+  assert.equal(fields.reviewPrevious.disabled, true);
+  assert.equal(fields.reviewNext.disabled, false);
+  fields.reviewBody.scrollTop = 300;
+  ctx.nextReviewQuestion();
+  assert.equal(fields.reviewBody.scrollTop, 0);
+  assert.equal(fields.reviewNext.disabled, true);
+  assert.equal(fields.reviewPrevious.disabled, false);
+  assert.equal(fields.reviewQuestionCount.textContent, 'Question 2 of 2');
+  assert.equal(fields.reviewQuestionProgress.style.width, '100%');
+});
+
+test('student grade history distinguishes a zero score from an absence or pending grade', () => {
+  const ctx = browserScripts('js/admin/grades.js');
+  const exam = { totalMarks: 80, passMarks: 40 };
+  assert.equal(ctx.studentExamResultStatus({ exam, status: 'SUBMITTED', score: 0 })[0], 'Fail');
+  assert.equal(ctx.studentExamResultStatus({ exam, status: 'AUTO_SUBMITTED', score: 50 })[0], 'Pass');
+  assert.equal(ctx.studentExamResultStatus({ exam, status: 'SUBMITTED', score: null })[0], 'Awaiting grade');
+  assert.equal(ctx.studentExamResultStatus({ exam, status: 'MISSED' })[0], 'Absent');
+  assert.equal(ctx.studentExamResultStatus({ exam, status: 'IN_PROGRESS' })[0], 'In progress');
+});
+
+test('exam analytics distinguish absent and ungraded results and count grouped choices', () => {
+  const ctx = browserScripts('js/admin/grades.js');
+  const fields = Object.fromEntries(['gradeSubmitted', 'gradePassRate', 'gradeAverage', 'gradeAbsent'].map(id => [id, {}]));
+  ctx.document = { getElementById: id => fields[id] };
+  const exam = { totalMarks: 80, passMarks: 40 };
+  ctx.renderGradeMetrics([{ score: 75, exam }, { score: 0, exam }, { score: null, exam }, { status: 'missed' }]);
+  assert.deepEqual(Object.values(fields).map(field => field.textContent), [3, '50%', '37.5%', 1]);
+  const question = { id: 'q', type: 'scenario', options: { parts: [
+    { id: 'p', responseType: 'MULTI', correctChoices: ['0', '2'] },
+    { id: 'n', responseType: 'NUMERIC', answer: 0 }
+  ] } };
+  assert.equal(ctx.isQuestionCorrect({ answers: { q: ['p:2,0', 'n:0'] } }, question), true);
+  assert.equal(ctx.isQuestionCorrect({ answers: { q: ['p:0', 'n:0'] } }, question), false);
+});
+
+test('grade result rows share review actions and reserve them for submitted attempts', () => {
+  const ctx = browserScripts('js/admin/grades.js');
+  const exam = { id: 'exam', totalMarks: 100, passMarks: 40 };
+  const submitted = ctx.gradeResultCells({
+    id: 'attempt', exam, status: 'AUTO_SUBMITTED', score: 0, violationCount: 2,
+    submissionHash: '0123456789abcdef123456'
+  });
+  assert.match(submitted, /0\/100/);
+  assert.match(submitted, /badge-amber">2/);
+  assert.doesNotMatch(submitted, /0123456789abcdef/);
+  assert.match(submitted, /data-exam-id="exam" data-attempt-id="attempt"/);
+  assert.doesNotMatch(ctx.gradeResultCells({ exam, id: 'attempt', status: 'IN_PROGRESS' }), /Review/);
+  assert.doesNotMatch(ctx.gradeResultCells({ exam, status: 'MISSED' }), /Review/);
+});
+
+test('student progress orders graded exams and includes zero scores without plotting absences', () => {
+  const ctx = browserScripts('js/admin/grades.js');
+  const results = [
+    { exam: { title: 'Latest' }, status: 'SUBMITTED', score: 72, submittedAt: '2026-12-11' },
+    { exam: { title: 'Absent exam' }, status: 'MISSED', score: null },
+    { exam: { title: 'First & earliest' }, status: 'AUTO_SUBMITTED', score: 0, submittedAt: '2026-12-01' },
+    { exam: { title: 'Previous', subjectName: 'Accounting' }, status: 'SUBMITTED', score: 65, submittedAt: '2026-12-09' }
+  ];
+  const html = ctx.gradeStudentProgressHTML(results);
+  assert.match(html, /Latest 72% · Previous 65% · Up 7 percentage points/);
+  assert.match(html, /points="16\.\d+,100 50,35 83\.\d+,28"/);
+  assert.match(html, /First &amp; earliest · .* · 0%/);
+  assert.doesNotMatch(html, /Absent exam/);
+  assert.match(html, /title="Accounting">Accounting<\/span>/);
+  assert.doesNotMatch(ctx.gradeStudentProgressHTML([results[0]]), /Previous/);
+  assert.match(ctx.gradeStudentProgressHTML([results[1]]), /No graded exams yet/);
+});
+
+test('submission details copy the full hash or select it when clipboard access fails', async () => {
+  const ctx = browserScripts('js/admin/attempt-review.js');
+  const hash = 'a'.repeat(64);
+  let copied;
+  let manuallySelected = false;
+  ctx.document = { getElementById: () => ({ value: hash, focus() {}, select() { manuallySelected = true; } }) };
+  ctx.navigator = { clipboard: { async writeText(value) { copied = value; } } };
+  ctx.showToast = () => {};
+  await ctx.copyAttemptSubmissionHash();
+  assert.equal(copied, hash);
+  ctx.navigator = {};
+  await ctx.copyAttemptSubmissionHash();
+  assert.equal(manuallySelected, true);
+});
+
+test('student roll numbers sort numerically and missing values come last', () => {
+  const ctx = browserScripts();
+  const students = [{ rollNumber: '10' }, { rollNumber: '' }, { rollNumber: '02' }, { rollNumber: '1' }];
+  assert.deepEqual(students.sort(ctx.compareStudentRollNumbers).map(item => item.rollNumber), ['1', '02', '10', '']);
+});
+
+test('admin profile edits preserve the account role and use the staff profile', () => {
+  const ctx = browserScripts('js/api/user-normalizers.js', 'js/api/payloads.js');
+  const user = ctx.normalizeManagedUser({
+    id: 'admin', role: 'ADMIN',
+    studentProfile: { rollNumber: '42' },
+    teacherProfile: { department: 'Examinations' }
+  });
+  assert.equal(user.profile.department, 'Examinations');
+  assert.equal(user.profile.rollNumber, '');
+  assert.equal(ctx.managedUserPayload({ ...user, role: user.roleRaw }).role, undefined);
+  assert.equal(ctx.managedUserPayload({ id: 'teacher', role: 'TEACHER' }).role, 'TEACHER');
+});
+
+test('CSV results respect the selected columns and preserve roll order and result values', () => {
+  const ctx = browserScripts('js/admin/grades.js');
+  const exam = { totalMarks: 60, passMarks: 30 };
+  const rows = [
+    { studentName: '  =formula()', rollNumber: '2', score: 0, status: 'SUBMITTED', exam },
+    { studentName: 'Last, "First"', rollNumber: '10', status: 'MISSED', exam }
+  ];
+  assert.equal(ctx.gradeResultsCSV(rows, ['name', 'roll', 'marks', 'result']),
+    `"Student name","Roll no.","Marks earned","Result"\r\n"'  =formula()","2","0","Fail"\r\n"Last, ""First""","10","","Absent"`);
+  assert.equal(ctx.gradeResultsCSV(rows, []), '');
 });

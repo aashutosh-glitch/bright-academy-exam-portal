@@ -1,17 +1,18 @@
 // ===================== DASHBOARD =====================
+let dashboardFolderId = '';
 async function joinExamGroup() {
   const input = document.getElementById('studentAccessCode');
   const accessCode = input?.value.trim();
   if (!accessCode) { showToast('Enter the access code shared by your teacher.', 'error'); return; }
   try {
     const result = await window.BrightAPI.joinGroup(accessCode);
-    showToast(result.message || 'Access group joined.', 'success');
+    showToast(result.message || 'Folder joined.', 'success');
     if (input) input.value = '';
     await syncMyGroupsFromApiIfReady();
     await syncExamsFromApiIfReady();
     renderStudentPortal();
   } catch(e) {
-    showToast(e.message || 'This Gmail is not allowed for that exam group.', 'error');
+    showToast(e.message || 'Could not join this exam folder.', 'error');
   }
 }
 
@@ -19,25 +20,38 @@ function renderJoinedGroups(groups = getMyGroups()) {
   const el = document.getElementById('joinedGroupList');
   if (!el) return;
   if (!groups.length) {
-    el.innerHTML = '<span class="joined-group-empty">No secure groups joined yet.</span>';
+    dashboardFolderId = '';
+    el.innerHTML = '<span class="joined-group-empty">No exam folders joined yet.</span>';
     const enrolled = document.querySelector('.stat-card-block .stat-card-value');
     if (enrolled) enrolled.textContent = '0';
     return;
   }
-  el.innerHTML = groups.map(group => `
-    <span class="joined-group-chip ${group.enrollmentStatus === 'PENDING' ? 'is-pending' : ''}">
-      ${escapeHTML(group.name)}
-      <small>${group.enrollmentStatus === 'PENDING' ? 'waiting approval' : `${Number(group.examCount || group.exams?.length || 0)} exams`}</small>
-    </span>
-  `).join('');
+  if (!groups.some(group => group.id === dashboardFolderId && group.enrollmentStatus === 'ACTIVE')) dashboardFolderId = '';
+  el.innerHTML = `<button type="button" class="btn btn-outline btn-sm" data-folder-filter="" aria-pressed="${!dashboardFolderId}">All exams</button>` + groups.map(group => {
+    const label = escapeHTML(group.name);
+    if (group.enrollmentStatus === 'PENDING') {
+      return `<span class="joined-group-chip is-pending">${label}<small>Waiting for approval</small></span>`;
+    }
+    return `<button type="button" class="btn btn-outline btn-sm" data-folder-filter="${escapeAttr(group.id)}" aria-pressed="${group.id === dashboardFolderId}">${label}</button>`;
+  }).join('');
+  for (const button of el.querySelectorAll('[data-folder-filter]')) {
+    button.onclick = () => {
+      dashboardFolderId = button.dataset.folderFilter;
+      for (const option of el.querySelectorAll('[data-folder-filter]')) option.setAttribute('aria-pressed', option === button);
+      renderDashExams();
+    };
+  }
   const enrolled = document.querySelector('.stat-card-block .stat-card-value');
   if (enrolled) enrolled.textContent = groups.filter(group => group.enrollmentStatus !== 'PENDING').length;
 }
 
 function renderDashExams({ exams = [], submissions = {} } = getSharedData() || {}) {
   const el = document.getElementById('dashExamList');
-  const upcoming = exams.filter(e => examIsVisible(e)).slice(0,3);
-  if (!upcoming.length) { el.innerHTML = '<div class="empty-state"><p>No upcoming exams.</p></div>'; return; }
+  const upcoming = exams.filter(exam => dashboardFolderId
+    ? exam.groupId === dashboardFolderId && (examIsVisible(exam) || exam.missed || submissions[exam.id]?.[session.userId])
+    : examIsVisible(exam));
+  if (!dashboardFolderId) upcoming.splice(3);
+  if (!upcoming.length) { el.innerHTML = '<div class="empty-state"><p>No exams to show.</p></div>'; return; }
   el.innerHTML = upcoming.map(exam => examCardHTML(exam, submissions)).join('');
 }
 

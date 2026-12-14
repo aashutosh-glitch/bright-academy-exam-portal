@@ -11,21 +11,27 @@
         </div>
       </div>
       <div class="page-body">
+        <div class="registry-view-switch" role="group" aria-label="Account view">
+          <button class="btn btn-primary" type="button" id="registryStudentsTab" aria-pressed="true" onclick="setRegistryView(false)">Students</button>
+          <button class="btn btn-outline" type="button" id="registryStaffTab" aria-pressed="false" onclick="setRegistryView(true)">Teachers &amp; Admins</button>
+        </div>
+        <section class="student-registry-table-card registry-request-panel is-hidden" id="registryRequests" aria-labelledby="registryRequestTitle">
+          <div class="student-registry-table-head">
+            <h2 class="section-title" id="registryRequestTitle" tabindex="-1">Pending teacher requests</h2>
+            <span class="badge badge-grey" id="registryPendingTeacherCount" role="status">…</span>
+          </div>
+          <div class="registry-request-list" id="registryRequestList" aria-live="polite"></div>
+        </section>
         <div class="registry-summary-grid">
           <div class="registry-summary-card">
             <span class="registry-summary-label">Shown Accounts</span>
             <strong id="registryTotalCount">0</strong>
             <span class="registry-summary-note">Based on current filters</span>
           </div>
-          <div class="registry-summary-card">
+          <div class="registry-summary-card" id="registryActiveStudentCard">
             <span class="registry-summary-label">Active Students</span>
             <strong id="registryActiveStudentCount">0</strong>
             <span class="registry-summary-note">Ready for exams</span>
-          </div>
-          <div class="registry-summary-card">
-            <span class="registry-summary-label">Teacher Requests</span>
-            <strong id="registryPendingTeacherCount">0</strong>
-            <span class="registry-summary-note">Waiting for approval</span>
           </div>
           <div class="registry-summary-card">
             <span class="registry-summary-label">Restricted</span>
@@ -34,7 +40,7 @@
           </div>
         </div>
 
-        <div class="student-sections-panel">
+        <div class="student-sections-panel" id="registryStudentSections">
           <div class="student-sections-head">
             <div>
               <div class="section-title">Student Sections</div>
@@ -51,18 +57,10 @@
               <span class="registry-filter-label">Search accounts</span>
               <input class="input-field" placeholder="Name or email" oninput="filterStudents(this.value)">
             </label>
-            <label class="registry-filter-group">
+            <label class="registry-filter-group" id="registrySectionFilterGroup">
               <span class="registry-filter-label">Section</span>
               <select class="input-field btn-sm input-width-sm" id="userSectionFilter" onchange="renderStudents()">
                 <option value="">All sections</option>
-              </select>
-            </label>
-            <label class="registry-filter-group">
-              <span class="registry-filter-label">Role</span>
-              <select class="input-field btn-sm input-width-sm" id="userRoleFilter" onchange="renderStudents()">
-                <option value="">All roles</option>
-                <option value="STUDENT">Students</option>
-                <option value="TEACHER">Teachers</option>
               </select>
             </label>
             <label class="registry-filter-group">
@@ -81,14 +79,13 @@
         <div class="student-registry-table-card">
           <div class="student-registry-table-head">
             <div>
-              <div class="section-title">Account List</div>
-              <p class="muted-note">Open details to view the full student profile and activity summary.</p>
+              <h2 class="section-title" id="registryListTitle">Student accounts</h2>
             </div>
             <span class="badge badge-grey" id="registryVisibleCount">0 shown</span>
           </div>
           <div class="student-registry-table-scroll">
             <table class="data-table student-registry-table">
-              <thead><tr><th>Name</th><th>Email</th><th>Profile</th><th>Role</th><th>Status</th><th>Attempts</th><th>Violations</th><th>Last Login</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Name</th><th>Email</th><th>Profile</th><th>Role</th><th>Status</th><th id="registryAttemptsHeader">Attempts</th><th id="registryViolationsHeader">Violations</th><th>Last Login</th><th>Actions</th></tr></thead>
               <tbody id="studentRows"></tbody>
             </table>
           </div>

@@ -37,7 +37,7 @@ function matrixQuestionHTML(question, selected=[]) {
           ${columns.map(column => {
             const checked = selectedByRow.get(row.id) === column.id;
             return `<td><label class="matrix-radio-cell">
-              <input type="radio" aria-label="${escapeAttr(row.text)} — ${escapeAttr(column.label)}" name="matrix_${escapeAttr(question.id)}_${escapeAttr(row.id)}" value="${escapeAttr(column.id)}" ${checked ? 'checked' : ''} data-matrix-row="${escapeAttr(row.id)}">
+              <input type="radio" aria-label="${escapeAttr(row.text)} — ${escapeAttr(column.label)}" name="matrix_${escapeAttr(question.id)}_${escapeAttr(row.id)}" value="${escapeAttr(column.id)}" ${checked ? 'checked' : ''} data-action="matrix-answer" data-matrix-row="${escapeAttr(row.id)}">
             </label></td>`;
           }).join('')}
         </tr>`).join('')}
@@ -79,4 +79,45 @@ function questionOptionLabel(key, options={}) {
     }
   }
   return label;
+}
+
+function compareStudentRollNumbers(a, b) {
+  const first = String(a.rollNumber ?? '').trim();
+  const second = String(b.rollNumber ?? '').trim();
+  return Number(!first) - Number(!second) ||
+    first.localeCompare(second, undefined, { numeric: true, sensitivity: 'base' }) ||
+    String(a.name || '').localeCompare(String(b.name || ''));
+}
+
+async function preparePortalImage(file, maxCharacters, { rasterize = false } = {}) {
+  const source = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    const maxSide = 3000;
+    if (!rasterize && file.size * 4 / 3 + 64 <= maxCharacters &&
+        image.naturalWidth * image.naturalHeight <= 16_000_000) {
+      return await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    const canvas = document.createElement('canvas');
+    let scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+    while (scale >= 0.05) {
+      canvas.width = Math.max(1, Math.floor(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.floor(image.naturalHeight * scale));
+      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+      const data = canvas.toDataURL('image/webp', 0.88);
+      if (data.length <= maxCharacters && data !== 'data:,') return data;
+      scale *= 0.75;
+    }
+    throw new Error('The image could not be reduced to the upload limit.');
+  } finally {
+    URL.revokeObjectURL(source);
+  }
 }

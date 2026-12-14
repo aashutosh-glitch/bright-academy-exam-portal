@@ -23,6 +23,8 @@ function normalizeStaffAttempt(attempt) {
     userId: attempt.userId || normalized?.userId,
     studentName: attempt.user?.name || attempt.studentName || 'Student',
     studentEmail: attempt.user?.email || '',
+    rollNumber: attempt.user?.studentProfile?.rollNumber || '',
+    className: attempt.user?.studentProfile?.className || '',
     status: normalizeStatus(attempt.status),
     proctorEvents: (attempt.proctorEvents || []).map(event => ({
       id: event.id,

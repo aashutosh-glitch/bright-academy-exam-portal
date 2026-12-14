@@ -1,0 +1,33 @@
+.drive-review-video {
+  margin-top: 12px;
+}
+
+.drive-review-video summary {
+  min-height: 44px;
+  box-sizing: border-box;
+  width: fit-content;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.drive-review-player:not(:empty) {
+  width: 100%;
+  max-width: 760px;
+  aspect-ratio: 16 / 9;
+  margin-top: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: #000;
+}
+
+.drive-review-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}

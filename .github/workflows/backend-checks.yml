@@ -1,14 +1,27 @@
 name: Backend Checks
 
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+on: [push, pull_request]
 
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: portal_test
+          POSTGRES_PASSWORD: portal_test
+          POSTGRES_DB: portal_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U portal_test -d portal_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://portal_test:portal_test@127.0.0.1:5432/portal_test
     defaults:
       run:
         working-directory: backend
@@ -38,8 +51,11 @@ jobs:
       - name: Syntax check backend and frontend scripts
         run: npm run lint
 
-      - name: Database-free unit tests
-        run: node --test test/portal-format.test.js test/attempt-normalizers.test.js test/browser-rendering.test.js test/shared-ui.test.js
+      - name: Migrate PostgreSQL test database
+        run: npm run prisma:deploy
+
+      - name: Unit, integration and security boundary tests
+        run: node --test test/*.test.js
 
       - name: Production dependency audit
         run: npm audit --omit=dev

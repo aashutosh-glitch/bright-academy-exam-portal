@@ -7,7 +7,7 @@
   z-index: 500;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .review-topbar {
@@ -32,6 +32,7 @@
   display: flex;
   align-items: center;
   gap: 24px;
+  flex-shrink: 0;
 }
 
 .review-score-big {
@@ -49,31 +50,29 @@
 }
 
 .review-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   padding: 24px 28px;
   max-width: 920px;
   margin: 0 auto;
   width: 100%;
 }
 
-.review-player {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+.review-footer {
+  flex-shrink: 0;
+  padding: 12px clamp(16px, 3vw, 40px) max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .review-player-rail {
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 12px;
+  max-width: 620px;
+  margin-inline: auto;
   display: grid;
-  grid-template-columns: 150px 1fr 150px;
+  grid-template-columns: 150px minmax(0, 1fr) 150px;
   align-items: center;
   gap: 14px;
-}
-
-.review-player-rail.bottom {
-  margin-bottom: 18px;
 }
 
 .review-nav-btn {

@@ -5,11 +5,11 @@ import { sendStudentVerificationCode } from '../services/emailService.js';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
-import { validate } from '../utils/validation.js';
+import { isRasterImageDataUrl, validate, verifyRasterImage } from '../utils/validation.js';
 import { audit } from '../utils/audit.js';
 import { assertGmailEmail } from '../utils/emailPolicy.js';
 import { assertStrongPassword, hashPassword } from '../utils/security.js';
-import { createSession, setSessionCookie } from '../services/sessionService.js';
+import { createSession, revokeAllUserSessions, setSessionCookie } from '../services/sessionService.js';
 
 function emailChangeHash(sessionId, email, code) {
   return createHash('sha256').update(JSON.stringify([sessionId, email, code])).digest('hex');
@@ -17,7 +17,7 @@ function emailChangeHash(sessionId, email, code) {
 
 const profileImageSchema = z.string()
   .max(env.maxProfileImageDataBytes)
-  .refine(value => !value || /^data:image\/(png|jpe?g|webp);base64,/i.test(value), 'Profile picture must be PNG, JPG, or WEBP');
+  .refine(value => !value || isRasterImageDataUrl(value), 'Profile picture must be PNG, JPG, or WEBP');
 
 const profileSchema = z.object({
   emailCode: z.string().regex(/^[a-f0-9]{32}$/).optional(),
@@ -52,6 +52,7 @@ export async function registerProfileRoutes(app, opts={}) {
 
   app.patch(opts.prefix, { preHandler: requireAuth, config: { rateLimit: profileWriteRateLimit } }, async (request) => {
     const body = validate(profileSchema, request.body);
+    if (body.profileImageData !== request.auth.user.profileImageData) await verifyRasterImage(body.profileImageData);
     const userId = request.auth.user.id;
     const email = assertGmailEmail(body.email);
 
@@ -133,15 +134,16 @@ export async function registerProfileRoutes(app, opts={}) {
 
     try { assertStrongPassword(body.newPassword); } catch (error) { throw badRequest(error.message); }
 
-    await prisma.user.update({
-      where: { id: request.auth.user.id },
-      data: { passwordHash: await hashPassword(body.newPassword) }
+    const passwordHash = await hashPassword(body.newPassword);
+    const session = await prisma.$transaction(async tx => {
+      const updated = await tx.user.updateMany({
+        where: { id: user.id, status: 'ACTIVE', passwordHash: user.passwordHash },
+        data: { passwordHash }
+      });
+      if (!updated.count) throw forbidden('Account credentials changed. Sign in again.');
+      await revokeAllUserSessions(user.id, tx);
+      return createSession({ userId: user.id, request }, tx);
     });
-    await prisma.session.updateMany({
-      where: { userId: request.auth.user.id, revokedAt: null },
-      data: { revokedAt: new Date() }
-    });
-    const session = await createSession({ userId: request.auth.user.id, request });
     setSessionCookie(reply, session.rawToken, session.expiresAt);
     await audit({ actorId: request.auth.user.id, action: 'PASSWORD_CHANGED', entityType: 'User', entityId: request.auth.user.id, request });
     return { ok: true };

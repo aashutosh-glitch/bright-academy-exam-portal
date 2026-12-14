@@ -39,3 +39,7 @@ backend/playwright-report/
 # Local browser automation artifacts
 .playwright-mcp/
 backend/.playwright-cli/
+
+# Private policy exports (sent by hand, not for the website)
+private-documents/
+security-audit-report.md

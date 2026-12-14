@@ -3,7 +3,8 @@
   border-radius:10px;
   padding:14px;
   margin-top:14px;
-  background:white;
+  background:var(--white);
+  color:var(--text-primary);
 }
 
 .answer-review-head {
@@ -120,10 +121,20 @@
 
 .proctor-event-row {
   display:flex;
+  align-items:flex-start;
   justify-content:space-between;
   gap:12px;
   padding:10px 0;
-  border-bottom:1px solid var(--border);
+  overflow-wrap:anywhere;
+}
+
+.proctor-event-row + .proctor-event-row {
+  border-top:1px solid var(--border);
+}
+
+.proctor-event-row .badge {
+  flex-shrink:0;
+  color:var(--text-primary);
 }
 
 .proctor-event-reason {
@@ -139,7 +150,7 @@
 
 .proctor-event-meta {
   font-size:.72rem;
-  color:var(--text-muted);
+  color:var(--text-secondary);
   margin-top:3px;
 }
 
@@ -161,9 +172,29 @@
   background:var(--grey-50);
   border-radius:8px;
   font-size:.78rem;
-  color:var(--text-muted);
-  font-family:var(--font-mono);
-  overflow:auto;
+  color:var(--text-secondary);
+}
+
+.attempt-hash-box summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.attempt-hash-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 8px;
+}
+
+.attempt-hash-content label {
+  grid-column: 1 / -1;
+}
+
+.attempt-hash-content input {
+  min-width: 0;
+  font-family: var(--font-mono);
 }
 
 .attempt-review-section {
@@ -179,5 +210,49 @@
   border:1px solid var(--border);
   border-radius:10px;
   padding:4px 14px;
-  background:white;
+  background:var(--white);
+  color:var(--text-primary);
+}
+
+.attempt-review-dialog {
+  max-width: 980px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.attempt-review-dialog :is(.modal-header, .modal-footer) {
+  flex-shrink: 0;
+}
+
+.attempt-review-dialog .modal-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.attempt-review-dialog :is(.modal-subtitle, .profile-field > span) {
+  color: var(--text-secondary);
+}
+
+@media (max-width: 600px) {
+  .attempt-review-dialog .attempt-review-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+:root[data-theme="dark"] .attempt-review-dialog .badge {
+  color: var(--text-primary);
+  background: var(--grey-200);
+}
+
+:root[data-theme="dark"] .attempt-review-dialog .badge-green {
+  background: color-mix(in srgb, var(--green-600) 30%, var(--surface));
+}
+
+:root[data-theme="dark"] .attempt-review-dialog .badge-red {
+  background: color-mix(in srgb, #ef4444 30%, var(--surface));
+}
+
+:root[data-theme="dark"] .attempt-review-dialog .badge-amber {
+  background: color-mix(in srgb, var(--amber-600) 30%, var(--surface));
 }

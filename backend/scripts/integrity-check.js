@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { PrismaClient, UserRole } from '@prisma/client';
 import { hashPassword } from '../src/utils/security.js';
-import { createSubmissionHash } from '../src/services/gradingService.js';
+import { createSubmissionHash } from '../src/exam/gradingService.js';
 
 const prisma = new PrismaClient();
 

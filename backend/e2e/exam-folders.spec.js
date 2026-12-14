@@ -55,3 +55,82 @@ test('admin organizes papers in folders and deleting a folder keeps papers unfil
   await expect(row).toContainText('Unfiled');
   await expect(page.locator('#examFolderList')).not.toContainText(folderName);
 });
+
+test('a folder code controls student access to its papers', async ({ page, browser }) => {
+  const { runId, accounts } = await testState();
+  const folderName = `${runId} Shared folder`;
+  const paperTitle = `${runId} Restricted practice paper`;
+  const context = await browser.newContext();
+  try {
+    await signIn(page, accounts.admin, 'admin');
+    const adminHeaders = { 'x-csrf-token': await csrfToken(page.request) };
+    const api = '/api';
+    const create = async (path, data) => {
+      const response = await page.request.post(apiBaseURL + api + path, { headers: adminHeaders, data });
+      expect(response.ok(), await response.text()).toBeTruthy();
+      return response.json();
+    };
+    const { folder } = await create('/exam-folders', { name: folderName });
+    const { exam } = await create('/exams', {
+      title: paperTitle, folderId: folder.id, subjectName: 'Accounting',
+      durationMinutes: 60, timerEnabled: false, totalMarks: 100, passMarks: 40,
+      startAt: new Date(Date.now() - 60_000).toISOString(),
+      endAt: new Date(Date.now() + 3_600_000).toISOString(),
+      reviewEnabled: true
+    });
+    const { question } = await create(`/exams/${exam.id}/questions`, {
+      text: 'Which option is correct?', options: { A: 'First', B: 'Second' }, correctKeys: ['A'], points: 100
+    });
+    await create(`/exams/${exam.id}/publish`, {});
+    await page.reload();
+    await page.getByRole('button', { name: 'Exams', exact: true }).click();
+    await page.locator('.folder-tile').filter({ hasText: folderName }).click();
+    await page.locator(`.folder-panel[data-folder="${folder.id}"]`).getByRole('button', { name: 'Access', exact: true }).click();
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Save access' }).click();
+    const codeField = page.locator('#accessGroupCode');
+    await expect(codeField).toHaveValue(/[A-Z0-9-]{16,}/);
+    const initialCode = await codeField.inputValue();
+    await page.getByText('More settings', { exact: true }).click();
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Generate new code' }).click();
+    await expect(codeField).not.toHaveValue(initialCode);
+    const currentCode = await codeField.inputValue();
+
+    const student = await context.newPage();
+    await signIn(student, accounts.tableStudent, 'student');
+    await expect(student.locator('#dashExamList')).not.toContainText(paperTitle);
+    const studentHeaders = { 'x-csrf-token': await csrfToken(student.request) };
+    const startPath = `${apiBaseURL}/api/exams/${exam.id}/start`;
+    expect((await student.request.post(startPath, { headers: studentHeaders })).status()).toBe(403);
+    expect((await student.request.post(`${apiBaseURL}/api/folder-access/join`, {
+      headers: studentHeaders, data: { accessCode: initialCode }
+    })).status()).toBe(404);
+
+    await student.locator('#studentAccessCode').fill(currentCode);
+    await student.getByRole('button', { name: 'Join folder' }).click();
+    await student.getByRole('button', { name: folderName }).click();
+    await expect(student.locator('#dashExamList')).toContainText(paperTitle);
+    const started = await student.request.post(startPath, { headers: studentHeaders });
+    expect(started.ok(), await started.text()).toBeTruthy();
+    const { attempt } = await started.json();
+    const saved = await student.request.patch(`${apiBaseURL}/api/attempts/${attempt.id}/answers`, {
+      headers: studentHeaders, data: { answers: [{ questionId: question.id, selected: ['A'] }] }
+    });
+    expect(saved.ok(), await saved.text()).toBeTruthy();
+    const submission = await student.request.post(`${apiBaseURL}/api/attempts/${attempt.id}/submit`, { headers: studentHeaders });
+    expect(submission.ok(), await submission.text()).toBeTruthy();
+    expect((await student.request.get(`${apiBaseURL}/api/exams/${exam.id}/review`)).ok()).toBeTruthy();
+    const grades = await page.request.get(`${apiBaseURL}/api/exams/${exam.id}/attempts`);
+    expect((await grades.json()).attempts.find(row => row.id === attempt.id)?.score).toBe(100);
+
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.locator(`.folder-panel[data-folder="${folder.id}"]`).getByRole('button', { name: 'Access', exact: true }).click();
+    await page.getByRole('button', { name: 'Students & requests' }).click();
+    await page.getByRole('button', { name: 'Revoke' }).click();
+    await expect(page.locator('#accessEnrollmentList')).toContainText('Revoked');
+    expect((await student.request.get(`${apiBaseURL}/api/exams/${exam.id}/review`)).status()).toBe(403);
+  } finally {
+    await context.close();
+  }
+});

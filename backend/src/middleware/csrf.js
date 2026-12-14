@@ -7,11 +7,7 @@ const CSRF_EXEMPT_PATHS = new Set([
   '/api/auth/login',
   '/api/auth/register',
   '/api/auth/verify-email',
-  '/api/auth/resend-verification',
-  '/api/auth/csrf',
-  '/api/auth/logout',
-  '/api/auth/student-sections',
-  '/api/health'
+  '/api/auth/resend-verification'
 ]);
 
 export function csrfTokenForSession(rawToken) {

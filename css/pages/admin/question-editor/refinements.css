@@ -491,8 +491,11 @@
   min-height: 32px;
 }
 
+/* One height, focused or not: a focus-only height grew the prompt and shifted
+   every control below it, so a click aimed at "+ Add table" landed on whatever
+   slid under the pointer. */
 .question-builder-modal .question-composer-text {
-  min-height: 72px;
+  min-height: clamp(120px, 24dvh, 260px);
   line-height: 1.6;
 }
 
@@ -585,7 +588,7 @@
   padding-block: 6px;
 }
 
-.question-builder-modal :is(.question-composer-text, .content-table-follow-up-input, .question-case-background > textarea):focus {
+.question-builder-modal :is(.content-table-follow-up-input, .question-case-background > textarea):focus {
   min-height: clamp(120px, 24dvh, 260px);
 }
 

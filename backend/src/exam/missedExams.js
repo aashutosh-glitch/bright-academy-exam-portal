@@ -1,12 +1,14 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
 
-export function listMissedExams({ studentId, examId }) {
+export function listMissedExams({ studentId, examId, createdById }) {
   const scope = studentId ? Prisma.sql`u.id = ${studentId}` : Prisma.sql`e.id = ${examId}`;
+  const owner = createdById ? Prisma.sql`AND e."createdById" = ${createdById}` : Prisma.empty;
   return prisma.$queryRaw`
-    SELECT e.id AS "examId", u.id AS "userId", u.name
+    SELECT e.id AS "examId", u.id AS "userId", u.name, sp."rollNumber", sp."className"
     FROM "Exam" e JOIN "User" u ON u."createdAt" < e."endAt"
-    WHERE ${scope} AND u.role = 'STUDENT' AND u.status = 'ACTIVE'
+    LEFT JOIN "StudentProfile" sp ON sp."userId" = u.id
+    WHERE ${scope} ${owner} AND u.role = 'STUDENT' AND u.status = 'ACTIVE'
       AND e.status = 'PUBLISHED' AND e."timerEnabled" AND e."endAt" <= CURRENT_TIMESTAMP AT TIME ZONE 'UTC'
       AND COALESCE(e."publishedAt", e."createdAt") < e."endAt"
       AND (e."groupId" IS NULL OR EXISTS (

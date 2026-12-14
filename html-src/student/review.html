@@ -20,6 +20,16 @@
     </div>
   </div>
   <div class="review-body" id="reviewBody"></div>
+  <footer class="review-footer" id="reviewFooter" hidden>
+    <nav class="review-player-rail" aria-label="Review question navigation">
+      <button class="btn btn-outline review-nav-btn" id="reviewPrevious" type="button" onclick="previousReviewQuestion()">← Previous</button>
+      <div class="review-player-progress">
+        <div class="review-player-count" id="reviewQuestionCount" aria-live="polite"></div>
+        <div class="review-player-track" aria-hidden="true"><span id="reviewQuestionProgress"></span></div>
+      </div>
+      <button class="btn btn-primary review-nav-btn" id="reviewNext" type="button" onclick="nextReviewQuestion()">Next →</button>
+    </nav>
+  </footer>
 </div>
 
 <div class="toast-area"></div>

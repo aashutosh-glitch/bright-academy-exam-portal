@@ -32,7 +32,7 @@ async function openReview(examId) {
   }
 
   const review = document.getElementById('reviewShell');
-  review.style.display = 'flex';
+  review.classList.remove('is-hidden');
 
   document.getElementById('reviewExamTitle').textContent = exam.title;
   document.getElementById('reviewScore').textContent = typeof formatExamScore === 'function'
@@ -44,6 +44,7 @@ async function openReview(examId) {
   document.getElementById('reviewViolations').textContent = sub.violations;
 
   const body = document.getElementById('reviewBody');
+  document.getElementById('reviewFooter').hidden = !questions.length;
   if (!questions.length) {
     body.innerHTML = '<div class="empty-state"><p>No review questions were found for this exam.</p></div>';
     return;
@@ -60,23 +61,12 @@ function renderReviewStep() {
   if (!body || !questions.length) return;
   const index = Math.max(0, Math.min(Number(state.index || 0), questions.length - 1));
   state.index = index;
-  const q = questions[index];
-  body.innerHTML = `
-    <div class="review-player">
-      <div class="review-player-rail">
-        <button class="btn btn-outline review-nav-btn" onclick="previousReviewQuestion()" ${index === 0 ? 'disabled' : ''}>← Previous</button>
-        <div class="review-player-progress">
-          <div class="review-player-count">Question ${index + 1} of ${questions.length}</div>
-          <div class="review-player-track"><span style="width:${((index + 1) / questions.length) * 100}%"></span></div>
-        </div>
-        <button class="btn btn-primary review-nav-btn" onclick="nextReviewQuestion()" ${index === questions.length - 1 ? 'disabled' : ''}>Next →</button>
-      </div>
-      ${reviewQuestionCardHTML(q, index, state.sub)}
-      <div class="review-player-rail bottom">
-        <button class="btn btn-outline review-nav-btn" onclick="previousReviewQuestion()" ${index === 0 ? 'disabled' : ''}>← Previous</button>
-        <button class="btn btn-primary review-nav-btn" onclick="nextReviewQuestion()" ${index === questions.length - 1 ? 'disabled' : ''}>Next →</button>
-      </div>
-    </div>`;
+  body.innerHTML = reviewQuestionCardHTML(questions[index], index, state.sub);
+  body.scrollTop = 0;
+  document.getElementById('reviewPrevious').disabled = index === 0;
+  document.getElementById('reviewNext').disabled = index === questions.length - 1;
+  document.getElementById('reviewQuestionCount').textContent = `Question ${index + 1} of ${questions.length}`;
+  document.getElementById('reviewQuestionProgress').style.width = `${((index + 1) / questions.length) * 100}%`;
 }
 
 function previousReviewQuestion() {
@@ -271,7 +261,7 @@ function numericReviewHTML(question, studentAns) {
   const tolerance = Number(question.options?.tolerance || 0);
   return `<div class="review-written-answer">
     <div class="review-written-label">Student response</div>
-    <div class="review-written-text">${studentAns || 'No answer entered.'}</div>
+    <div class="review-written-text">${studentAns ? escapeHTML(studentAns) : 'No answer entered.'}</div>
     <div class="review-written-label mt-sm">Correct answer</div>
     <div class="review-written-text">${escapeHTML(answer)}${tolerance ? ` ± ${tolerance}` : ''}</div>
   </div>`;
@@ -361,16 +351,20 @@ function scenarioReviewHTML(question, studentAns=[]) {
 function closeReview() {
   if (typeof stopReviewProctor === 'function') stopReviewProctor();
   window.reviewState = { exam: null, sub: null, questions: [], index: 0 };
-  document.getElementById('reviewShell').style.display='none';
+  document.getElementById('reviewBody').innerHTML = '';
+  document.getElementById('reviewShell').classList.add('is-hidden');
 }
 
 function reviewVideoHTML(url) {
+  const drive = driveReviewVideoHTML(url);
+  if (drive) return drive;
   if (/^data:video\/(mp4|webm|ogg);base64,/i.test(url)) {
     return `<video class="review-video-player" controls src="${escapeAttr(url)}"></video>`;
   }
+  if (!/^https?:\/\//i.test(url)) return '';
   const embedUrl = videoEmbedUrl(url);
   if (embedUrl) {
-    return `<div class="review-video-wrap"><iframe src="${escapeAttr(embedUrl)}" title="Teacher video explanation" allowfullscreen loading="lazy"></iframe></div>`;
+    return `<div class="review-video-wrap"><iframe src="${escapeAttr(embedUrl)}" title="Teacher video explanation" sandbox="allow-scripts allow-same-origin" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe></div>`;
   }
   if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) {
     return `<video class="review-video-player" controls src="${escapeAttr(url)}"></video>`;
@@ -381,7 +375,7 @@ function reviewVideoHTML(url) {
 function videoEmbedUrl(url) {
   try {
     const parsed = new URL(url);
-    if (parsed.hostname.includes('youtube.com')) {
+    if (parsed.hostname === 'youtube.com' || parsed.hostname === 'www.youtube.com' || parsed.hostname === 'm.youtube.com') {
       const id = parsed.searchParams.get('v') || parsed.pathname.split('/').filter(Boolean).pop();
       return id ? `https://www.youtube.com/embed/${encodeURIComponent(id)}` : '';
     }
@@ -389,7 +383,7 @@ function videoEmbedUrl(url) {
       const id = parsed.pathname.split('/').filter(Boolean)[0];
       return id ? `https://www.youtube.com/embed/${encodeURIComponent(id)}` : '';
     }
-    if (parsed.hostname.includes('vimeo.com')) {
+    if (parsed.hostname === 'vimeo.com' || parsed.hostname === 'www.vimeo.com' || parsed.hostname === 'player.vimeo.com') {
       const id = parsed.pathname.split('/').filter(Boolean).pop();
       return id ? `https://player.vimeo.com/video/${encodeURIComponent(id)}` : '';
     }

@@ -25,7 +25,7 @@ function gradeSubmission(exam, studentAnswers) {
       const selected = new Set(Array.isArray(ans) ? ans : []);
       const perRow = rows.length ? Number(q.points || 1) / rows.length : 0;
       (q.correctKeys || []).forEach(key => {
-        if (selected.has(key)) earned += perRow;
+        if (selected.has(key)) earned += rows.find(row => row.id === key.split(':')[0])?.points ?? perRow;
       });
       return;
     }

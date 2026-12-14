@@ -23,16 +23,17 @@
 <link rel="stylesheet" href="css/common/components/checkbox.css?v=349b0e742ef5">
 <link rel="stylesheet" href="css/common/utilities/helpers.css?v=e19b3826f54d">
 <link rel="stylesheet" href="css/common/components/matrix.css?v=707cb1d1e9fd">
-<link rel="stylesheet" href="css/pages/student/exam-topbar.css?v=c2df3d000ea6">
-<link rel="stylesheet" href="css/pages/student/exam-workspace.css?v=02be256a9a9d">
+<link rel="stylesheet" href="css/common/components/review-video.css?v=13f89b6be05e">
+<link rel="stylesheet" href="css/pages/student/exam-topbar.css?v=a25bafed77fa">
+<link rel="stylesheet" href="css/pages/student/exam-workspace.css?v=b96f4c4fb7b7">
 <link rel="stylesheet" href="css/pages/student/exam-navigation.css?v=789770485bdd">
 <link rel="stylesheet" href="css/pages/student/exam-questions.css?v=eb51edfafa32">
-<link rel="stylesheet" href="css/pages/student/exam-entry.css?v=01c43e7c31ad">
+<link rel="stylesheet" href="css/pages/student/exam-entry.css?v=7056bef5d737">
 <link rel="stylesheet" href="css/pages/student/submission.css?v=3cfffd74cfdc">
-<link rel="stylesheet" href="css/pages/student/access-groups.css?v=e845665cf198">
+<link rel="stylesheet" href="css/pages/student/access-groups.css?v=01f877600993">
 <link rel="stylesheet" href="css/pages/student/exam-cards.css?v=d5b41f326404">
-<link rel="stylesheet" href="css/pages/student/review.css?v=3dba0a44365b">
-<link rel="stylesheet" href="css/pages/student/generated-states.css?v=3b56be333398">
+<link rel="stylesheet" href="css/pages/student/review.css?v=81acb1a2cc54">
+<link rel="stylesheet" href="css/pages/student/generated-states.css?v=4aa7ee4a0244">
 <link rel="stylesheet" href="css/pages/student/portal.css?v=50fe9f97c7c4">
 <link rel="stylesheet" href="css/pages/student/responsive.css?v=4d647a204e10">
 </head>
@@ -69,7 +70,7 @@
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
       <span id="violationBannerText">Security violation detected.</span>
     </div>
-    <div class="exam-progress-bar"><div class="exam-progress-fill exam-progress-empty" id="examProgress"></div></div>
+    <progress class="exam-progress-bar" id="examProgress" max="100" value="0" aria-label="Exam position"></progress>
 
     <div class="exam-question-position" aria-live="polite" aria-atomic="true">
       <h2 class="question-number" id="questionNumber">Question 1</h2>
@@ -99,12 +100,12 @@
         <button class="btn btn-outline btn-sm" id="examThemeToggle" type="button" onclick="toggleStudentThemeMode()">Dark mode</button>
       </div>
       <div class="exam-nav-btns" aria-label="Exam question navigation">
-        <button class="btn btn-outline" id="prevBtn" onclick="prevQuestion()">← Previous</button>
-        <button class="btn btn-primary" id="nextBtn" onclick="nextQuestion()">Next →</button>
-        <button class="btn btn-outline exam-navigator-btn" type="button" onclick="openQuestionNavigator()">
+        <button class="btn btn-outline" id="prevBtn" data-action="previous">← Previous</button>
+        <button class="btn btn-primary" id="nextBtn" data-action="next">Next →</button>
+        <button class="btn btn-outline exam-navigator-btn" type="button" data-action="navigator">
           <span>⌖</span> Navigator
         </button>
-        <button class="btn btn-outline question-flag-btn" id="questionFlagBtn" type="button" onclick="toggleCurrentQuestionFlag()" aria-pressed="false">
+        <button class="btn btn-outline question-flag-btn" id="questionFlagBtn" type="button" data-action="flag" aria-pressed="false">
           <span class="question-flag-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M6 21V4m1 1h11l-2.5 4L18 13H7"/></svg></span>
           <span class="question-flag-label">Flag</span>
         </button>
@@ -153,11 +154,13 @@
   </div>
 </div>
 
-<script defer src="js/shared/portal-format.js?v=20261204-case-workspace"></script>
+<script defer src="js/shared/portal-format.js?v=20261212-exam-runtime"></script>
 <script defer src="js/shared/ui.js?v=20261207-shared-toast"></script>
 <script defer src="js/student/ui.js?v=20261207-shared-toast"></script>
-<script defer src="js/student/exam/runner.js?v=20261206-group-navigation"></script>
-<script defer src="js/student/submission.js?v=20261206-preview-parity"></script>
-<script defer src="js/student/exam/paper-preview.js?v=20261206-theme-label"></script>
+<script defer src="js/student/exam/state.js?v=20261212-exam-reliability"></script>
+<script defer src="js/student/exam/runner.js?v=20261212-exam-reliability"></script>
+<script defer src="js/student/exam/events.js?v=20261212-exam-runtime"></script>
+<script defer src="js/student/exam/submission.js?v=20261212-production-hardening"></script>
+<script defer src="js/student/exam/paper-preview.js?v=20261212-exam-runtime"></script>
 </body>
 </html>

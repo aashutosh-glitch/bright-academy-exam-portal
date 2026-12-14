@@ -10,30 +10,44 @@ function isUnsafeMethod(method) {
 }
 
 function csrfExemptPath(path) {
-  return ['/auth/login', '/auth/register', '/auth/verify-email', '/auth/resend-verification', '/auth/csrf', '/auth/logout', '/auth/student-sections', '/health'].includes(path.split('?')[0]);
+  return ['/auth/login', '/auth/register', '/auth/verify-email', '/auth/resend-verification'].includes(path.split('?')[0]);
 }
 
-async function getCsrfToken() {
+async function getCsrfToken(signal) {
   if (csrfToken) return csrfToken;
-  const response = await fetch(`${BA_API_BASE}/auth/csrf`, { credentials: 'include' });
-  const text = await response.text();
-  const data = text ? JSON.parse(text) : null;
-  if (!response.ok) throw new Error(data?.error?.message || 'Could not prepare secure request.');
+  const response = await fetch(`${BA_API_BASE}/auth/csrf`, { credentials: 'include', signal });
+  const data = await readApiResponse(response);
+  if (!response.ok) {
+    const error = new Error(data?.error?.message || 'Could not prepare secure request.');
+    error.status = response.status;
+    throw error;
+  }
   csrfToken = data.csrfToken || '';
   return csrfToken;
 }
 
-async function apiRequest(path, options={}) {
+async function readApiResponse(response) {
+  const text = await response.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    if (response.ok) throw error;
+    return null;
+  }
+}
+
+async function apiRequest(path, { onResponse, headers, ...options }={}) {
   const hasBody = options.body !== undefined && options.body !== null;
   const method = String(options.method || 'GET').toUpperCase();
   const needsCsrf = isUnsafeMethod(method) && !csrfExemptPath(path);
-  const secureHeaders = needsCsrf ? { 'X-CSRF-Token': await getCsrfToken() } : {};
+  const secureHeaders = needsCsrf ? { 'X-CSRF-Token': await getCsrfToken(options.signal) } : {};
   const response = await fetch(`${BA_API_BASE}${path}`, {
     credentials: 'include',
     headers: {
       ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
-      ...secureHeaders,
-      ...(options.headers || {})
+      ...headers,
+      ...secureHeaders
     },
     ...options,
     body: hasBody && typeof options.body !== 'string'
@@ -41,8 +55,8 @@ async function apiRequest(path, options={}) {
       : options.body
   });
 
-  const text = await response.text();
-  const data = text ? JSON.parse(text) : null;
+  onResponse?.(response);
+  const data = await readApiResponse(response);
   if (!response.ok) {
     if (response.status === 403 && data?.error?.message?.toLowerCase().includes('csrf')) csrfToken = '';
     const message = data?.error?.message || `API request failed (${response.status})`;

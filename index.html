@@ -27,7 +27,7 @@
 <link rel="stylesheet" href="css/common/utilities/helpers.css?v=e19b3826f54d">
 <link rel="stylesheet" href="css/common/components/matrix.css?v=707cb1d1e9fd">
 <link rel="stylesheet" href="css/pages/login/hero.css?v=7b3c8800e3f9">
-<link rel="stylesheet" href="css/pages/login/card.css?v=6621b4f24656">
+<link rel="stylesheet" href="css/pages/login/card.css?v=afb370649280">
 <link rel="stylesheet" href="css/pages/login/responsive.css?v=51625b4f2334">
 <link rel="stylesheet" href="css/pages/login/visibility.css?v=a8ce553c6e27">
 </head>
@@ -97,7 +97,7 @@
 
       <div class="login-footer">
         <span>By signing in you agree to the</span>
-        <a href="#">Examination Policy</a>
+        <a href="examination-policy.html" target="_blank" rel="noopener">Examination Policy</a>
         <span>&</span>
         <a href="https://brightacademy.edu.np" target="_blank" data-brand="footer-link">brightacademy.edu.np</a>
         <span class="footer-break"></span>
@@ -117,8 +117,8 @@
       </div>
 
       <div class="role-selector" id="createAccountRoleSelector">
-        <button class="role-btn active" data-create-role="student" onclick="selectCreateRole('student', this)">Student</button>
-        <button class="role-btn" data-create-role="teacher" onclick="selectCreateRole('teacher', this)">Teacher request</button>
+        <button class="role-btn active" data-create-role="student" type="button" aria-pressed="true" onclick="selectCreateRole('student')">Student</button>
+        <button class="role-btn" data-create-role="teacher" type="button" aria-pressed="false" onclick="selectCreateRole('teacher')">Teacher request</button>
       </div>
 
       <div class="password-login" id="createAccountFields">
@@ -145,7 +145,19 @@
             <input class="login-input is-hidden" id="createSection" autocomplete="off" placeholder="Optional phone number">
           </div>
         </div>
+        <div id="createRollNumberField">
+          <label class="login-label" for="createRollNumber">Roll number</label>
+          <input class="login-input" id="createRollNumber" inputmode="numeric" maxlength="20" placeholder="e.g. 12">
+        </div>
         <div class="input-help" id="teacherRequestHelp">Teacher accounts are reviewed by an admin before access is opened.</div>
+        <div class="policy-agreement">
+          <input id="createPolicyAgreement" type="checkbox" aria-labelledby="createPolicyLabel createPolicyLink" required>
+          <div>
+            <label id="createPolicyLabel" for="createPolicyAgreement">I agree to the</label>
+            <a id="createPolicyLink" href="examination-policy.html" target="_blank" rel="noopener">Examination Policy</a>.
+            <p>Essential cookies keep you signed in.</p>
+          </div>
+        </div>
         <button class="google-btn real-login-btn" onclick="createAccount()">Create ID</button>
       </div>
 
@@ -164,19 +176,20 @@
   </div>
 </div>
 <div class="toast-area"></div>
-<script defer src="js/frontend-config.js?v=20261126-local-cookie-origin-1"></script>
-<script defer src="js/branding.js?v=20261204-audit-fixes"></script>
-<script defer src="js/api/http.js?v=20261204-audit-fixes"></script>
-<script defer src="js/api/user-normalizers.js?v=20260725-student-sections-2"></script>
-<script defer src="js/api/payloads.js?v=20261204-audit-fixes"></script>
+<script defer src="js/shared/browser-storage.js?v=20261212-exam-runtime"></script>
+<script defer src="js/frontend-config.js?v=20261212-production-hardening"></script>
+<script defer src="js/branding.js?v=20261212-security-audit"></script>
+<script defer src="js/api/http.js?v=20261212-security-audit"></script>
+<script defer src="js/api/user-normalizers.js?v=20261211-preserve-admin"></script>
+<script defer src="js/api/payloads.js?v=20261212-drive-video"></script>
 <script defer src="js/api/attempt-normalizers.js?v=20261203-summary"></script>
-<script defer src="js/api/client.js?v=20261204-audit-fixes"></script>
-<script defer src="js/login/state.js?v=20261204-security"></script>
-<script defer src="js/login/auth.js?v=20261204-audit-fixes"></script>
-<script defer src="js/login/create-account.js?v=20261204-security"></script>
+<script defer src="js/api/client.js?v=20261213-security-fixes"></script>
+<script defer src="js/login/state.js?v=20261213-security-fixes"></script>
+<script defer src="js/login/auth.js?v=20261211-registration-only-agreement"></script>
+<script defer src="js/login/create-account.js?v=20261213-security-fixes"></script>
 <script defer src="js/shared/ui.js?v=20261207-shared-toast"></script>
 <script defer src="js/login/ui.js?v=20261207-shared-toast"></script>
-<script defer src="js/login/auto-redirect.js?v=20260629-2"></script>
+<script defer src="js/login/auto-redirect.js?v=20261212-exam-runtime"></script>
 <script defer src="js/password-visibility.js?v=20261125-1"></script>
 </body>
 </html>

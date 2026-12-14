@@ -90,7 +90,7 @@ function renderTableAnswerKey(card) {
   panel.innerHTML = `<p class="muted-note">Make blank cells editable by column, then enter expected answers and marks. Set marks to 0 for working cells.</p>
     <div class="content-table-scroll"><table class="table-key-grid"><thead><tr>${columns.map((column, index) => `<th scope="col">
       ${formatQuestionText(column.value || contentTableColumnLabel(index))}
-      <button class="btn btn-ghost btn-sm" type="button" onclick="enableTableAnswerColumn(this, ${index})">Make blanks editable</button>
+      <button class="btn btn-outline btn-sm" type="button" onclick="enableTableAnswerColumn(this, ${index})">Make blanks editable</button>
     </th>`).join('')}<th scope="col">Row marks</th></tr></thead>
     <tbody>${rows.map((row, rowIndex) => `<tr>${[...row.querySelectorAll('.content-table-editor-cell')].map((cell, columnIndex) => {
       const name = `row ${rowIndex + 1}, column ${columns[columnIndex].value || columnIndex + 1}`;
@@ -632,6 +632,7 @@ function numericAnswerTemplate(draftId, question={}) {
 function matrixAnswerTemplate(draftId, question={}) {
   const options = question.options || {};
   const rows = matrixRows(options);
+  const cents = Math.round(Number(question.points || 1) * 100);
   const columns = matrixColumns(options);
   const correct = new Map((question.correctKeys || []).map(item => String(item).split(':')).filter(parts => parts.length >= 2).map(([rowId, columnId]) => [rowId, columnId]));
   return `<div id="matrixKeyUI_${draftId}" class="advanced-answer-panel matrix-editor is-hidden">
@@ -653,11 +654,12 @@ function matrixAnswerTemplate(draftId, question={}) {
                 </div>
               </th>`;
             }).join('')}
+            <th scope="col">Marks</th>
             <th scope="col"><button class="btn btn-outline btn-sm" type="button" onclick="addMatrixColumn('${draftId}')">+ Column</button></th>
           </tr>
         </thead>
         <tbody id="matrixRows_${draftId}">
-          ${rows.map((row, index) => matrixRowTemplate(draftId, row, index, columns, correct.get(row.id))).join('')}
+          ${rows.map((row, index) => matrixRowTemplate(draftId, { ...row, points: row.points ?? (Math.floor(cents / rows.length) + Number(index < cents % rows.length)) / 100 }, index, columns, correct.get(row.id))).join('')}
         </tbody>
       </table>
     </div>
@@ -682,6 +684,7 @@ function matrixRowTemplate(draftId, row, index, columns, selectedColumnId) {
         <span class="sr-only">${escapeHTML(column.label || `Column ${colIndex + 1}`)}</span>
       </label></td>`;
     }).join('')}
+    <td><input class="input-field matrix-row-marks" type="number" min="0" max="100" step="0.01" aria-label="Marks for statement ${index + 1}" value="${escapeAttr(row.points ?? 1)}"></td>
     <td><button class="btn btn-ghost btn-sm matrix-remove-statement" type="button" onclick="removeMatrixRow('${draftId}', this.closest('[data-row-id]').dataset.rowId)" aria-label="Remove statement ${index + 1}">Remove</button></td>
   </tr>`;
 }
@@ -838,7 +841,7 @@ function questionDraftTemplate(draftId, number, question={}) {
       <div class="question-toolbar-actions"><label class="input-label" for="qCaseTitle_${draftId}">Case title</label> ${questionBoldButton(`qCaseTitle_${draftId}`, 'case title')}</div>
       <input class="input-field" id="qCaseTitle_${draftId}" maxlength="120" value="${escapeAttr(options.__caseTitle || '')}">
       <div class="question-toolbar-actions"><label class="input-label" for="qCaseBackground_${draftId}">Background text</label> ${questionBoldButton(`qCaseBackground_${draftId}`, 'background text')}</div>
-      <textarea class="input-field" id="qCaseBackground_${draftId}" rows="5" maxlength="8000" onpaste="pasteQuestionWithBold(event)">${escapeHTML(options.__caseBackground || '')}</textarea>
+      <textarea class="input-field" id="qCaseBackground_${draftId}" rows="5" maxlength="8000" onpaste="pasteQuestionWithBold(event,'${draftId}','caseImage')">${escapeHTML(options.__caseBackground || '')}</textarea>
       ${questionImageUploadTemplate(draftId, 'caseImage', 'Background photo', options.__caseImage || '')}
       <div class="question-toolbar-actions"><label class="input-label" for="caseImageFollowUp_${draftId}">Text below background photo <small>(optional)</small></label> ${questionBoldButton(`caseImageFollowUp_${draftId}`, 'text below background photo')}</div>
       <textarea class="input-field" id="caseImageFollowUp_${draftId}" rows="2" maxlength="4000" onpaste="pasteQuestionWithBold(event)">${escapeHTML(options.__caseImageFollowUp || '')}</textarea>
@@ -857,7 +860,7 @@ function questionDraftTemplate(draftId, number, question={}) {
           <div class="question-toolbar-actions"><label class="input-label" for="qRemark_${draftId}">Teacher explanation</label> ${questionBoldButton(`qRemark_${draftId}`, 'teacher explanation')}</div>
           <textarea class="remark-editor-area" id="qRemark_${draftId}" placeholder="Write the solution method, reason, or examiner remark...">${escapeHTML(question.remark || '')}</textarea>
         </div>
-        ${questionReviewMediaTemplate(draftId, remarkImageData, remarkVideoUrl)}
+        ${questionReviewMediaTemplate(draftId, remarkImageData, remarkVideoUrl, Boolean(question.updatedAt))}
       </details>
     </div>
 
@@ -936,7 +939,7 @@ function questionComposerTemplate(draftId, imageData, text='', imageFollowUpText
         <label class="input-label" for="qText_${draftId}">Question text</label>
         ${questionBoldButton(`qText_${draftId}`, 'question text')}
       </div>
-      <textarea class="input-field question-composer-text" onpaste="pasteQuestionWithBold(event)" id="qText_${draftId}" rows="3" placeholder="Write the question here, or add a question photo. Add a table when needed.">${escapeHTML(text)}</textarea>
+      <textarea class="input-field question-composer-text" onpaste="pasteQuestionWithBold(event,'${draftId}','imageData')" id="qText_${draftId}" rows="3" placeholder="Write the question here, or add a question photo. Add a table when needed.">${escapeHTML(text)}</textarea>
       ${questionImageUploadTemplate(draftId, 'imageData', 'Question photo', imageData)}
       <details class="question-editor-photo" ${imageFollowUpText ? 'open' : ''}>
         <summary>Text below photo (optional)</summary>

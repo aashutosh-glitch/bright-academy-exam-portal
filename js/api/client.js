@@ -38,7 +38,7 @@ window.BrightAPI = {
       body: { email, password, mfaCode }
     });
     csrfToken = '';
-    sessionStorage.removeItem('ba_shared_data');
+    removeBrowserStorage('sessionStorage', 'ba_shared_data');
     return { user: normalizeUser(result.user) };
   },
 
@@ -53,19 +53,20 @@ window.BrightAPI = {
     return {
       pending: Boolean(result.pending),
       emailVerificationRequired: Boolean(result.emailVerificationRequired),
+      verificationId: result.verificationId,
       message: result.message || '',
       user: normalizeUser(result.user)
     };
   },
 
-  async verifyStudentEmail({ email, code }) {
-    const result = await apiRequest('/auth/verify-email', { method: 'POST', body: { email, code } });
+  async verifyStudentEmail({ email, code, verificationId }) {
+    const result = await apiRequest('/auth/verify-email', { method: 'POST', body: { email, code, verificationId } });
     csrfToken = '';
-    return { user: normalizeUser(result.user) };
+    return { user: normalizeUser(result.user), pending: Boolean(result.pending), message: result.message };
   },
 
-  async resendStudentVerification(email) {
-    return apiRequest('/auth/resend-verification', { method: 'POST', body: { email } });
+  async resendStudentVerification(email, verificationId) {
+    return apiRequest('/auth/resend-verification', { method: 'POST', body: { email, verificationId } });
   },
 
   async listPublicStudentSections() {
@@ -75,11 +76,13 @@ window.BrightAPI = {
   },
 
   async logout() {
-    if (await apiAvailable()) {
-      try { await apiRequest('/auth/logout', { method: 'POST' }); } catch(e) {}
+    try {
+      await apiRequest('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(8000) });
+    } catch (error) {
+      if (error.status !== 403 || error.message !== 'Authentication required') throw error;
     }
     csrfToken = '';
-    sessionStorage.removeItem('ces_session');
+    removeBrowserStorage('sessionStorage', 'ces_session');
   },
 
   async updateProfile(profile) {
@@ -107,9 +110,9 @@ window.BrightAPI = {
     return { questions: studentPreview ? result.questions : (result.questions || []).map(normalizeQuestion) };
   },
 
-  async filePaper(id, folderId) {
+  async filePaper(id, folderId, confirmAccessChange = false) {
     await requireBackendAuth();
-    return apiRequest(`/exams/${id}`, { method: 'PATCH', body: { folderId } });
+    return apiRequest(`/exams/${id}`, { method: 'PATCH', body: { folderId, confirmAccessChange } });
   },
 
   async saveExam(exam) {
@@ -132,10 +135,9 @@ window.BrightAPI = {
     return { ok: true };
   },
 
-  async listGroups() {
+  async getFolderAccess(id) {
     await requireBackendAuth();
-    const result = await apiRequest('/groups');
-    return { groups: result.groups || [] };
+    return apiRequest(`/folder-access/${encodeURIComponent(id)}`);
   },
 
   async listExamFolders() {
@@ -160,48 +162,25 @@ window.BrightAPI = {
 
   async saveGroup(group) {
     await requireBackendAuth();
-    const path = group.id ? `/groups/${group.id}` : '/groups';
+    const path = group.id ? `/folder-access/${group.id}` : '/folder-access';
     const method = group.id ? 'PATCH' : 'POST';
     const result = await apiRequest(path, {
       method,
       body: {
-        name: group.name,
-        description: group.description || '',
+        folderId: group.folderId || undefined,
+        rotateCode: group.rotateCode || undefined,
+        description: group.description,
         accessCode: group.accessCode || undefined,
-        accessMode: group.accessMode || 'ALLOWLIST_CODE',
+        accessMode: group.accessMode,
         ...(Array.isArray(group.students) ? { students: group.students } : {})
       }
     });
     return { group: result.group };
   },
 
-  async saveGroupAllowedStudents(groupId, students) {
-    await requireBackendAuth();
-    const result = await apiRequest(`/groups/${groupId}/allowed-students`, {
-      method: 'PUT',
-      body: { students }
-    });
-    return { group: result.group };
-  },
-
-  async saveGroupExamAssignments(groupId, examIds) {
-    await requireBackendAuth();
-    const result = await apiRequest(`/groups/${groupId}/exams`, {
-      method: 'PUT',
-      body: { examIds }
-    });
-    return { group: result.group };
-  },
-
-  async deleteGroup(groupId) {
-    await requireBackendAuth();
-    await apiRequest(`/groups/${groupId}`, { method: 'DELETE' });
-    return { ok: true };
-  },
-
   async inviteGroupStudent(groupId, { email, name='', status='ACTIVE' }) {
     await requireBackendAuth();
-    const result = await apiRequest(`/groups/${groupId}/enrollments`, {
+    const result = await apiRequest(`/folder-access/${groupId}/enrollments`, {
       method: 'POST',
       body: { email, name, status }
     });
@@ -210,7 +189,7 @@ window.BrightAPI = {
 
   async updateGroupEnrollment(groupId, enrollmentId, status) {
     await requireBackendAuth();
-    const result = await apiRequest(`/groups/${groupId}/enrollments/${enrollmentId}`, {
+    const result = await apiRequest(`/folder-access/${groupId}/enrollments/${enrollmentId}`, {
       method: 'PATCH',
       body: { status }
     });
@@ -219,13 +198,13 @@ window.BrightAPI = {
 
   async listMyGroups() {
     await requireBackendAuth();
-    const result = await apiRequest('/groups/mine');
+    const result = await apiRequest('/folder-access/mine');
     return { groups: result.groups || [] };
   },
 
   async joinGroup(accessCode) {
     await requireBackendAuth();
-    const result = await apiRequest('/groups/join', {
+    const result = await apiRequest('/folder-access/join', {
       method: 'POST',
       body: { accessCode }
     });
@@ -281,8 +260,14 @@ window.BrightAPI = {
 
   /** @param {string} examId @returns {Promise<{exam: ExamPaper, attempt: BrowserAttempt}>} */
   async startAttempt(examId) {
-    if (!await apiAuthenticated()) throw new Error('Backend login is required to start this exam.');
-    const result = await apiRequest(`/exams/${examId}/start`, { method: 'POST' });
+    let clock;
+    const result = await apiRequest(`/exams/${examId}/start`, {
+      method: 'POST',
+      onResponse(response) {
+        const serverTime = Number(response.headers?.get('X-Exam-Server-Time'));
+        if (Number.isSafeInteger(serverTime) && serverTime > 0) clock = { serverTime, receivedAt: performance.now() };
+      }
+    });
     const exam = normalizeExam({
       ...result.exam,
       status: 'PUBLISHED',
@@ -291,7 +276,7 @@ window.BrightAPI = {
       startAt: result.exam?.startAt || new Date().toISOString(),
       endAt: result.exam?.endAt || result.attempt.serverEndAt
     });
-    return { exam, attempt: normalizeAttempt(result.attempt) };
+    return { exam, attempt: normalizeAttempt(result.attempt), clock };
   },
 
   /** @param {string} attemptId @param {ExamAnswers} answers @returns {Promise<SaveAck>} @throws {AnswerSaveError} */
@@ -299,6 +284,7 @@ window.BrightAPI = {
     try {
       const ack = await apiRequest(`/attempts/${attemptId}/answers`, {
         method: 'PATCH',
+        signal: AbortSignal.timeout(8000),
         body: { answers: answersPayload(answers) }
       });
       if (ack?.ok !== true || typeof ack.savedAt !== 'string' || !Number.isFinite(Date.parse(ack.savedAt))) {
@@ -312,8 +298,7 @@ window.BrightAPI = {
 
   /** @param {string} attemptId @returns {Promise<SubmissionResult>} */
   async submitAttempt(attemptId) {
-    if (!await apiAuthenticated()) throw new Error('Backend login is required to submit.');
-    const result = await apiRequest(`/attempts/${attemptId}/submit`, { method: 'POST' });
+    const result = await apiRequest(`/attempts/${attemptId}/submit`, { method: 'POST', signal: AbortSignal.timeout(8000) });
     if (result?.attempt?.id !== attemptId || !['SUBMITTED', 'AUTO_SUBMITTED'].includes(result.attempt.status)) {
       throw new Error('The server did not confirm submission.');
     }
@@ -344,17 +329,21 @@ window.BrightAPI = {
   },
 
   async getProctorFeed(examId='') {
-    if (!await apiAuthenticated()) return { attempts: [] };
     const path = examId ? `/exams/${examId}/proctor-feed` : '/proctor-feed';
     return apiRequest(path);
   },
 
-  async listExamAttempts(examId) {
+  async listExamAttempts(examId, { includeAnswers = false } = {}) {
     if (await apiAuthenticated()) {
-      const result = await apiRequest(`/exams/${examId}/attempts`);
+      const result = await apiRequest(`/exams/${examId}/attempts${includeAnswers ? '?includeAnswers=true' : ''}`);
       return { attempts: (result.attempts || []).map(normalizeStaffAttempt), missedStudents: result.missedStudents || [] };
     }
     return { attempts: [] };
+  },
+
+  async getStudentExamResults(studentId) {
+    if (!await apiAuthenticated()) throw new Error('Backend login is required.');
+    return apiRequest(`/students/${encodeURIComponent(studentId)}/exam-results`);
   },
 
   async getExamAttempt(examId, attemptId) {
@@ -422,9 +411,9 @@ window.BrightAPI = {
     return { user: normalizeManagedUser(result.user) };
   },
 
-  async approveTeacher(id) {
+  async reviewTeacherRequest(id, approved) {
     if (!await apiAuthenticated()) throw new Error('Backend login is required.');
-    const result = await apiRequest(`/users/${id}/approve`, { method: 'POST' });
+    const result = await apiRequest(`/users/${encodeURIComponent(id)}/${approved ? 'approve' : 'decline'}`, { method: 'POST' });
     return { user: normalizeManagedUser(result.user) };
   },
 
@@ -469,7 +458,10 @@ window.BrightAPI = {
     if (params.action) query.set('action', params.action);
     if (params.entityType) query.set('entityType', params.entityType);
     if (params.actorId) query.set('actorId', params.actorId);
+    if (params.from) query.set('from', params.from);
+    if (params.before) query.set('before', params.before);
+    if (params.cursor) query.set('cursor', params.cursor);
     const result = await apiRequest(`/audit-logs?${query.toString()}`);
-    return { logs: (result.logs || []).map(normalizeAuditLog) };
+    return { logs: (result.logs || []).map(normalizeAuditLog), nextCursor: result.nextCursor };
   }
 };

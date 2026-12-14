@@ -6,12 +6,14 @@ function normalizeRole(role) {
 
 function normalizeUser(user) {
   if (!user) return null;
-  const profile = user.studentProfile || user.teacherProfile || user.profile || {};
+  const role = normalizeRole(user.role);
+  const profile = (role === 'admin' ? user.teacherProfile : user.studentProfile) || user.profile || {};
   return {
     userId: user.userId || user.id,
     id: user.id || user.userId,
     email: user.email,
-    role: normalizeRole(user.role),
+    role,
+    roleRaw: user.role,
     name: user.name,
     profileImageData: user.profileImageData || '',
     loginTime: Date.now(),
@@ -34,7 +36,6 @@ function normalizeManagedUser(user) {
   return {
     ...normalized,
     status: user.status || 'ACTIVE',
-    roleRaw: user.role,
     lastLoginAt: user.lastLoginAt ? Date.parse(user.lastLoginAt) : null,
     createdAt: user.createdAt ? Date.parse(user.createdAt) : null,
     violationCount: user.violationCount || 0,

@@ -8,11 +8,11 @@
         <div class="proctor-settings-card">
           <div>
             <div class="section-title">Proctor Settings</div>
-            <p class="muted-note">Automatically submit an exam after the selected number of saved violations.</p>
+            <p class="muted-note">Automatically submit an exam at the school-wide saved violation limit.</p>
           </div>
           <label class="proctor-setting-field">
             <span>Auto-submit after</span>
-            <input class="input-field" id="proctorMaxViolations" type="number" min="1" max="20" step="1" value="3" onchange="saveProctorSettings()">
+            <input class="input-field" id="proctorMaxViolations" type="number" min="1" max="20" step="1" value="3" readonly>
             <small>violations</small>
           </label>
         </div>

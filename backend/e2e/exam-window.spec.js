@@ -47,7 +47,7 @@ test('class tests share one deadline and open mocks have no closing date', async
       await staffPage.getByRole('button', { name: 'Grades', exact: true }).click();
       await staffPage.locator('#gradeExamSelect').selectOption(exam.id);
       const absent = staffPage.locator('#gradeRows tr').filter({ hasText: 'E2E student' });
-      await expect(absent).toContainText('Missed');
+      await expect(absent).toContainText('Absent');
       await expect(absent.getByRole('button')).toHaveCount(0);
     } finally {
       await staffPage.close();
