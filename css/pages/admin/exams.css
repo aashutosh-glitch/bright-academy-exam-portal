@@ -405,6 +405,9 @@ body.filing-paper, body.filing-paper * { -webkit-user-select:none; user-select:n
   @keyframes paper-lift { from { opacity:.35; scale:.95; } to { opacity:1; scale:1; } }
 }
 
+.folder-tile .badge { margin-inline-start: .35rem; }
+.folder-tile .badge[hidden] { display: none; }
+
 .folder-tile[aria-expanded="true"] {
   border-color:var(--focus-ring);
   background:var(--red-50);
@@ -485,6 +488,11 @@ body.filing-paper, body.filing-paper * { -webkit-user-select:none; user-select:n
 }
 .paper-folder-papers .review-closed { background:var(--grey-100); }
 .paper-folder-papers .review-open { background:var(--red-100); }
+:root[data-theme="dark"] .paper-folder-papers .review-closed {
+  background:var(--grey-300);
+  color:var(--text-primary);
+}
+:root[data-theme="dark"] .paper-folder-papers .review-open { background:var(--red-50); }
 .paper-folder-empty { grid-column:1/-1; margin:0; padding:14px; color:var(--text-secondary); }
 @media (max-width:860px) {
   .paper-folder-papers { grid-template-columns:minmax(0, 1fr); }

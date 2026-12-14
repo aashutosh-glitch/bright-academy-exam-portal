@@ -2,6 +2,7 @@
 let accessStudentPickerUsers = [];
 let accessStudentPickerSelected = new Set();
 let folderAccessRequest = 0;
+let folderAccessTrigger;
 
 function parseAllowedStudentLines(value) {
   return String(value || '')
@@ -88,7 +89,8 @@ function closeFolderAccess() {
   ++folderAccessRequest;
   document.getElementById('accessGroupModal').hidden = true;
   document.getElementById('appShell').inert = false;
-  document.getElementById(`folder-access-${document.getElementById('accessFolderId').value}`)?.focus();
+  const fallback = document.querySelector('.nav-item.active');
+  (folderAccessTrigger?.isConnected ? folderAccessTrigger : fallback)?.focus();
 }
 
 function handleFolderAccessKeys(event) {
@@ -105,7 +107,7 @@ function handleFolderAccessKeys(event) {
   (event.shiftKey ? items.at(-1) : items.at(0)).focus();
 }
 
-async function openFolderAccess(folderId) {
+async function openFolderAccess(folderId, requests = false, trigger = document.activeElement) {
   const folder = getExamFolders().find(item => item.id === folderId);
   if (!folder) return;
   const dialog = document.getElementById('accessGroupModal');
@@ -113,6 +115,7 @@ async function openFolderAccess(folderId) {
   try {
     const group = folder.accessGroupId ? (await window.BrightAPI.getFolderAccess(folder.accessGroupId)).group : null;
     if (request !== folderAccessRequest || !dialog.hidden) return;
+    folderAccessTrigger = trigger;
     document.getElementById('accessFolderName').textContent = folder.name;
     document.getElementById('accessFolderId').value = folder.id;
     document.getElementById('editAccessGroupId').value = group?.id || '';
@@ -129,7 +132,7 @@ async function openFolderAccess(folderId) {
     renderEnrollmentControl(group);
     dialog.hidden = false;
     document.getElementById('appShell').inert = true;
-    showFolderAccessView(Boolean(group?.enrollments?.some(enrollment => enrollment.status === 'PENDING')));
+    showFolderAccessView(requests || Boolean(group?.enrollments?.some(enrollment => enrollment.status === 'PENDING')));
     dialog.querySelector('[aria-pressed="true"]').focus();
     const save = document.getElementById('accessSaveButton');
     const picker = document.getElementById('accessStudentPickerPanel');
@@ -290,6 +293,14 @@ function renderEnrollmentControl(group) {
   const indicator = document.getElementById('accessPendingCount');
   const enrollments = group?.enrollments || [];
   const pending = enrollments.filter(enrollment => enrollment.status === 'PENDING').length;
+  const folder = group?.id && getExamFolders().find(item => item.accessGroupId === group.id);
+  if (folder) {
+    ++folderRequestRevision;
+    if ((folder.pendingRequestCount || 0) !== pending) {
+      folder.pendingRequestCount = pending;
+      renderFolderRequests();
+    }
+  }
   indicator.hidden = !pending;
   indicator.textContent = pending ? `${pending} pending` : '';
   document.getElementById('accessRefreshRequests').hidden = !group?.id;
@@ -311,14 +322,27 @@ function renderEnrollmentControl(group) {
   const ordered = [...enrollments].sort((a, b) => (b.status === 'PENDING') - (a.status === 'PENDING'));
   list.innerHTML = ordered.map(enrollment => {
     const user = enrollment.user || {};
+    const profile = user.studentProfile;
+    const fields = [
+      ['Class / grade', profile?.className],
+      ['Section', profile?.studentSection?.name || profile?.section],
+      ['Roll number', profile?.rollNumber]
+    ];
     const status = enrollment.status || 'PENDING';
     const canApprove = status !== 'ACTIVE';
     const canRevoke = status !== 'REVOKED';
     return `
       <div class="access-enrollment-item${status === 'PENDING' ? ' is-pending' : ''}">
-        <div>
-          <strong>${escapeHTML(user.name || user.email || 'Student')}</strong>
-          <small>${escapeHTML(user.email || '')}</small>
+        <div class="access-enrollment-student">
+          ${userAvatarCell(user)}
+          <div>
+            <strong>${escapeHTML(user.name || user.email || 'Student')}</strong>
+            <small>${escapeHTML(user.email || '')}</small>
+            <details class="access-enrollment-details">
+              <summary>Details</summary>
+              <dl>${fields.map(([label, value]) => `<dt>${label}</dt><dd>${escapeHTML(value || '—')}</dd>`).join('')}</dl>
+            </details>
+          </div>
         </div>
         <span class="badge ${enrollmentBadgeClass(status)}">${enrollmentStatusLabel(status)}</span>
         <div class="access-enrollment-actions">

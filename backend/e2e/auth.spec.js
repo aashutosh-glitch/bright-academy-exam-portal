@@ -3,6 +3,22 @@ import { test, expect } from '@playwright/test';
 import { base32Decode } from '../src/utils/totp.js';
 import { csrfToken, routeApiToTestServer, signIn, testState } from './support.js';
 
+test('staff and student portals use the mobile shell without page overflow', async ({ page }) => {
+  const { accounts } = await testState();
+  const shell = page.locator('#appShell');
+  for (const role of ['admin', 'student']) {
+    await page.setViewportSize({ width: 375, height: 780 });
+    await signIn(page, accounts[role], role);
+    await expect(shell).toBeVisible();
+    await expect(shell).toHaveCSS('display', 'flex');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await expect(shell).toHaveCSS('display', 'grid');
+    await page.getByRole('button', { name: 'Sign Out' }).click();
+    await expect(page).toHaveURL(/index\.html/);
+  }
+});
+
 test('login errors, session persistence, and logout', async ({ page }) => {
   const { accounts } = await testState();
   await routeApiToTestServer(page);

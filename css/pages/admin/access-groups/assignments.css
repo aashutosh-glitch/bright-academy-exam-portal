@@ -171,6 +171,13 @@
 .access-enrollment-item.is-pending { background: var(--grey-50); }
 .access-enrollment-item .badge { justify-self: start; }
 .access-enrollment-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.access-enrollment-student { display: flex; align-items: flex-start; gap: 10px; }
+.access-enrollment-student > div { min-width: 0; }
+.access-enrollment-details { font-size: .8125rem; }
+.access-enrollment-details summary { width: fit-content; padding: 6px 0; cursor: pointer; color: var(--text-secondary); font-weight: 600; }
+.access-enrollment-details dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0 0 4px; }
+.access-enrollment-details dt { color: var(--text-secondary); }
+.access-enrollment-details dd { margin: 0; overflow-wrap: anywhere; }
 
 .access-student-empty,
 .access-enrollment-empty {

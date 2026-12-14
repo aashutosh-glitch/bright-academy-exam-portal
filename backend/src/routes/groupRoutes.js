@@ -102,7 +102,15 @@ const folderSelect = { select: { id: true, name: true } };
 const groupInclude = {
   folder: folderSelect,
   allowedStudents: { orderBy: { email: 'asc' } },
-  enrollments: { include: { user: { select: enrollmentUserSelect } }, orderBy: { joinedAt: 'desc' } },
+  enrollments: {
+    include: { user: { select: {
+      ...enrollmentUserSelect,
+      studentProfile: { select: {
+        className: true, section: true, rollNumber: true, studentSection: { select: { name: true } }
+      } }
+    } } },
+    orderBy: { joinedAt: 'desc' }
+  },
   exams: { select: { id: true, title: true, subjectName: true, status: true } },
   _count: { select: { exams: true, allowedStudents: true, enrollments: true } }
 };

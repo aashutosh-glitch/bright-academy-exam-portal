@@ -14,7 +14,7 @@ function userById(id) {
 
 function userAvatarCell(user) {
   const initials = (user.name || 'U').split(' ').map(part => part[0]).join('').toUpperCase().slice(0, 2);
-  return `<span class="registry-user-avatar">${user.profileImageData ? `<img src="${escapeHTML(user.profileImageData)}" alt="">` : escapeHTML(initials)}</span>`;
+  return `<span class="registry-user-avatar" aria-hidden="true">${user.profileImageData ? `<img src="${escapeAttr(user.profileImageData)}" alt="" loading="lazy" decoding="async">` : escapeHTML(initials)}</span>`;
 }
 
 function updateUserRoleFields() {

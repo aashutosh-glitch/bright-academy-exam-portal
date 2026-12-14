@@ -91,7 +91,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!session || session.role !== 'student') { window.location.href = 'index.html?v=20260627'; return; }
 
     initSharedData();
-    document.getElementById('appShell').style.display = 'grid';
+    document.getElementById('appShell').classList.remove('is-hidden');
     updateSidebarAvatar();
     document.getElementById('sidebarName').textContent = session.name||'Student';
     document.getElementById('welcomeLine').textContent = 'Welcome back, '+(session.name||'Student');

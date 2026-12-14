@@ -141,7 +141,6 @@ window.BrightAPI = {
   },
 
   async listExamFolders() {
-    await requireBackendAuth();
     const result = await apiRequest('/exam-folders');
     return { folders: result.folders || [] };
   },

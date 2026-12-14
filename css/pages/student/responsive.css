@@ -36,6 +36,10 @@
     gap: 14px 10px;
   }
 
+  .student-portal-page .review-score-big {
+    overflow-wrap: anywhere;
+  }
+
   .student-portal-page .review-divider {
     display: none;
   }
@@ -75,7 +79,7 @@
   }
 
   .student-portal-page .review-score-big {
-    font-size: 2rem;
+    font-size: 1.25rem;
   }
 
   .student-portal-page .review-back-btn {
@@ -85,7 +89,7 @@
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 800px) {
   .exam-modal-inner {
     height: 100dvh;
   }

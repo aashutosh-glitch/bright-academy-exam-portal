@@ -20,32 +20,36 @@ async function main() {
   const studentEmail = process.env.SEED_STUDENT_EMAIL || 'student.brightacademy@gmail.com';
   const studentPassword = requiredSeedEnv('SEED_STUDENT_PASSWORD');
   const studentName = process.env.SEED_STUDENT_NAME || 'Priya Thapa';
+  if (adminEmail === studentEmail) throw new Error('Seed staff and student emails must be different');
 
   const adminPasswordHash = await hashPassword(adminPassword);
-  await prisma.user.upsert({
-    where: { email: adminEmail },
-    update: { name: adminName, ...(adminRole ? { role: adminRole } : {}), passwordHash: adminPasswordHash },
-    create: {
-      email: adminEmail,
-      name: adminName,
-      role: adminRole || UserRole.ADMIN,
-      passwordHash: adminPasswordHash,
-      teacherProfile: { create: { department: 'Examinations' } }
-    }
-  });
-
   const studentPasswordHash = await hashPassword(studentPassword);
-  await prisma.user.upsert({
-    where: { email: studentEmail },
-    update: { name: studentName, role: UserRole.STUDENT, passwordHash: studentPasswordHash },
-    create: {
-      email: studentEmail,
-      name: studentName,
-      role: UserRole.STUDENT,
-      passwordHash: studentPasswordHash,
-      studentProfile: { create: { className: 'Grade 12', section: 'A', guardian: 'S. Thapa' } }
-    }
-  });
+  await prisma.$transaction(async tx => {
+    const staff = await tx.user.findFirst({ where: { role: { not: UserRole.STUDENT } }, select: { id: true } });
+    await tx.user.upsert({
+      where: { email: adminEmail, role: { not: UserRole.STUDENT } },
+      update: { name: adminName, ...(adminRole ? { role: adminRole } : {}), passwordHash: adminPasswordHash },
+      create: {
+        email: adminEmail,
+        name: adminName,
+        role: staff ? (adminRole || UserRole.ADMIN) : UserRole.SUPER_ADMIN,
+        passwordHash: adminPasswordHash,
+        teacherProfile: { create: { department: 'Examinations' } }
+      }
+    });
+
+    await tx.user.upsert({
+      where: { email: studentEmail, role: UserRole.STUDENT },
+      update: { name: studentName, passwordHash: studentPasswordHash },
+      create: {
+        email: studentEmail,
+        name: studentName,
+        role: UserRole.STUDENT,
+        passwordHash: studentPasswordHash,
+        studentProfile: { create: { className: 'Grade 12', section: 'A', guardian: 'S. Thapa' } }
+      }
+    });
+  }, { isolationLevel: 'Serializable' });
 
   console.log(`Seeded admin user: ${adminEmail}`);
   console.log(`Seeded student user: ${studentEmail}`);

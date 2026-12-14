@@ -24,27 +24,27 @@
 <link rel="stylesheet" href="css/common/utilities/helpers.css?v=e19b3826f54d">
 <link rel="stylesheet" href="css/common/components/matrix.css?v=707cb1d1e9fd">
 <link rel="stylesheet" href="css/common/components/review-video.css?v=13f89b6be05e">
-<link rel="stylesheet" href="css/pages/admin/exams.css?v=50d57ca9b47a">
+<link rel="stylesheet" href="css/pages/admin/exams.css?v=d1db54cec79b">
 <link rel="stylesheet" href="css/pages/admin/question-editor/builder.css?v=67feea93566e">
 <link rel="stylesheet" href="css/pages/admin/question-editor/content.css?v=5b9f3fb3a95c">
 <link rel="stylesheet" href="css/pages/admin/question-editor/answers.css?v=b74492506524">
-<link rel="stylesheet" href="css/pages/admin/question-editor/refinements.css?v=5744dae1d86c">
+<link rel="stylesheet" href="css/pages/admin/question-editor/refinements.css?v=abd41c54ba6c">
 <link rel="stylesheet" href="css/pages/admin/proctor.css?v=135ca7b5d9b9">
 <link rel="stylesheet" href="css/pages/admin/analytics.css?v=0865124a697a">
 <link rel="stylesheet" href="css/pages/admin/access-groups/setup.css?v=d494819cd268">
-<link rel="stylesheet" href="css/pages/admin/access-groups/assignments.css?v=0d14cc45639f">
+<link rel="stylesheet" href="css/pages/admin/access-groups/assignments.css?v=24fea3dcc97d">
 <link rel="stylesheet" href="css/pages/admin/question-bank/folders.css?v=395d6976fc22">
 <link rel="stylesheet" href="css/pages/admin/question-bank/questions.css?v=6c9597be058b">
 <link rel="stylesheet" href="css/pages/admin/records/question-review.css?v=2c5e41372984">
 <link rel="stylesheet" href="css/pages/admin/records/student-registry.css?v=9c866cebda23">
 <link rel="stylesheet" href="css/pages/admin/records/admin-summary.css?v=8018aacf9a79">
 <link rel="stylesheet" href="css/pages/admin/answer-review.css?v=2fa5ef04eab9">
-<link rel="stylesheet" href="css/pages/admin/toggles.css?v=967099de2bd7">
-<link rel="stylesheet" href="css/pages/admin/branding/studio.css?v=c3490f9808d4">
+<link rel="stylesheet" href="css/pages/admin/toggles.css?v=90e9d737b6b3">
+<link rel="stylesheet" href="css/pages/admin/branding/studio.css?v=09b30c133b82">
 <link rel="stylesheet" href="css/pages/admin/branding/controls.css?v=1a87582f15b4">
 <link rel="stylesheet" href="css/pages/admin/branding/preview/frame.css?v=6554180b2bee">
 <link rel="stylesheet" href="css/pages/admin/branding/preview/content.css?v=3fd2ed2483bd">
-<link rel="stylesheet" href="css/pages/admin/branding/layout.css?v=e8f81feb8c8c">
+<link rel="stylesheet" href="css/pages/admin/branding/layout.css?v=b3fb51c0dc70">
 </head>
 <body>
 
@@ -93,7 +93,7 @@
       <div class="user-avatar" id="sidebarAvatar">AS</div>
       <div class="user-info">
         <div class="user-name" id="sidebarName">Admin</div>
-        <div class="user-role">Teacher / Admin</div>
+        <div class="user-role" id="sidebarRole"></div>
       </div>
     </div>
   </aside>
@@ -113,6 +113,13 @@
           <div class="stat-card-block stat-accent-amber"><div class="stat-card-label">Submissions</div><div class="stat-card-value" id="dashTotalSubs">0</div></div>
           <div class="stat-card-block stat-accent-blue"><div class="stat-card-label">Reviews Open</div><div class="stat-card-value" id="dashReviewsOpen">0</div></div>
         </div>
+        <section class="card card-spaced" id="dashFolderRequests" aria-labelledby="dashFolderRequestsTitle" hidden>
+          <div class="card-section-head"><h2 class="section-title" id="dashFolderRequestsTitle">Folder access requests</h2></div>
+          <div class="exam-table-scroll"><table class="data-table" aria-labelledby="dashFolderRequestsTitle">
+            <thead><tr><th>Folder</th><th>Pending</th><th>Action</th></tr></thead>
+            <tbody id="dashFolderRequestRows"></tbody>
+          </table></div>
+        </section>
         <div class="card">
           <div class="card-section-head"><div class="section-title">Recent papers</div><button class="btn btn-outline btn-sm" onclick="showPage('exams',document.querySelectorAll('.nav-item')[1])">View all</button></div>
           <div class="exam-table-scroll"><table class="data-table">
@@ -1306,14 +1313,14 @@
 <script defer src="js/api/user-normalizers.js?v=20261211-teacher-requests"></script>
 <script defer src="js/api/payloads.js?v=20261212-drive-video"></script>
 <script defer src="js/api/attempt-normalizers.js?v=20261211-roll-review"></script>
-<script defer src="js/api/client.js?v=20261213-security-fixes"></script>
+<script defer src="js/api/client.js?v=20261214-folder-requests"></script>
 <script defer src="js/shared/portal-format.js?v=20261213-security-fixes"></script>
 <script defer src="js/shared/ui.js?v=20261207-shared-toast"></script>
-<script defer src="js/admin/core.js?v=20261213-security-fixes"></script>
-<script defer src="js/admin/profile.js?v=20261212-security-audit"></script>
-<script defer src="js/admin/dashboard.js?v=20261202-class-tests"></script>
-<script defer src="js/admin/groups.js?v=20261211-folder-access-layout"></script>
-<script defer src="js/admin/exams.js?v=20261212-security-audit"></script>
+<script defer src="js/admin/core.js?v=20261214-responsive"></script>
+<script defer src="js/admin/profile.js?v=20261214-staff-role"></script>
+<script defer src="js/admin/dashboard.js?v=20261214-folder-requests"></script>
+<script defer src="js/admin/groups.js?v=20261214-request-details"></script>
+<script defer src="js/admin/exams.js?v=20261214-folder-requests"></script>
 <script defer src="js/admin/question-bank/state.js?v=20261125-image-only-question-1"></script>
 <script defer src="js/admin/question-bank/list.js?v=20261212-security-audit"></script>
 <script defer src="js/admin/question-bank/question-data.js?v=20261206-grouped-choices"></script>
@@ -1325,7 +1332,7 @@
 <script defer src="js/admin/users/state.js?v=20260725-student-sections-1"></script>
 <script defer src="js/admin/users/registry.js?v=20261213-security-fixes"></script>
 <script defer src="js/admin/users/sections.js?v=20261211-roll-review"></script>
-<script defer src="js/admin/users/management.js?v=20261213-security-fixes"></script>
+<script defer src="js/admin/users/management.js?v=20261214-request-details"></script>
 <script defer src="js/admin/users/bulk-import.js?v=20260725-student-sections-1"></script>
 <script defer src="js/admin/proctor.js?v=20261212-production-hardening"></script>
 <script defer src="js/admin/grades.js?v=20261211-grade-export"></script>

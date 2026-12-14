@@ -1,7 +1,75 @@
 import { request, test, expect } from '@playwright/test';
+import sharp from 'sharp';
 import { csrfToken, signIn, testState } from './support.js';
 
 const apiBaseURL = process.env.E2E_API_BASE_URL || 'http://127.0.0.1:4000';
+
+test('teachers can review pending folder requests from the dashboard and Exams', async ({ page }) => {
+  const { runId, accounts } = await testState();
+  const name = `${runId} Folder requests`;
+  const student = await request.newContext();
+  try {
+    await signIn(page, accounts.teacher, 'admin');
+    const headers = { 'x-csrf-token': await csrfToken(page.request) };
+    const createFolder = await page.request.post(`${apiBaseURL}/api/exam-folders`, { headers, data: { name } });
+    expect(createFolder.ok()).toBeTruthy();
+    const { folder } = await createFolder.json();
+    const createAccess = await page.request.post(`${apiBaseURL}/api/folder-access`, {
+      headers, data: { folderId: folder.id, accessMode: 'APPROVAL_REQUIRED', students: [{ email: accounts.student.email }] }
+    });
+    expect(createAccess.ok()).toBeTruthy();
+    const { group } = await createAccess.json();
+    await page.reload();
+    const card = page.locator('#dashFolderRequests');
+    const tile = page.locator('.folder-tile').filter({ hasText: name });
+    await expect(tile).toBeAttached();
+    await expect(card).toBeHidden();
+
+    const login = await student.post(`${apiBaseURL}/api/auth/login`, { data: accounts.student });
+    expect(login.ok()).toBeTruthy();
+    const studentHeaders = { 'x-csrf-token': await csrfToken(student) };
+    const photo = await sharp({ create: { width: 32, height: 32, channels: 3, background: '#bb2233' } }).png().toBuffer();
+    const profile = await student.patch(`${apiBaseURL}/api/profile`, {
+      headers: studentHeaders, data: {
+        name: 'E2E student', email: accounts.student.email, className: 'Grade 11', section: 'A',
+        rollNumber: '27', profileImageData: `data:image/png;base64,${photo.toString('base64')}`
+      }
+    });
+    expect(profile.ok(), await profile.text()).toBeTruthy();
+    const join = await student.post(`${apiBaseURL}/api/folder-access/join`, {
+      headers: studentHeaders, data: { accessCode: group.accessCode }
+    });
+    expect(join.ok()).toBeTruthy();
+    await page.evaluate(() => refreshFolderRequestCounts());
+    await expect(card).toContainText(name);
+    await expect(card).toContainText('1 pending');
+
+    await page.getByRole('button', { name: 'Exams', exact: true }).click();
+    await expect(tile).toContainText('1 pending');
+    await tile.click();
+    await page.getByRole('button', { name: 'Review requests (1)', exact: true }).click();
+    await expect(page.locator('#accessRequestsButton')).toHaveAttribute('aria-pressed', 'true');
+    const row = page.locator('#accessEnrollmentList .access-enrollment-item');
+    await expect(row.locator('img')).toHaveJSProperty('naturalWidth', 32);
+    await expect(row.getByText('Grade 11')).toBeHidden();
+    await row.getByText('Details', { exact: true }).click();
+    await expect(row.getByText('Grade 11')).toBeVisible();
+    await expect(row.getByText('27', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    await page.locator('.nav-item').first().click();
+    await card.getByRole('button', { name: 'Review requests' }).click();
+    await page.getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(page.locator('#accessPendingCount')).toBeHidden();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(card).toBeHidden();
+    await page.getByRole('button', { name: 'Exams', exact: true }).click();
+    await expect(tile.locator('.badge')).toBeHidden();
+    await expect(page.locator(`#folder-access-${folder.id}`)).toHaveText('Access');
+  } finally {
+    await student.dispose();
+  }
+});
 
 test('admin organizes papers in folders and deleting a folder keeps papers unfiled', async ({ page }) => {
   const { runId, accounts } = await testState();

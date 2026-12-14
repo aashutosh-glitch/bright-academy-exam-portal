@@ -11,6 +11,13 @@
           <div class="stat-card-block stat-accent-amber"><div class="stat-card-label">Submissions</div><div class="stat-card-value" id="dashTotalSubs">0</div></div>
           <div class="stat-card-block stat-accent-blue"><div class="stat-card-label">Reviews Open</div><div class="stat-card-value" id="dashReviewsOpen">0</div></div>
         </div>
+        <section class="card card-spaced" id="dashFolderRequests" aria-labelledby="dashFolderRequestsTitle" hidden>
+          <div class="card-section-head"><h2 class="section-title" id="dashFolderRequestsTitle">Folder access requests</h2></div>
+          <div class="exam-table-scroll"><table class="data-table" aria-labelledby="dashFolderRequestsTitle">
+            <thead><tr><th>Folder</th><th>Pending</th><th>Action</th></tr></thead>
+            <tbody id="dashFolderRequestRows"></tbody>
+          </table></div>
+        </section>
         <div class="card">
           <div class="card-section-head"><div class="section-title">Recent papers</div><button class="btn btn-outline btn-sm" onclick="showPage('exams',document.querySelectorAll('.nav-item')[1])">View all</button></div>
           <div class="exam-table-scroll"><table class="data-table">

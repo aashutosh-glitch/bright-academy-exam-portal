@@ -163,7 +163,8 @@ function renderExamFolderManager(data = getData(), openFolder) {
     const id = escapeAttr(folder.id);
     const count = papersByFolder.get(folder.id)?.length || 0;
     return `<button type="button" class="folder-tile exam-folder-shortcut" data-folder="${id}" id="folder-tab-${id}" aria-controls="papers-${id}" aria-expanded="${folder === activeFolder}" onclick="togglePaperFolder(this)">
-      <strong>${escapeHTML(folder.name)}</strong><small>${count} ${count === 1 ? 'paper' : 'papers'}</small>
+      <strong>${escapeHTML(folder.name)}</strong><small>${count} ${count === 1 ? 'paper' : 'papers'}
+        ${id ? `<span class="badge badge-amber" id="folder-pending-${id}"${folder.pendingRequestCount ? '' : ' hidden'}>${folder.pendingRequestCount || 0} pending</span>` : ''}</small>
     </button>`;
   }).join('');
   const panels = allFolders.map(folder => {
@@ -181,7 +182,7 @@ function renderExamFolderManager(data = getData(), openFolder) {
         </div>
         <div class="paper-folder-actions">
           <button type="button" class="btn btn-primary btn-sm" onclick="openExamModal(); document.getElementById('newExamFolder').value='${id}'">New paper</button>
-          ${id ? `<button type="button" class="btn btn-outline btn-sm" id="folder-access-${id}" onclick="openFolderAccess('${id}')">Access</button>
+          ${id ? `<button type="button" class="btn btn-outline btn-sm" id="folder-access-${id}" data-folder-id="${id}" data-requests="${Boolean(folder.pendingRequestCount)}" onclick="openFolderAccess(this.dataset.folderId, this.dataset.requests === 'true', this)">${folder.pendingRequestCount ? `Review requests (${folder.pendingRequestCount})` : 'Access'}</button>
           <details class="paper-folder-settings">
             <summary class="btn btn-ghost btn-sm">Folder settings</summary>
             <form class="paper-folder-row" onsubmit="saveExamFolder(event, '${id}')">

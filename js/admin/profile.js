@@ -12,6 +12,10 @@ function updateAdminSidebarAvatar() {
   avatar.innerHTML = session.profileImageData ? `<img src="${escapeAttr(session.profileImageData)}" alt="">` : escapeHTML(initials);
 }
 
+function staffRoleLabel(role) {
+  return { SUPER_ADMIN: 'Super Admin', ADMIN: 'Admin', TEACHER: 'Teacher' }[role] || 'Staff';
+}
+
 function readAdminProfilePhoto(input) {
   const file = input.files?.[0];
   if (!file) return;
@@ -62,7 +66,7 @@ function openProfileModal() {
       <div class="input-group"><label class="input-label">Phone</label><input class="input-field" id="profilePhone" value="${escapeAttr(profile.phone)}"></div>
     </div>
     <div class="profile-grid">
-      <div class="profile-field"><span>Role</span><strong>Teacher / Admin</strong></div>
+      <div class="profile-field"><span>Role</span><strong>${staffRoleLabel(session.roleRaw)}</strong></div>
       <div class="profile-field"><span>User ID</span><strong>${session.userId||'—'}</strong></div>
       <div class="profile-field"><span>Total exams</span><strong>${exams.length}</strong></div>
       <div class="profile-field"><span>Questions managed</span><strong>${questionCount}</strong></div>

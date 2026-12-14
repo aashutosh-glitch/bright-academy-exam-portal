@@ -12,12 +12,27 @@ function browserScripts(...paths) {
   return context;
 }
 
+test('staff profile shows the authenticated account role', () => {
+  const ctx = browserScripts('js/admin/profile.js');
+  const body = {};
+  const modal = { style: {} };
+  ctx.document = { getElementById: id => id === 'profileBody' ? body : modal };
+  ctx.getExams = () => [];
+  ctx.totalSubs = () => 0;
+  for (const [roleRaw, label] of [['SUPER_ADMIN', 'Super Admin'], ['ADMIN', 'Admin'], ['TEACHER', 'Teacher']]) {
+    ctx.session = { role: 'admin', roleRaw };
+    ctx.openProfileModal();
+    assert.ok(body.innerHTML.includes(`<span>Role</span><strong>${label}</strong>`));
+  }
+});
+
 test('folder access prioritizes pending requests and keeps manual approvals pending by default', () => {
-  const ctx = browserScripts('js/admin/groups.js');
+  const ctx = browserScripts('js/admin/groups.js', 'js/admin/users/management.js');
   const elements = Object.fromEntries([
     'accessEnrollmentList', 'accessPendingCount', 'accessRefreshRequests', 'accessManualEnrollment', 'accessInviteStatus'
   ].map(id => [id, { dataset: {} }]));
   ctx.document = { getElementById: id => elements[id] };
+  ctx.getExamFolders = () => [];
   ctx.renderEnrollmentControl({ id: 'folder', accessMode: 'APPROVAL_REQUIRED', enrollments: [
     { id: 'active', status: 'ACTIVE', user: { name: 'Enrolled student' } },
     { id: 'pending', status: 'PENDING', user: { name: 'Waiting student' } }
@@ -26,6 +41,7 @@ test('folder access prioritizes pending requests and keeps manual approvals pend
   assert.equal(elements.accessInviteStatus.value, 'PENDING');
   const html = elements.accessEnrollmentList.innerHTML;
   assert.ok(html.indexOf('Waiting student') < html.indexOf('Enrolled student'));
+  assert.match(html, /registry-user-avatar[^>]+>WS<\/span>/);
   assert.match(html, /btn-primary[^>]+>Approve</);
   ctx.renderEnrollmentControl({ id: 'folder', accessMode: 'APPROVAL_REQUIRED', enrollments: [] });
   assert.equal(elements.accessPendingCount.hidden, true);

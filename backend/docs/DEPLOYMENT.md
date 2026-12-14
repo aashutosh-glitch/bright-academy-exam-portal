@@ -48,7 +48,7 @@ Edit `.env.production`:
 - Set `REDIS_URL` to the production Redis URL.
 - Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` for Gmail SMTP. Create an app password on the sender Google account; do not use its normal password or commit the app password.
 - Set seed passwords only for initial bootstrap, then rotate them.
-- Provision the initial super-admin with the deployment seed by setting `SEED_ADMIN_ROLE=SUPER_ADMIN` for the intended bootstrap account. School-wide branding and webhook management require this role. Public teacher requests enter the approval queue only after Gmail verification.
+- Set `SEED_ADMIN_EMAIL` to the intended owner's address. The deployment seed makes the first staff account a super-admin. Later seeded staff default to admin, and regular teacher requests enter the approval queue only after Gmail verification. School-wide branding and webhook management require the super-admin role.
 - Set a stable `TOTP_ENCRYPTION_KEY` to 64 random hex characters before the first deployment of encrypted TOTP. If omitted, the application derives the encryption key from `SESSION_SECRET`. Keep the key material outside database and Redis backups. Run `npm run mfa:encrypt-legacy` against the intended database after deploying. Successful sign-ins also encrypt that account's legacy seed. Plan a re-encryption before rotating the key used by existing ciphertexts.
 - Incoming webhook senders must sign the serialized JSON body containing `event`, an ISO UTC `timestamp`, `deliveryId` as a UUID, and their `data`. Send the same event in `X-Webhook-Event`. Deliveries expire after five minutes and reusing the delivery ID does not create another audit entry.
 

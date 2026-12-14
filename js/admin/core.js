@@ -17,6 +17,8 @@ function initSharedData() {
 // ===================== AUTH =====================
 let session = null;
 let proctorRefreshInterval = null;
+let folderRequestRefreshInFlight = false;
+let folderRequestRevision = 0;
 let gradeAttemptCache = {};
 const adminActionLocks = new Set();
 let questionBankSelectionResetTimer = null;
@@ -31,13 +33,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   initSharedData();
   document.getElementById('dashTotalExams').textContent = '…';
   document.getElementById('dashExamRows').innerHTML = '<tr><td colspan="7" class="table-empty">Loading exams…</td></tr>';
-  document.getElementById('appShell').style.display = 'grid';
+  document.getElementById('appShell').classList.remove('is-hidden');
   updateAdminSidebarAvatar();
   document.getElementById('sidebarName').textContent = session.name||'Admin';
+  document.getElementById('sidebarRole').textContent = staffRoleLabel(session.roleRaw);
   initFormEnterFlow();
   const examsLoaded = await syncExamsFromApiIfReady();
   await syncExamFoldersFromApiIfReady();
   refreshAll({ examsLoaded });
+  setInterval(refreshFolderRequestCounts, 30_000);
 });
 
 function refreshAll(options = {}) {
@@ -85,6 +89,7 @@ function showPage(id, el) {
   document.getElementById('page-'+id).style.display='block';
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   if (el) el.classList.add('active');
+  if (id === 'dashboard' || id === 'exams') refreshFolderRequestCounts();
   if (id==='students') renderStudents();
   if (id==='grades') renderGrades();
   if (id==='audit') renderAudit();
@@ -224,6 +229,30 @@ async function syncExamFoldersFromApiIfReady() {
   } catch(e) {
     showToast(e.message || 'Could not load exam folders.', 'error');
     return false;
+  }
+}
+
+async function refreshFolderRequestCounts() {
+  if (!staffData || document.hidden || folderRequestRefreshInFlight ||
+      !['dashboard', 'exams'].some(page => document.getElementById(`page-${page}`)?.getClientRects().length)) return;
+  folderRequestRefreshInFlight = true;
+  const revision = folderRequestRevision;
+  try {
+    const { folders } = await window.BrightAPI.listExamFolders();
+    if (!staffData || revision !== folderRequestRevision) return;
+    const counts = new Map(folders.map(folder => [folder.id, folder.pendingRequestCount || 0]));
+    let changed = false;
+    for (const folder of getExamFolders()) {
+      const count = counts.get(folder.id) || 0;
+      if ((folder.pendingRequestCount || 0) === count) continue;
+      folder.pendingRequestCount = count;
+      changed = true;
+    }
+    if (changed) renderFolderRequests();
+  } catch {
+    // Keep the last known counts until the next refresh.
+  } finally {
+    folderRequestRefreshInFlight = false;
   }
 }
 

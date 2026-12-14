@@ -29,6 +29,13 @@
   gap:8px;
 }
 
+.joined-group-list :is([data-folder-filter], .joined-group-chip) {
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-align:left;
+}
+
 .joined-group-chip,
 .joined-group-empty {
   display:inline-flex;
@@ -49,6 +56,7 @@
 }
 
 .joined-group-chip.is-pending {
+  flex-wrap:wrap;
   border-color:#f59e0b;
   background:#fff7ed;
   color:#9a3412;

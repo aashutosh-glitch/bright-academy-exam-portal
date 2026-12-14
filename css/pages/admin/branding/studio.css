@@ -22,7 +22,7 @@
   box-shadow: var(--shadow-sm);
   display: grid;
   gap: 6px;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
   margin-bottom: 14px;
   padding: 6px;
 }
@@ -36,7 +36,7 @@
   font-family: var(--font-ui);
   font-size: .78rem;
   font-weight: 800;
-  min-height: 38px;
+  min-height: 44px;
   padding: 8px 10px;
 }
 
