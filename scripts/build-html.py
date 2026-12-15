@@ -88,7 +88,7 @@ def stylesheet_links(path, parents=()):
 
 
 def assemble(parts):
-    html = "".join((SOURCES / part).read_text() for part in parts)
+    html = "".join((SOURCES / part).read_text(encoding="utf-8") for part in parts)
     return STYLE_MARKER.sub(lambda match: "\n".join(stylesheet_links(ROOT / match[1])), html)
 
 
@@ -99,14 +99,14 @@ def main():
 
     stale = []
     for output, parts in PAGES.items():
-        rendered = assemble(parts)
+        rendered = assemble(parts).encode("utf-8")
         destination = ROOT / output
-        if destination.exists() and destination.read_bytes() == rendered.encode("utf-8"):
+        if destination.exists() and destination.read_bytes() == rendered:
             print(f"OK {output}")
         elif args.check:
             stale.append(output)
         else:
-            destination.write_text(rendered, encoding="utf-8")
+            destination.write_bytes(rendered)
             print(f"Built {output}")
 
     if stale:

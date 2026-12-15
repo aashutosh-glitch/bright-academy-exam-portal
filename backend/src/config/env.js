@@ -28,7 +28,8 @@ const sessionSecret = required('SESSION_SECRET');
 const totpEncryptionKey = process.env.TOTP_ENCRYPTION_KEY;
 if (totpEncryptionKey && !/^[a-f0-9]{64}$/i.test(totpEncryptionKey)) throw new Error('TOTP_ENCRYPTION_KEY must be 64 hex characters');
 const cookieSecure = boolEnv('COOKIE_SECURE', nodeEnv === 'production' ? 'true' : 'false');
-const frontendOrigins = listEnv('FRONTEND_ORIGINS', process.env.FRONTEND_ORIGIN || 'http://localhost:8765');
+const frontendOrigins = listEnv('FRONTEND_ORIGINS', process.env.FRONTEND_ORIGIN ||
+  'http://localhost:8765,http://127.0.0.1:3000,http://localhost:3000,http://127.0.0.1:8790');
 
 if (nodeEnv === 'production') {
   if (sessionSecret.length < 32) throw new Error('SESSION_SECRET must be at least 32 characters in production');

@@ -10,10 +10,7 @@ This runbook uses a single always-on server for the API, PostgreSQL, and Redis. 
 - Redis 7: rate-limit counters and short-lived proctor presence. PostgreSQL stores sessions, attempts, and durable proctor events.
 - TLS: Nginx/Caddy/Cloudflare in front of both frontend and API.
 
-Recommended domains:
-
-- Frontend: `https://exam.brightacademy.edu.np`
-- API: `https://api.exam.brightacademy.edu.np`
+Use `https://exam.brightacademy.edu.np` for the portal and reverse-proxy `/api/`, `/health`, and `/ws/proctor` on that host. The frontend derives its production API URL from the current origin.
 
 ## 2. Server Prerequisites
 
@@ -47,10 +44,10 @@ Edit `.env.production`:
 - Set `DATABASE_URL` to the production PostgreSQL URL.
 - Set `REDIS_URL` to the production Redis URL.
 - Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` for Gmail SMTP. Create an app password on the sender Google account; do not use its normal password or commit the app password.
-- Set seed passwords only for initial bootstrap, then rotate them.
+- Set `SEED_ADMIN_PASSWORD` and `SEED_STUDENT_PASSWORD` for initial bootstrap, then remove the seed settings from the runtime environment and rotate the passwords.
 - Set `SEED_ADMIN_EMAIL` to the intended owner's address. The deployment seed makes the first staff account a super-admin. Later seeded staff default to admin, and regular teacher requests enter the approval queue only after Gmail verification. School-wide branding and webhook management require the super-admin role.
 - Set a stable `TOTP_ENCRYPTION_KEY` to 64 random hex characters before the first deployment of encrypted TOTP. If omitted, the application derives the encryption key from `SESSION_SECRET`. Keep the key material outside database and Redis backups. Run `npm run mfa:encrypt-legacy` against the intended database after deploying. Successful sign-ins also encrypt that account's legacy seed. Plan a re-encryption before rotating the key used by existing ciphertexts.
-- Incoming webhook senders must sign the serialized JSON body containing `event`, an ISO UTC `timestamp`, `deliveryId` as a UUID, and their `data`. Send the same event in `X-Webhook-Event`. Deliveries expire after five minutes and reusing the delivery ID does not create another audit entry.
+- Send incoming webhook events as JSON to `POST /api/webhooks/incoming` with `event`, an ISO UTC `timestamp`, a UUID `deliveryId`, and any `data`. Send the event in `X-Webhook-Event` and `sha256=<hex HMAC>` in `X-Webhook-Signature`. Sign the compact JSON serialization with the configured secret and send that same serialization as the body. Deliveries outside the five-minute window are rejected. A repeated delivery ID is recorded once per webhook.
 
 For `deploy/docker-compose.production.yml`, export database container secrets before starting:
 
@@ -73,7 +70,7 @@ docker compose -f deploy/docker-compose.production.yml --env-file .env.productio
 Verify:
 
 ```bash
-curl -fsS https://api.exam.brightacademy.edu.np/health
+HEALTHCHECK_URL=https://exam.brightacademy.edu.np/health npm run healthcheck
 ```
 
 ## 5. Reverse Proxy / HTTPS
@@ -85,13 +82,15 @@ Proxy rules:
 - `/api/*` -> backend `http://127.0.0.1:4000`
 - `/health` -> backend `http://127.0.0.1:4000/health`
 - `/ws/proctor` -> backend WebSocket endpoint
-- static frontend files -> a separate document root with only the three portal HTML pages, `paper-preview.html`, `css/`, `js/`, public logos and `robots.txt`
+- static frontend files -> a separate document root with `index.html`, `admin.html`, `student.html`, `paper-preview.html`, `examination-policy.html`, `css/`, `js/`, public logos, and `robots.txt`
 
 If the static frontend host sets a Content Security Policy, allow `https://drive.google.com` in its `frame-src` directive for review playback and the question editor preview. Share each Drive file with the intended students as Viewers and confirm playback from a student account before enabling review. Portal review permissions control when the portal returns the link. Drive controls access to the video itself. For existing inline videos, upload a replacement to Drive and save its link in the question editor.
 
-The Node static server emits security headers on HTML responses. If the frontend and API use different origins, set `PORTAL_API_ORIGIN` for the static server to the exact API origin, without a trailing slash. If a different server publishes the HTML, configure equivalent headers there. Set HSTS at the HTTPS edge. The static server enforces framing and object restrictions and reports stricter script-policy violations while the existing inline controls are migrated. Check sign-in, exam controls, and a shared Drive preview through the deployed host.
+The Node static server and Nginx example allow `admin.html` to load a same-origin frame. Only `paper-preview.html` accepts same-origin framing, with `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`. The preview iframe stays sandboxed, and the other portal pages and API retain `DENY`. If a proxy or CDN supplies headers, apply the same path-specific policy and check that it sends no conflicting framing header. Check **Preview as student** from the Question Bank on the deployed host. [Framing directives](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors)
 
-Use the [Nginx example](../deploy/nginx-portal.conf.example) for a single TLS ingress on the same host. Put the map in the HTTP context and the location in the portal virtual host. Keep Fastify published only to loopback or a private network restricted to the ingress addresses. The firewall and cloud security group should expose HTTPS through ingress and deny direct access to port 4000, PostgreSQL, and Redis.
+Set HSTS at the HTTPS edge. If the frontend and API use different origins, set `PORTAL_API_ORIGIN` for the Node static server to the exact API origin, without a trailing slash. The static server reports stricter script-policy violations while existing inline controls are migrated.
+
+Use the [Nginx example](../deploy/nginx-portal.conf.example) for a single TLS ingress on the same host. Put the maps in the `http` context and the locations in the portal's virtual host. Run `nginx -t` before reloading. Keep Fastify published only to loopback or a private network restricted to the ingress addresses. The firewall and cloud security group should expose HTTPS through ingress and deny direct access to port 4000, PostgreSQL, and Redis.
 
 Set `TRUSTED_PROXIES` (the setting that controls Fastify `trustProxy`) to the exact source addresses or smallest dedicated CIDRs of the controlled proxies that directly reach the API. For a loopback listener use `127.0.0.1` if that is the address Fastify actually sees. A container bridge can present a different peer address. The example replaces forwarding headers with values derived from the observed connection. When adding a CDN, restrict the origin to its approved peers and use authenticated or edge-verified client IP metadata before writing the canonical header. Preserve only a verified chain of known hops.
 
@@ -125,7 +124,7 @@ cd backend
 DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/bright_exam?schema=public' npm run backup:db
 ```
 
-The backup and restore scripts accept Prisma-style URLs with `?schema=public`. If PostgreSQL client tools are not on `PATH`, set `PG_DUMP_BIN` or `PG_RESTORE_BIN` to the full tool path.
+The backup and restore scripts accept the production template's Prisma URL. They remove `schema`, `connection_limit`, and `pool_timeout` for the PostgreSQL client and retain options such as `sslmode`. If client tools are missing from `PATH`, set `PG_DUMP_BIN` or `PG_RESTORE_BIN` to the full tool path. [PostgreSQL connection URI options](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING)
 
 Default retention is 14 days. Change with:
 
@@ -133,10 +132,10 @@ Default retention is 14 days. Change with:
 BACKUP_KEEP_DAYS=30 npm run backup:db
 ```
 
-Restore drill:
+Run restore drills against a separate database. The restore command replaces objects in its target database.
 
 ```bash
-DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/bright_exam?schema=public' npm run restore:db -- ./deploy/backups/bright_exam_YYYYMMDDTHHMMSSZ.dump
+DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/bright_exam_restore_test?schema=public' npm run restore:db -- ./deploy/backups/bright_exam_YYYYMMDDTHHMMSSZ.dump
 ```
 
 Store at least one encrypted copy off-server.

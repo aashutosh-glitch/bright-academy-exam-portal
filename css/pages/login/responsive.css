@@ -11,15 +11,11 @@
     padding: 24px 16px;
   }
 
-  :root[data-brand-layout="hero-card"] .login-left {
-    min-height: auto;
-    padding-right: 52px;
-  }
-
   :root[data-brand-layout="hero-card"] .login-right {
     background: var(--surface);
     position: static;
+    overflow-y: visible;
     width: auto;
+    padding: 24px 16px;
   }
-
 }

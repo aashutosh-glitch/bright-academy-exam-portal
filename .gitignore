@@ -40,6 +40,8 @@ backend/playwright-report/
 .playwright-mcp/
 backend/.playwright-cli/
 
-# Private policy exports (sent by hand, not for the website)
+# Private reports and policy exports
 private-documents/
+/docs/audits/
 security-audit-report.md
+security_audit_problems_simple.pdf*

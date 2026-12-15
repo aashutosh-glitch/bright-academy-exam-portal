@@ -1,9 +1,9 @@
 <!-- ===== ADD / EDIT QUESTION MODAL ===== -->
-<div class="modal-backdrop is-hidden" id="questionModal">
+<div class="modal-backdrop is-hidden" id="questionModal" role="dialog" aria-labelledby="qModalTitle">
   <div class="modal modal-wide question-builder-modal">
     <div class="modal-header">
       <h2 id="qModalTitle">Add Question</h2>
-      <button class="modal-close" aria-label="Close question editor" onclick="closeQuestionEditor()">
+      <button type="button" class="modal-close" aria-label="Close question editor" onclick="closeQuestionEditor()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
@@ -40,9 +40,9 @@
         <form class="content-table-preview-body" method="dialog">
           <p>Where should the first draft’s prompt, photo, and reference tables go?</p>
           <div class="row-actions">
-            <button class="btn btn-outline btn-sm" value="cancel">Cancel</button>
-            <button class="btn btn-outline btn-sm" value="background">Move to shared background</button>
-            <button class="btn btn-primary btn-sm" value="task">Keep with Task 1</button>
+            <button type="submit" class="btn btn-outline btn-sm" value="cancel">Cancel</button>
+            <button type="submit" class="btn btn-outline btn-sm" value="background">Move to shared background</button>
+            <button type="submit" class="btn btn-primary btn-sm" value="task">Keep with Task 1</button>
           </div>
         </form>
       </dialog>
@@ -71,10 +71,10 @@
         <button class="btn btn-outline btn-sm" id="addQuestionDraftBtn" type="button" onclick="addQuestionDraft()">+ Add question</button>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-outline" onclick="closeQuestionEditor()">Close</button>
+        <button type="button" class="btn btn-outline" onclick="closeQuestionEditor()">Close</button>
         <button class="btn btn-outline" type="button" id="previewQuestionDraft" onclick="previewActiveQuestionDraft()">Preview</button>
         <button class="btn btn-outline" type="button" id="previewCaseDraft" onclick="previewActiveQuestionDraft(true)" hidden>Preview case</button>
-        <button class="btn btn-primary" id="saveQuestionBtn" onclick="saveQuestion()">Save Question</button>
+        <button type="button" class="btn btn-primary" id="saveQuestionBtn" onclick="saveQuestion()">Save Question</button>
       </div>
     </div>
   </div>

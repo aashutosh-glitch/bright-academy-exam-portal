@@ -2,6 +2,8 @@ let proctorHeartbeatInterval = null;
 let proctorActive = false;
 let proctorAccessSocket = null;
 let blurTimer = null;
+let violationBannerTimer = null;
+let violationSubmitTimer = null;
 let lastVisibilityAt = 0;
 
 // ===================== PROCTOR =====================
@@ -49,6 +51,10 @@ function stopProctor() {
   proctorAccessSocket = null;
   clearTimeout(proctorHeartbeatInterval);
   proctorHeartbeatInterval = null;
+  clearTimeout(violationSubmitTimer);
+  violationSubmitTimer = null;
+  clearTimeout(violationBannerTimer);
+  document.getElementById('violationBanner')?.classList.add('is-hidden');
   detachProctorGuards();
   hidePrivacyShield();
 }
@@ -87,7 +93,7 @@ function attachProctorGuards() {
   document.removeEventListener('cut', handleClipboardAttempt);
   document.removeEventListener('paste', handleClipboardAttempt);
   document.removeEventListener('contextmenu', handleContextMenu);
-  document.removeEventListener('keydown', handleProctorKeydown);
+  document.removeEventListener('keydown', handleProctorKeydown, true);
   document.removeEventListener('keyup', handleProctorKeyup, true);
   window.removeEventListener('blur', handleWindowBlur);
   window.removeEventListener('focus', handleWindowFocus);
@@ -126,6 +132,7 @@ function detachProctorGuards() {
   window.removeEventListener('beforeprint', handleBeforePrint);
   window.removeEventListener('afterprint', handleAfterPrint);
   clearScreenshotChord();
+  clearTimeout(blurTimer);
   document.body.classList.remove('proctor-secure-active', 'proctor-content-hidden');
 }
 function handleVisibility() {
@@ -400,8 +407,16 @@ function logViolation(reason) {
   const limit = normalizeViolationLimit(maxAllowedViolations);
   document.getElementById('violationBannerText').textContent = `⚠ ${reason}. Warning ${examState.violations}/${limit}.${examState.violations>=limit?' Auto-submitting...':''}`;
   banner.classList.remove('is-hidden');
-  setTimeout(() => banner.classList.add('is-hidden'), 5000);
-  if (examState.violations >= limit) { showToast('Max violations reached. Auto-submitting.','error'); setTimeout(()=>autoSubmit(), 2000); }
+  clearTimeout(violationBannerTimer);
+  violationBannerTimer = setTimeout(() => banner.classList.add('is-hidden'), 5000);
+  if (examState.violations >= limit && violationSubmitTimer === null) {
+    const attempt = examState.attempt;
+    showToast('Max violations reached. Auto-submitting.', 'error');
+    violationSubmitTimer = setTimeout(() => {
+      violationSubmitTimer = null;
+      if (proctorActive && proctorMode === 'exam' && examState.attempt === attempt) autoSubmit();
+    }, 2000);
+  }
 }
 function updateViolationUI() {
   const count = document.getElementById('violationCount');

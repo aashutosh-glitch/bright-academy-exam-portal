@@ -149,11 +149,10 @@
 .exam-setup-section .input-field:focus-visible {
   border-color: var(--red-600);
   box-shadow: 0 0 0 3px rgba(192,24,26,.14);
-  outline: none;
 }
 
 :root[data-theme="dark"] .exam-setup-section .input-field:focus-visible {
-  border-color: #ff9a9c;
+  border-color: var(--focus-ring);
   box-shadow: 0 0 0 3px rgba(255,119,121,.2);
 }
 

@@ -18,15 +18,16 @@ function studentProfileSectionOptions(selectedId='') {
 }
 
 async function ensureStudentSectionAssigned() {
-  if (studentSectionPromptShown || !session || session.role !== 'student') return;
+  const shell = document.getElementById('appShell');
+  if (studentSectionPromptShown || session?.role !== 'student' || shell?.inert) return;
   await loadStudentProfileSections();
-  if (!studentProfileSections.length) return;
+  if (studentSectionPromptShown || session?.role !== 'student' || shell?.inert || !studentProfileSections.length) return;
   const sectionId = session.profile?.studentSectionId || '';
   const sectionExists = sectionId && studentProfileSections.some(section => section.id === sectionId);
   if (sectionExists) return;
   studentSectionPromptShown = true;
   showToast('Choose your current section to continue.', 'info');
-  await openProfileModal();
+  renderStudentProfile();
 }
 
 async function syncStudentProfileFromApi() {
@@ -46,8 +47,8 @@ async function syncStudentProfileFromApi() {
     const nextSectionId = session.profile?.studentSectionId || '';
     if (previousSectionId !== nextSectionId) renderStudentPortal();
     if (!nextSectionId) {
-      studentSectionPromptShown = false;
-      ensureStudentSectionAssigned();
+      if (previousSectionId) studentSectionPromptShown = false;
+      await ensureStudentSectionAssigned();
     }
   } catch(e) {
     // Profile sync is a background convenience; normal API errors are shown elsewhere.
@@ -97,12 +98,18 @@ function removeProfilePhoto() {
 }
 
 async function openProfileModal() {
+  const trigger = document.activeElement;
   await loadStudentProfileSections();
+  if (session?.role !== 'student' || document.getElementById('appShell')?.inert) return;
+  rememberPortalDialogTrigger(document.getElementById('profileModal'), trigger);
+  renderStudentProfile();
+}
+
+function renderStudentProfile() {
   const subs = getSubmissions();
   const mySubs = Object.values(subs).map(examSubs => examSubs[session.userId]).filter(Boolean);
   const avg = mySubs.length ? (mySubs.reduce((sum, sub)=>sum+(sub.score||0), 0) / mySubs.length).toFixed(1)+'%' : '—';
-  const reviewCount = getExams().filter(exam => reviewAvailableForProfile(exam) && subs[exam.id] && subs[exam.id][session.userId]).length;
-  const initials = (session.name||'ST').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  const reviewCount = getExams().filter(exam => subs[exam.id]?.[session.userId]).length;
   const profile = session.profile || {};
   pendingProfileImageData = session.profileImageData || '';
   document.getElementById('profileBody').innerHTML = `
@@ -181,7 +188,3 @@ async function saveStudentProfile() {
   closeModal('profileModal');
 }
 function closeModal(id) { document.getElementById(id).style.display = 'none'; }
-
-function reviewAvailableForProfile(exam) {
-  return true;
-}

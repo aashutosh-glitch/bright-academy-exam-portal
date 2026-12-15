@@ -29,40 +29,39 @@ function setSubmitBusy(busy) {
 // submit only acknowledged answers. A failed request can retry the same attempt.
 // See backend/test/submission.test.js for in-flight edits and rollback.
 async function finalSubmit() {
-  closeSubmitModal();
-  if (!examState.exam?.preview) await doSubmit();
+  if (examState.exam?.preview) closeSubmitModal();
+  else await doSubmit();
 }
 async function autoSubmit() {
   await doSubmit();
 }
 
 async function doSubmit() {
-  if (examState.submitting) return;
+  if (!examState.exam || examState.submitting) return;
+  // Automatic submission can start while the navigator or confirmation is open.
+  closeQuestionNavigator();
+  closeSubmitModal();
   setSubmitBusy(true);
   stopProctor('submitted');
   stopExamTimer();
   stopAutoSave();
 
   let submission;
-  if (examState.attempt) {
-    const attemptId = examState.attempt.id;
-    try {
-      submission = await submitSavedAttempt();
-    } catch (error) {
-      if (handleExamAccessRevoked(error, attemptId) || examState.attempt?.id !== attemptId) return;
-      if (examDeadlinePassed()) {
-        showToast('Time has expired. Refresh to check your submission status.', 'error');
-      } else {
-        setSubmitBusy(false);
-        initProctor();
-        startAutoSave();
-        startTimer();
-        showToast('Submission was not confirmed. Your answers are still here. Please retry.', 'error');
-      }
-      return;
+  const attemptId = examState.attempt?.id;
+  try {
+    submission = attemptId ? await submitSavedAttempt() : await gradeLocalSubmission();
+  } catch (error) {
+    if (attemptId && (handleExamAccessRevoked(error, attemptId) || examState.attempt?.id !== attemptId)) return;
+    if (attemptId && examDeadlinePassed()) {
+      showToast('Time has expired. Refresh to check your submission status.', 'error');
+    } else {
+      setSubmitBusy(false);
+      initProctor();
+      startAutoSave();
+      startTimer();
+      showToast('Submission was not confirmed. Your answers are still here. Please retry.', 'error');
     }
-  } else {
-    submission = await gradeLocalSubmission();
+    return;
   }
 
   saveExamSubmission(submission);

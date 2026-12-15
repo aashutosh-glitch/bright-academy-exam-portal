@@ -6,7 +6,7 @@ import { prisma } from './db/prisma.js';
 import { attachUser } from './middleware/auth.js';
 import { validateCsrf } from './middleware/csrf.js';
 import { errorHandler } from './middleware/errorHandler.js';
-import { AppError } from './utils/errors.js';
+import { AppError, forbidden } from './utils/errors.js';
 import { registerAuthRoutes } from './routes/authRoutes.js';
 import { registerProfileRoutes } from './routes/profileRoutes.js';
 import { registerExamRoutes } from './exam/examRoutes.js';
@@ -37,7 +37,7 @@ function assertJsonDepth(value, depth = 0) {
   for (const key of Object.keys(value)) assertJsonDepth(value[key], depth + 1);
 }
 
-export async function buildApp() { console.log("DEBUG: buildApp started");
+export async function buildApp() {
   const app = Fastify({
     logger: {
       level: env.nodeEnv === 'development' ? 'info' : 'warn',
@@ -51,7 +51,7 @@ export async function buildApp() { console.log("DEBUG: buildApp started");
     genReqId: () => crypto.randomUUID()
   });
 
-  console.log("DEBUG: Connecting Redis..."); await connectRedis(app.log); console.log("DEBUG: Redis connected.");
+  await connectRedis(app.log);
 
   // Security headers with Helmet
   await app.register(helmet, {
@@ -89,7 +89,7 @@ export async function buildApp() { console.log("DEBUG: buildApp started");
     origin(origin, callback) {
       if (!origin) return callback(null, false);
       if (env.frontendOrigins.includes(origin)) return callback(null, true);
-      return callback(new Error('CORS origin not allowed'), false);
+      return callback(forbidden('CORS origin not allowed'), false);
     },
     methods: ['GET', 'HEAD', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     credentials: true,
@@ -108,10 +108,8 @@ export async function buildApp() { console.log("DEBUG: buildApp started");
     hook: 'preHandler',
     keyGenerator: request => request.auth?.user ? `user:${request.auth.user.id}` : `ip:${request.ip}`
   };
-  if (env.nodeEnv === 'production' && redis.status !== 'ready') {
-    throw new Error('Redis must be ready before starting in production');
-  }
-  if (env.nodeEnv === 'production' && redis.status === 'ready') {
+  if (env.nodeEnv === 'production') {
+    if (redis.status !== 'ready') throw new Error('Redis must be ready before starting in production');
     rateLimitOptions.redis = await getRedisClient();
   }
   await app.register(rateLimit, rateLimitOptions);
@@ -178,8 +176,11 @@ export async function buildApp() { console.log("DEBUG: buildApp started");
 
   // Cleanup on close
   app.addHook('onClose', async () => {
-    await prisma.$disconnect();
-    redis.disconnect();
+    try {
+      await prisma.$disconnect();
+    } finally {
+      redis.disconnect();
+    }
   });
 
   return app;

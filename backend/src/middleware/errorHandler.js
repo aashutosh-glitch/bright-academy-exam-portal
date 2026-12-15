@@ -1,10 +1,11 @@
 import { AppError } from '../utils/errors.js';
 
 export function errorHandler(error, request, reply) {
-  if (['P2024', 'P2028', 'P2034', 'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT'].includes(error.code) ||
+  const dependencyCode = error.code || error.errorCode;
+  if (['P1001', 'P1002', 'P1017', 'P2024', 'P2028', 'P2034', 'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT'].includes(dependencyCode) ||
       error.name === 'MaxRetriesPerRequestError' ||
       /^(?:Command timed out|Connection is closed\.|Stream isn't writeable and enableOfflineQueue options is false|OOM command not allowed)/.test(error.message || '')) {
-    request.log.warn({ code: error.code || 'DEPENDENCY_UNAVAILABLE' }, 'Request dependency unavailable');
+    request.log.warn({ code: dependencyCode || 'DEPENDENCY_UNAVAILABLE' }, 'Request dependency unavailable');
     return reply.status(503).header('Retry-After', '1').send({
       error: { code: 'SERVICE_UNAVAILABLE', message: 'The service is temporarily unavailable. Please retry.', requestId: request.id }
     });

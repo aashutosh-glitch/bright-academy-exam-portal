@@ -1,20 +1,26 @@
+let attemptReviewVersion = 0;
+
 async function openAttemptReview(examId, attemptId) {
+  const version = ++attemptReviewVersion;
+  const trigger = document.activeElement;
   const exam = getExams().find(e => e.id === examId);
   if (!exam) {
     showToast('Exam details are not loaded yet.', 'warning');
     return;
   }
   let attempt = (gradeAttemptCache[examId] || []).find(item => item.id === attemptId);
-  if (await window.BrightAPI.isReady()) {
-    try {
+  try {
+    if (await window.BrightAPI.isReady() && version === attemptReviewVersion) {
       const result = await window.BrightAPI.getExamAttempt(examId, attemptId);
+      if (version !== attemptReviewVersion) return;
       attempt = result.attempt;
       gradeAttemptCache[examId] = (gradeAttemptCache[examId] || []).map(item => item.id === attemptId ? attempt : item);
-    } catch (error) {
-      showToast(error.message || 'Could not load submission details.', 'error');
-      return;
     }
+  } catch (error) {
+    if (version === attemptReviewVersion) showToast(error.message || 'Could not load submission details.', 'error');
+    return;
   }
+  if (version !== attemptReviewVersion) return;
   if (!attempt) {
     showToast('Submission details are not loaded yet.', 'warning');
     return;
@@ -122,7 +128,9 @@ async function openAttemptReview(examId, attemptId) {
     <div class="attempt-review-section"><div class="section-title">Answer sheet</div>${questionHTML || '<p class="empty-events-note">No questions found for this exam.</p>'}</div>
     <div class="attempt-review-section-spaced"><div class="section-title">Proctor events</div><div class="proctor-events-box">${eventsHTML}</div></div>
   `;
-  document.getElementById('attemptReviewModal').style.display = 'flex';
+  const dialog = document.getElementById('attemptReviewModal');
+  if (dialog.style.display !== 'flex') rememberPortalDialogTrigger(dialog, trigger);
+  dialog.style.display = 'flex';
   document.getElementById('attemptReviewBody').scrollTop = 0;
 }
 
@@ -150,6 +158,7 @@ function adminReviewVideoHTML(value) {
 }
 
 function closeAttemptReview() {
+  ++attemptReviewVersion;
   document.getElementById('attemptReviewBody').innerHTML = '';
   closeModal('attemptReviewModal');
 }

@@ -2,7 +2,6 @@
 let accessStudentPickerUsers = [];
 let accessStudentPickerSelected = new Set();
 let folderAccessRequest = 0;
-let folderAccessTrigger;
 
 function parseAllowedStudentLines(value) {
   return String(value || '')
@@ -88,23 +87,6 @@ function showAccessFeedback(message, type) {
 function closeFolderAccess() {
   ++folderAccessRequest;
   document.getElementById('accessGroupModal').hidden = true;
-  document.getElementById('appShell').inert = false;
-  const fallback = document.querySelector('.nav-item.active');
-  (folderAccessTrigger?.isConnected ? folderAccessTrigger : fallback)?.focus();
-}
-
-function handleFolderAccessKeys(event) {
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    closeFolderAccess();
-  }
-  if (event.key !== 'Tab') return;
-  const items = [...event.currentTarget.querySelectorAll('button, input, select, textarea, summary')]
-    .filter(item => !item.disabled && !item.closest('[inert]') && item.getClientRects().length);
-  const edge = event.shiftKey ? items.at(0) : items.at(-1);
-  if (document.activeElement !== edge) return;
-  event.preventDefault();
-  (event.shiftKey ? items.at(-1) : items.at(0)).focus();
 }
 
 async function openFolderAccess(folderId, requests = false, trigger = document.activeElement) {
@@ -115,7 +97,6 @@ async function openFolderAccess(folderId, requests = false, trigger = document.a
   try {
     const group = folder.accessGroupId ? (await window.BrightAPI.getFolderAccess(folder.accessGroupId)).group : null;
     if (request !== folderAccessRequest || !dialog.hidden) return;
-    folderAccessTrigger = trigger;
     document.getElementById('accessFolderName').textContent = folder.name;
     document.getElementById('accessFolderId').value = folder.id;
     document.getElementById('editAccessGroupId').value = group?.id || '';
@@ -130,8 +111,8 @@ async function openFolderAccess(folderId, requests = false, trigger = document.a
     delete document.getElementById('accessInviteStatus').dataset.mode;
     updateAccessGroupModeUi();
     renderEnrollmentControl(group);
+    rememberPortalDialogTrigger(dialog, trigger);
     dialog.hidden = false;
-    document.getElementById('appShell').inert = true;
     showFolderAccessView(requests || Boolean(group?.enrollments?.some(enrollment => enrollment.status === 'PENDING')));
     dialog.querySelector('[aria-pressed="true"]').focus();
     const save = document.getElementById('accessSaveButton');

@@ -1,19 +1,19 @@
 <!-- Submitted success -->
-<div class="modal-backdrop is-hidden" id="submittedModal">
+<div class="modal-backdrop is-hidden" id="submittedModal" role="dialog" aria-labelledby="submittedTitle">
   <div class="modal text-center">
     <div class="modal-body submitted-modal-body">
       <div class="success-icon">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
       </div>
-      <h2 class="submission-title">Exam submitted!</h2>
+      <h2 class="submission-title" id="submittedTitle">Exam submitted!</h2>
       <div class="submission-score" id="submissionScore">—</div>
       <p class="submission-copy">Your answers have been graded and cryptographically sealed.</p>
       <div class="hash-block">
         <div class="hash-label">SHA-256 integrity hash</div>
         <code id="submissionHash" class="hash-code"></code>
       </div>
-      <button class="btn btn-primary btn-lg mt-lg" onclick="closeExam()">Return to portal</button>
-      <button class="btn btn-outline btn-lg mt-sm is-hidden" id="submittedReviewBtn" onclick="openSubmittedReview()">Review answers</button>
+      <button type="button" class="btn btn-primary btn-lg mt-lg" onclick="closeExam()">Return to portal</button>
+      <button type="button" class="btn btn-outline btn-lg mt-sm is-hidden" id="submittedReviewBtn" onclick="openSubmittedReview()">Review answers</button>
     </div>
   </div>
 </div>

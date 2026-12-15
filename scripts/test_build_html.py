@@ -21,6 +21,16 @@ class PageManifestTest(unittest.TestCase):
             included.update(parts)
         self.assertEqual(included, fragments)
 
+    def test_assembly_preserves_utf8_text_and_fragment_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "header.html").write_bytes("<h1>Examination — परीक्षा</h1>\n".encode("utf-8"))
+            (root / "body.html").write_bytes("<p>Teacher’s notes</p>\n".encode("utf-8"))
+            assemble = build["assemble"]
+            with patch.dict(assemble.__globals__, SOURCES=root):
+                page = assemble(["header.html", "body.html"])
+        self.assertEqual(page, "<h1>Examination — परीक्षा</h1>\n<p>Teacher’s notes</p>\n")
+
 
 class StylesheetLinksTest(unittest.TestCase):
     def test_nested_indexes_preserve_order_and_only_changed_files_get_new_versions(self):

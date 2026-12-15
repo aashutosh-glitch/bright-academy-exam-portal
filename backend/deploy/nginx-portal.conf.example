@@ -1,7 +1,22 @@
-# Include the map in nginx's http context.
+# Include these maps in nginx's http context.
 map $http_upgrade $portal_connection {
     default upgrade;
     ''      close;
+}
+
+map $uri $portal_frame_options {
+    default             DENY;
+    /paper-preview.html SAMEORIGIN;
+}
+
+map $portal_frame_options $portal_frame_ancestors {
+    default    "'none'";
+    SAMEORIGIN "'self'";
+}
+
+map $uri $portal_frame_source {
+    default     "";
+    /admin.html " 'self'";
 }
 
 # Include these locations inside the portal's TLS virtual host.
@@ -24,9 +39,9 @@ location ~ ^/(?:api/|health$|ws/proctor$) {
 # Serve / through index.html with the virtual host's index directive.
 location ~ ^/(?:index|admin|student|paper-preview|examination-policy)\.html$ {
     try_files $uri =404;
-    add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; frame-src https://drive.google.com https://www.youtube.com https://player.vimeo.com; connect-src 'self'" always;
+    add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors $portal_frame_ancestors; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; frame-src$portal_frame_source https://drive.google.com https://www.youtube.com https://player.vimeo.com; connect-src 'self'" always;
     add_header Content-Security-Policy-Report-Only "script-src 'self'" always;
-    add_header X-Frame-Options DENY always;
+    add_header X-Frame-Options $portal_frame_options always;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;
     add_header Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" always;

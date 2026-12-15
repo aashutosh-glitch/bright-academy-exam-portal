@@ -71,7 +71,7 @@
   color: var(--text-secondary);
   font-size: .85rem;
   cursor: pointer;
-  transition: all .12s;
+  transition: color .12s, background-color .12s;
   margin-bottom: 2px;
   border: none;
   background: none;

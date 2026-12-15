@@ -4,7 +4,7 @@ Secure examination portal with a static frontend and a Node/Fastify backend.
 
 ## Project Structure
 
-- `index.html`, `admin.html`, `student.html`, `paper-preview.html`: generated static frontend pages
+- `index.html`, `admin.html`, `student.html`, `examination-policy.html`, `paper-preview.html`: generated static frontend pages
 - `html-src/`: feature-organized source fragments for those pages
 - `scripts/build-html.py`: assembles the source fragments into the root pages
 - `js/frontend-config.js`: frontend API URL configuration
@@ -27,6 +27,7 @@ Secure examination portal with a static frontend and a Node/Fastify backend.
 - `backend/`: Fastify API, Prisma schema, scripts, Docker deployment files
 - `backend/prisma/`: database schema, migrations, seed script
 - `backend/docs/DEPLOYMENT.md`: production deployment runbook
+- [Deployment checklists](docs/deployment/) and [refactoring notes](docs/refactoring/)
 
 ## Local Frontend
 
@@ -59,18 +60,18 @@ Admin and student scripts are classic browser scripts loaded in order by their H
 
 ```bash
 cd backend
-cp .env.example .env
-npm install
-npm run db:start
-npm run prisma:migrate -- --name init
-npm run seed
-npm run start
+cp .env.example .env  # First-time setup
+docker compose up -d postgres
+npm ci
+npm run prisma:deploy
+npm run seed          # First-time local fixtures
+npm start
 ```
 
 Health check:
 
 ```bash
-curl http://127.0.0.1:4000/health
+npm run healthcheck
 ```
 
 ## Required Checks Before Deployment
@@ -88,18 +89,6 @@ Run the [500-student readiness test](backend/docs/DEPLOYMENT.md#9-500-user-readi
 
 ## Production Deployment
 
-Read the full runbook:
-
-```bash
-backend/docs/DEPLOYMENT.md
-```
-
-For production, update `js/frontend-config.js`:
-
-```js
-window.BRIGHT_CONFIG = {
-  apiBase: 'https://api.exam.brightacademy.edu.np/api'
-};
-```
+The default production layout serves the portal and `/api/` on the same HTTPS hostname. The [deployment runbook](backend/docs/DEPLOYMENT.md) covers ingress, preview framing headers, and intentional split-origin deployments.
 
 Never commit real `.env` files, database dumps, local runtime folders, or production secrets.

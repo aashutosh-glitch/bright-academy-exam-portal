@@ -1,18 +1,11 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
-const config = await import('./config/env.js');
-console.log('Loading Fastify app modules...');
-const appBuilder = await import('./app.js');
-console.log('Fastify app modules loaded.');
-
-const env = config.env;
-const buildApp = appBuilder.buildApp;
-
+let app;
 try {
-  console.log('Building Fastify app...');
-  const app = await buildApp();
-  console.log('App built successfully. Starting listener...');
+  const { env } = await import('./config/env.js');
+  const { buildApp } = await import('./app.js');
+  app = await buildApp();
   await app.listen({ host: env.host, port: env.port });
   console.log(`Bright Academy backend listening on http://${env.host}:${env.port}`);
 
@@ -30,7 +23,8 @@ try {
   };
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('SIGINT', () => shutdown('SIGINT'));
-} catch (err) {
-  console.error('Failed to start server:', err);
+} catch (error) {
+  console.error(`Failed to start server: ${error.message}`);
+  await app?.close().catch(() => {});
   process.exit(1);
 }

@@ -17,19 +17,21 @@ Production-oriented backend foundation for the examination portal.
 
 ```bash
 cd backend
-cp .env.example .env
-docker compose up -d
-npm install
-npm run prisma:migrate
-npm run seed
+cp .env.example .env  # First-time setup
+docker compose up -d postgres
+npm ci
+npm run prisma:deploy
+npm run seed          # First-time local fixtures
 npm run dev
 ```
 
 API health check:
 
 ```bash
-curl http://127.0.0.1:4000/health
+npm run healthcheck
 ```
+
+Development and test use in-memory Redis substitutes. Production connects to Redis before it starts listening. For a frontend on a custom port, add its origin to `FRONTEND_ORIGINS` in `.env`.
 
 ## Production Deployment
 
@@ -43,16 +45,12 @@ Production artifacts:
 - `scripts/backup-db.sh`
 - `scripts/restore-db.sh`
 
-Read the full runbook:
-
-```bash
-open docs/DEPLOYMENT.md
-```
+See the [deployment runbook](docs/DEPLOYMENT.md) for setup and staging checks.
 
 Validate production env before deploying:
 
 ```bash
-NODE_ENV=production npm run validate:prod-env
+DOTENV_CONFIG_PATH=.env.production npm run validate:prod-env
 ```
 
 ## Load Testing
@@ -76,7 +74,6 @@ Useful options:
 - `LOAD_TEST_USERS`: concurrent synthetic students, default `500`
 - `LOAD_TEST_API_BASE`: loopback URL ending in `/api`, default `http://127.0.0.1:4000/api`
 - `LOAD_TEST_ORIGIN`: origin allowed by the staging API, default `https://load-test.invalid`
-- `LOAD_TEST_API_BASE`: API base URL, default local backend
 
 For high-concurrency local tests, raise the rate-limit environment variables before starting the backend too, otherwise the security limits will correctly throttle the run.
 
@@ -113,7 +110,7 @@ E2E_DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/bright_academy_e2e np
 
 `E2E_BASE_URL` can point to another local frontend origin; default is `http://127.0.0.1:8790`. Stop any existing server on ports 8790 and 4000 before running, because the suite starts its own servers. The backend runs with `NODE_ENV=test`, so Redis is not required. Playwright saves screenshots on failure and traces/videos on retries under `test-results/`.
 
-Coverage includes login errors/session persistence/logout, student role guards and exam start/autosave/countdown/submission immutability, paper create/edit timing states, student/proctoring admin pages, and the admin-only login-block reset API (the current admin UI has no reset-login button). The suite does not cover Google sign-in, external integrations, or large-scale load behavior.
+Coverage includes login and authenticator setup, role guards, exam timing and submission, authoring and the embedded teacher preview, folder access, proctoring, and the login-block reset API. Google sign-in, external integrations, and staging load have separate verification needs.
 
 ## Main API Areas
 
@@ -140,4 +137,4 @@ Coverage includes login errors/session persistence/logout, student role guards a
 
 The frontend now uses the backend API for authentication, exams, attempts, reviews, audit logs, and live proctor presence. Keep seed credentials temporary: use them only for first bootstrap, then rotate or replace those users from the admin portal.
 
-If a deployment has no active staff users yet, the first teacher account created from the public Create ID screen is automatically promoted to an active initial admin. After that bootstrap admin exists, later teacher signups stay pending until an existing admin approves them.
+Bootstrap the first staff account with `npm run seed` and the intended owner's `SEED_ADMIN_EMAIL`. The first seeded staff account becomes `SUPER_ADMIN`. A teacher applying through Create ID verifies Gmail ownership before their request enters the approval queue. Staff configure their authenticator after account creation.

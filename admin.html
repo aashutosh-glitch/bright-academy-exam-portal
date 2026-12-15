@@ -7,36 +7,36 @@
 <link rel="icon" type="image/png" href="logo.png?v=20261125-logo-optimization-1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Lato:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/common/foundation/tokens.css?v=f54601fdd44c">
+<link rel="stylesheet" href="css/common/foundation/tokens.css?v=70de6d2bfd60">
 <link rel="stylesheet" href="css/common/components/badges.css?v=5d3beacb9530">
 <link rel="stylesheet" href="css/common/components/buttons.css?v=085604e1176d">
 <link rel="stylesheet" href="css/common/components/cards.css?v=5402a18814c4">
 <link rel="stylesheet" href="css/common/components/forms.css?v=86d735e09702">
 <link rel="stylesheet" href="css/common/components/tables.css?v=8f34bcde1634">
 <link rel="stylesheet" href="css/common/components/toasts.css?v=54dce00766ae">
-<link rel="stylesheet" href="css/common/layout/app-shell.css?v=64d731dea025">
+<link rel="stylesheet" href="css/common/layout/app-shell.css?v=035fe8731aee">
 <link rel="stylesheet" href="css/common/components/modals.css?v=79d8fc94b582">
 <link rel="stylesheet" href="css/common/components/progress.css?v=1a3be59aefdf">
 <link rel="stylesheet" href="css/common/utilities/divider.css?v=4201ecf8a7e4">
 <link rel="stylesheet" href="css/common/components/profile.css?v=c2b37ae7bfb7">
 <link rel="stylesheet" href="css/common/components/empty-state.css?v=e8bdb7fd0b19">
 <link rel="stylesheet" href="css/common/components/checkbox.css?v=349b0e742ef5">
-<link rel="stylesheet" href="css/common/utilities/helpers.css?v=e19b3826f54d">
+<link rel="stylesheet" href="css/common/utilities/helpers.css?v=28c8b0b73b6d">
 <link rel="stylesheet" href="css/common/components/matrix.css?v=707cb1d1e9fd">
 <link rel="stylesheet" href="css/common/components/review-video.css?v=13f89b6be05e">
-<link rel="stylesheet" href="css/pages/admin/exams.css?v=d1db54cec79b">
+<link rel="stylesheet" href="css/pages/admin/exams.css?v=4f73615bffe5">
 <link rel="stylesheet" href="css/pages/admin/question-editor/builder.css?v=67feea93566e">
 <link rel="stylesheet" href="css/pages/admin/question-editor/content.css?v=5b9f3fb3a95c">
 <link rel="stylesheet" href="css/pages/admin/question-editor/answers.css?v=b74492506524">
 <link rel="stylesheet" href="css/pages/admin/question-editor/refinements.css?v=abd41c54ba6c">
 <link rel="stylesheet" href="css/pages/admin/proctor.css?v=135ca7b5d9b9">
 <link rel="stylesheet" href="css/pages/admin/analytics.css?v=0865124a697a">
-<link rel="stylesheet" href="css/pages/admin/access-groups/setup.css?v=d494819cd268">
-<link rel="stylesheet" href="css/pages/admin/access-groups/assignments.css?v=24fea3dcc97d">
-<link rel="stylesheet" href="css/pages/admin/question-bank/folders.css?v=395d6976fc22">
-<link rel="stylesheet" href="css/pages/admin/question-bank/questions.css?v=6c9597be058b">
+<link rel="stylesheet" href="css/pages/admin/access-groups/setup.css?v=dcabdb3d5266">
+<link rel="stylesheet" href="css/pages/admin/access-groups/assignments.css?v=655a9d19e5ac">
+<link rel="stylesheet" href="css/pages/admin/question-bank/folders.css?v=ce14da3a83e0">
+<link rel="stylesheet" href="css/pages/admin/question-bank/questions.css?v=2af1019bf615">
 <link rel="stylesheet" href="css/pages/admin/records/question-review.css?v=2c5e41372984">
-<link rel="stylesheet" href="css/pages/admin/records/student-registry.css?v=9c866cebda23">
+<link rel="stylesheet" href="css/pages/admin/records/student-registry.css?v=62a0974559ee">
 <link rel="stylesheet" href="css/pages/admin/records/admin-summary.css?v=8018aacf9a79">
 <link rel="stylesheet" href="css/pages/admin/answer-review.css?v=2fa5ef04eab9">
 <link rel="stylesheet" href="css/pages/admin/toggles.css?v=90e9d737b6b3">
@@ -49,47 +49,48 @@
 <body>
 
 <div class="app-shell is-hidden" id="appShell">
+  <a class="skip-link" href="#portal-main">Skip to content</a>
   <aside class="sidebar">
-    <div class="sidebar-brand" role="button" tabindex="0" onclick="goDashboard()" onkeydown="if(event.key==='Enter')goDashboard()"><img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" alt="Bright Academy"></div>
-    <nav class="sidebar-nav">
+    <div class="sidebar-brand" role="button" tabindex="0" onclick="goDashboard()" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); goDashboard(); }"><img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" alt="Bright Academy"></div>
+    <nav class="sidebar-nav" aria-label="Portal navigation">
       <div class="sidebar-section-label">Overview</div>
-      <button class="nav-item active" onclick="showPage('dashboard',this)">
+      <button type="button" class="nav-item active" onclick="showPage('dashboard',this)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> Dashboard
       </button>
       <div class="sidebar-section-label">Management</div>
-      <button class="nav-item" onclick="showPage('exams',this)">
+      <button type="button" class="nav-item" onclick="showPage('exams',this)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> Exams
       </button>
-      <button class="nav-item" onclick="showPage('questionbank',this)">
+      <button type="button" class="nav-item" onclick="showPage('questionbank',this)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Question Bank
       </button>
-      <button class="nav-item" onclick="showPage('students',this)">
+      <button type="button" class="nav-item" onclick="showPage('students',this)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Students
       </button>
-      <button class="nav-item" onclick="showPage('proctor',this)">
+      <button type="button" class="nav-item" onclick="showPage('proctor',this)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg> Live Proctor
       </button>
       <div class="sidebar-section-label">Reports</div>
-      <button class="nav-item" onclick="showPage('grades',this)">
+      <button type="button" class="nav-item" onclick="showPage('grades',this)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg> Grades
       </button>
-      <button class="nav-item" onclick="showPage('audit',this)">
+      <button type="button" class="nav-item" onclick="showPage('audit',this)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Audit Log
       </button>
-      <button class="nav-item" id="brandingNav" disabled onclick="showPage('branding',this)">
+      <button type="button" class="nav-item" id="brandingNav" disabled onclick="showPage('branding',this)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3H5a2 2 0 0 0-2 2v7"/><path d="M18.4 6.6a2 2 0 1 1 2.8 2.8L13 17.6 9 19l1.4-4z"/></svg> Branding
       </button>
-      <button class="nav-item" id="adminThemeToggle" onclick="toggleAdminThemeMode()">
+      <button type="button" class="nav-item" id="adminThemeToggle" onclick="toggleAdminThemeMode()">
         <svg id="adminThemeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M12 3a6 6 0 0 0 9 7.5A9 9 0 1 1 12 3z"/>
         </svg>
         <span id="adminThemeLabel">Dark Mode</span>
       </button>
-      <button class="nav-item" onclick="logout()">
+      <button type="button" class="nav-item" onclick="logout()">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> Sign Out
       </button>
     </nav>
-    <div class="sidebar-user" role="button" tabindex="0" onclick="openProfileModal()" onkeydown="if(event.key==='Enter')openProfileModal()">
+    <div class="sidebar-user" role="button" tabindex="0" onclick="openProfileModal()" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openProfileModal(); }">
       <div class="user-avatar" id="sidebarAvatar">AS</div>
       <div class="user-info">
         <div class="user-name" id="sidebarName">Admin</div>
@@ -98,13 +99,13 @@
     </div>
   </aside>
 
-  <main class="main-content">
+  <main class="main-content" id="portal-main" tabindex="-1">
 
     <!-- ===== DASHBOARD ===== -->
     <div id="page-dashboard">
       <div class="page-header">
-        <div class="page-title">Overview</div>
-        <button class="btn btn-primary btn-sm" onclick="showPage('exams',document.querySelectorAll('.nav-item')[1]);openExamModal()">+ New Paper</button>
+        <h1 class="page-title">Overview</h1>
+        <button type="button" class="btn btn-primary btn-sm" onclick="showPage('exams',document.querySelectorAll('.nav-item')[1]);openExamModal()">+ New Paper</button>
       </div>
       <div class="page-body">
         <div class="stats-grid">
@@ -121,8 +122,8 @@
           </table></div>
         </section>
         <div class="card">
-          <div class="card-section-head"><div class="section-title">Recent papers</div><button class="btn btn-outline btn-sm" onclick="showPage('exams',document.querySelectorAll('.nav-item')[1])">View all</button></div>
-          <div class="exam-table-scroll"><table class="data-table">
+          <div class="card-section-head"><div class="section-title">Recent papers</div><button type="button" class="btn btn-outline btn-sm" onclick="showPage('exams',document.querySelectorAll('.nav-item')[1])">View all</button></div>
+          <div class="exam-table-scroll"><table class="data-table" aria-label="Recent papers">
             <thead><tr><th>Paper</th><th>Status</th><th>Questions</th><th>Actions</th></tr></thead>
             <tbody id="dashExamRows"><tr><td colspan="4" class="table-empty">Loading exams…</td></tr></tbody>
           </table></div>
@@ -134,15 +135,15 @@
     <div id="page-exams" class="is-hidden">
       <div class="page-header">
         <div>
-          <div class="page-title">Exam Management</div>
+          <h1 class="page-title">Exam Management</h1>
             <p class="muted-note">Organize papers and manage student access from each exam folder.</p>
         </div>
-        <button class="btn btn-primary btn-sm" onclick="openExamModal()">+ Create Paper</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openExamModal()">+ Create Paper</button>
       </div>
       <div class="page-body">
         <section class="card exam-folder-manager" aria-labelledby="examFolderHeading">
           <div class="folder-toolbar"><div><h2 class="section-title" id="examFolderHeading">Exam folders</h2><p class="muted-note">Drag a paper from the exam list onto a folder.</p></div>
-          <form class="exam-folder-create" onsubmit="createExamFolder(event)"><label class="folder-name-label" for="newExamFolderName">New folder name</label><input class="input-field" id="newExamFolderName" maxlength="120" placeholder="e.g. ACCA Financial Accounting" required><button class="btn btn-outline btn-sm">+ Create folder</button></form></div>
+          <form class="exam-folder-create" onsubmit="createExamFolder(event)"><label class="folder-name-label" for="newExamFolderName">New folder name</label><input class="input-field" id="newExamFolderName" maxlength="120" placeholder="e.g. ACCA Financial Accounting" required><button type="submit" class="btn btn-outline btn-sm">+ Create folder</button></form></div>
           <div id="examFolderList" class="exam-folder-list"></div>
         </section>
         <div class="card">
@@ -152,7 +153,7 @@
             <label><span class="sr-only">Filter by folder</span><select class="input-field" id="examFolderFilter" onchange="renderExamPage()"><option value="">All folders</option></select></label>
             <span id="examResultCount" class="muted-note" aria-live="polite"></span>
           </div>
-          <div class="exam-table-scroll" tabindex="0" role="region" aria-label="Examination papers"><table class="data-table">
+          <div class="exam-table-scroll" tabindex="0" role="region" aria-label="Examination papers"><table class="data-table" aria-label="Examination papers">
             <thead><tr><th>Title</th><th>Subject</th><th>Folder</th><th>Access</th><th>Status</th><th>Start</th><th>Duration</th><th>Marks</th><th>Questions</th><th>Actions</th></tr></thead>
             <tbody id="examPageRows"></tbody>
           </table></div>
@@ -164,7 +165,7 @@
     <div id="page-questionbank" class="is-hidden">
       <div class="page-header">
         <div>
-          <div class="page-title">Question Bank</div>
+          <h1 class="page-title">Question Bank</h1>
           <p class="muted-note">Open an exam to view and manage its questions.</p>
         </div>
       </div>
@@ -181,7 +182,7 @@
           <section class="question-bank-workspace">
             <div class="question-bank-toolbar">
               <div class="question-bank-context">
-                <button class="btn btn-ghost btn-sm question-folder-back-btn" id="qBackToFoldersBtn" onclick="closeQuestionFolderView()">← Exam folders</button>
+                <button type="button" class="btn btn-ghost btn-sm question-folder-back-btn" id="qBackToFoldersBtn" onclick="closeQuestionFolderView()">← Exam folders</button>
                 <div class="question-bank-heading">
                 <div class="question-bank-selected" id="qSelectedExamTitle">Select an exam folder</div>
                 <span class="badge badge-grey" id="qBankCount">0 questions</span>
@@ -192,13 +193,13 @@
                 <button class="btn btn-primary btn-sm" id="qBankAddBtn" type="button" onclick="openQuestionModal(qFilter)">+ Add question</button>
                 <button class="btn btn-outline btn-sm" id="qBankSectionBtn" type="button" onclick="openQuestionSections()">Manage sections</button>
                 <button class="btn btn-outline btn-sm" id="qPreviewExamBtn" type="button" onclick="openStudentPaperPreview()">Preview as student</button>
-                <button class="btn btn-ghost btn-sm" id="qEditExamBtn" onclick="openEditExam(qFilter)">Edit Exam</button>
-                <button class="btn btn-ghost btn-sm force-logout-btn question-bank-delete" id="qDeleteExamBtn" onclick="deleteExam(qFilter)">Delete Exam</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="qEditExamBtn" onclick="openEditExam(qFilter)">Edit Exam</button>
+                <button type="button" class="btn btn-ghost btn-sm force-logout-btn question-bank-delete" id="qDeleteExamBtn" onclick="deleteExam(qFilter)">Delete Exam</button>
               </div>
             </div>
             <div class="question-folder-gallery" id="questionFolderGallery"></div>
             <div class="question-bank-table-scroll">
-            <table class="data-table question-table-card" id="questionTableCard">
+            <table class="data-table question-table-card" aria-label="Questions in this paper" id="questionTableCard">
               <thead><tr><th scope="col">No.</th><th scope="col">Question</th><th scope="col">Marks</th><th scope="col">Actions</th></tr></thead>
               <tbody id="questionBankRows"></tbody>
             </table>
@@ -207,7 +208,7 @@
           <dialog class="content-table-preview question-sections-dialog" id="questionSectionsDialog" aria-labelledby="questionSectionsTitle">
             <header class="content-table-preview-head">
               <h2 id="questionSectionsTitle">Manage sections</h2>
-              <form method="dialog"><button class="btn btn-outline btn-sm">Close</button></form>
+              <form method="dialog"><button type="submit" class="btn btn-outline btn-sm">Close</button></form>
             </header>
             <div class="content-table-preview-body">
               <form id="questionSectionsForm">
@@ -237,12 +238,12 @@
     <div id="page-students" class="is-hidden">
       <div class="page-header">
         <div>
-          <div class="page-title">Students &amp; Accounts</div>
+          <h1 class="page-title">Students &amp; Accounts</h1>
           <p class="muted-note">Manage student profiles, teacher approvals, access status, and exam activity.</p>
         </div>
         <div class="toolbar-row">
-          <button class="btn btn-outline btn-sm" onclick="openBulkUserModal()">Import Users</button>
-          <button class="btn btn-primary btn-sm" onclick="openUserModal()">New User</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="openBulkUserModal()">Import Users</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openUserModal()">New User</button>
         </div>
       </div>
       <div class="page-body">
@@ -281,7 +282,7 @@
               <div class="section-title">Student Sections</div>
               <p class="muted-note">Create editable batches such as FA 2026 or FA 2027, then use them when assigning exam access.</p>
             </div>
-            <button class="btn btn-outline btn-sm" onclick="openStudentSectionModal()">New Section</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="openStudentSectionModal()">New Section</button>
           </div>
           <div class="student-sections-list" id="studentSectionList"></div>
         </div>
@@ -290,7 +291,7 @@
           <div class="registry-filter-panel">
             <label class="registry-search-group">
               <span class="registry-filter-label">Search accounts</span>
-              <input class="input-field" placeholder="Name or email" oninput="filterStudents(this.value)">
+              <input class="input-field" placeholder="Name or email" aria-label="Name or email" oninput="filterStudents(this.value)">
             </label>
             <label class="registry-filter-group" id="registrySectionFilterGroup">
               <span class="registry-filter-label">Section</span>
@@ -319,7 +320,7 @@
             <span class="badge badge-grey" id="registryVisibleCount">0 shown</span>
           </div>
           <div class="student-registry-table-scroll">
-            <table class="data-table student-registry-table">
+            <table class="data-table student-registry-table" aria-label="Student and staff accounts">
               <thead><tr><th>Name</th><th>Email</th><th>Profile</th><th>Role</th><th>Status</th><th id="registryAttemptsHeader">Attempts</th><th id="registryViolationsHeader">Violations</th><th>Last Login</th><th>Actions</th></tr></thead>
               <tbody id="studentRows"></tbody>
             </table>
@@ -331,7 +332,7 @@
     <!-- ===== LIVE PROCTOR ===== -->
     <div id="page-proctor" class="is-hidden">
       <div class="page-header">
-        <div><div class="page-title">Live Proctor Dashboard</div><p class="muted-note">Real-time candidate monitoring</p></div>
+        <div><h1 class="page-title">Live Proctor Dashboard</h1><p class="muted-note">Real-time candidate monitoring</p></div>
         <span class="badge badge-green badge-dot">12 active</span>
       </div>
       <div class="page-body">
@@ -436,7 +437,7 @@
     <!-- ===== AUDIT ===== -->
     <div id="page-audit" class="is-hidden">
       <div class="page-header">
-        <div class="page-title">Audit Log</div>
+        <h1 class="page-title">Audit Log</h1>
         <span class="audit-readonly-label">Read-only · Tamper-evident</span>
       </div>
       <div class="page-body">
@@ -471,12 +472,12 @@
 
     <div id="page-branding" class="is-hidden">
       <div class="page-header">
-        <div><div class="page-title">Branding</div><p class="muted-note">Customize logo, light/dark mode, colors, and login screen copy.</p></div>
+        <div><h1 class="page-title">Branding</h1><p class="muted-note">Customize logo, light/dark mode, colors, and login screen copy.</p></div>
       </div>
       <div class="page-body">
         <div class="branding-studio" data-preview-position="side">
           <div class="branding-editor">
-            <div class="branding-tabbar" role="tablist" aria-label="Branding editor sections">
+            <div class="branding-tabbar" role="group" aria-label="Branding editor sections">
               <button class="branding-tab active" type="button" data-brand-tab="template" onclick="showBrandingPanel('template', this)">Template</button>
               <button class="branding-tab" type="button" data-brand-tab="identity" onclick="showBrandingPanel('identity', this)">Logo</button>
               <button class="branding-tab" type="button" data-brand-tab="text" onclick="showBrandingPanel('text', this)">Text</button>
@@ -494,7 +495,7 @@
               </div>
               <div class="card-section-body branding-grid">
                 <div class="input-group profile-wide">
-                  <label class="input-label">Layout preset</label>
+                  <label class="input-label" for="brandLayoutPreset">Layout preset</label>
                   <select class="input-field" id="brandLayoutPreset">
                     <option value="classic">Classic split</option>
                     <option value="reverse">Reversed split</option>
@@ -504,7 +505,7 @@
                   </select>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Hero text alignment</label>
+                  <label class="input-label" for="brandHeroAlign">Hero text alignment</label>
                   <select class="input-field" id="brandHeroAlign">
                     <option value="left">Left</option>
                     <option value="center">Center</option>
@@ -512,7 +513,7 @@
                   </select>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Sign-in card placement</label>
+                  <label class="input-label" for="brandCardAlign">Sign-in card placement</label>
                   <select class="input-field" id="brandCardAlign">
                     <option value="left">Left</option>
                     <option value="center">Center</option>
@@ -520,7 +521,7 @@
                   </select>
                 </div>
                 <div class="input-group profile-wide">
-                  <label class="input-label">Background style</label>
+                  <label class="input-label" for="brandDecorationStyle">Background style</label>
                   <select class="input-field" id="brandDecorationStyle">
                     <option value="soft-circles">Soft circles</option>
                     <option value="double-orbit">Double orbit</option>
@@ -543,15 +544,13 @@
             <div class="card card-spaced branding-panel" data-brand-panel="identity">
               <details class="branding-control-group" open>
               <summary class="card-section-head branding-control-summary">
-                <div>
-                  <div class="section-title">Institute Identity</div>
-                  <p class="muted-note">These draft changes update the preview only until saved.</p>
-                </div>
+                <span class="section-title">Institute Identity</span><br>
+                <span class="muted-note">These draft changes update the preview only until saved.</span>
               </summary>
               <div class="card-section-body branding-grid">
-                <div class="input-group"><label class="input-label">Institute name</label><input class="input-field" id="brandInstituteName"></div>
+                <div class="input-group"><label class="input-label" for="brandInstituteName">Institute name</label><input class="input-field" id="brandInstituteName"></div>
                 <div class="input-group">
-                  <label class="input-label">Logo</label>
+                  <label class="input-label" for="brandLogoFile">Logo</label>
                   <input class="is-hidden" id="brandLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onchange="handleBrandLogoFile(this.files && this.files[0])">
                   <div class="branding-button-row">
                     <button class="btn btn-outline" type="button" onclick="document.getElementById('brandLogoFile').click()">Upload Logo</button>
@@ -559,14 +558,14 @@
                   </div>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Logo frame</label>
+                  <label class="input-label" for="brandLogoFrame">Logo frame</label>
                   <select class="input-field" id="brandLogoFrame">
                     <option value="boxed">White box</option>
                     <option value="plain">Plain logo</option>
                   </select>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Logo size</label>
+                  <label class="input-label" for="brandLogoSize">Logo size</label>
                   <select class="input-field" id="brandLogoSize">
                     <option value="small">Small</option>
                     <option value="medium">Medium</option>
@@ -580,17 +579,17 @@
 
             <div class="card card-spaced branding-panel" data-brand-panel="colors">
               <details class="branding-control-group" open>
-              <summary class="card-section-head branding-control-summary"><div class="section-title">Login Screen Palette</div></summary>
+              <summary class="card-section-head branding-control-summary"><span class="section-title">Login Screen Palette</span></summary>
               <div class="card-section-body branding-grid">
                 <div class="input-group">
-                  <label class="input-label">Theme mode</label>
+                  <label class="input-label" for="brandThemeMode">Theme mode</label>
                   <select class="input-field" id="brandThemeMode">
                     <option value="light">Light</option>
                     <option value="dark">Dark</option>
                   </select>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Primary</label>
+                  <label class="input-label" for="brandPrimary">Primary</label>
                   <div class="brand-color-control">
                     <input class="input-field color-field" id="brandPrimary" type="color">
                     <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick primary color from screen" onclick="pickBrandColor('brandPrimary')">
@@ -599,7 +598,7 @@
                   </div>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Primary dark</label>
+                  <label class="input-label" for="brandPrimaryDark">Primary dark</label>
                   <div class="brand-color-control">
                     <input class="input-field color-field" id="brandPrimaryDark" type="color">
                     <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick primary dark color from screen" onclick="pickBrandColor('brandPrimaryDark')">
@@ -608,7 +607,7 @@
                   </div>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Primary light</label>
+                  <label class="input-label" for="brandPrimaryLight">Primary light</label>
                   <div class="brand-color-control">
                     <input class="input-field color-field" id="brandPrimaryLight" type="color">
                     <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick primary light color from screen" onclick="pickBrandColor('brandPrimaryLight')">
@@ -617,7 +616,7 @@
                   </div>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Page background</label>
+                  <label class="input-label" for="brandSurface">Page background</label>
                   <div class="brand-color-control">
                     <input class="input-field color-field" id="brandSurface" type="color">
                     <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick page background color from screen" onclick="pickBrandColor('brandSurface')">
@@ -626,7 +625,7 @@
                   </div>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Main text</label>
+                  <label class="input-label" for="brandText">Main text</label>
                   <div class="brand-color-control">
                     <input class="input-field color-field" id="brandText" type="color">
                     <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick main text color from screen" onclick="pickBrandColor('brandText')">
@@ -640,10 +639,10 @@
 
             <div class="card card-spaced branding-panel" data-brand-panel="text">
               <details class="branding-control-group" open>
-              <summary class="card-section-head branding-control-summary"><div class="section-title">Arrangement & Typography</div></summary>
+              <summary class="card-section-head branding-control-summary"><span class="section-title">Arrangement & Typography</span></summary>
               <div class="card-section-body branding-grid">
                 <div class="input-group">
-                  <label class="input-label">Font family</label>
+                  <label class="input-label" for="brandFontFamily">Font family</label>
                   <select class="input-field" id="brandFontFamily">
                     <option value="Inter">Inter</option>
                     <option value="Poppins">Poppins</option>
@@ -655,7 +654,7 @@
                   </select>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Text size</label>
+                  <label class="input-label" for="brandTextScale">Text size</label>
                   <select class="input-field" id="brandTextScale">
                     <option value="compact">Compact</option>
                     <option value="normal">Standard</option>
@@ -663,7 +662,7 @@
                   </select>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Title weight</label>
+                  <label class="input-label" for="brandTitleWeight">Title weight</label>
                   <select class="input-field" id="brandTitleWeight">
                     <option value="500">Medium</option>
                     <option value="600">Semi bold</option>
@@ -672,7 +671,7 @@
                   </select>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Body weight</label>
+                  <label class="input-label" for="brandBodyWeight">Body weight</label>
                   <select class="input-field" id="brandBodyWeight">
                     <option value="400">Regular</option>
                     <option value="500">Medium</option>
@@ -682,17 +681,17 @@
               </div>
               </details>
               <details class="branding-control-group">
-              <summary class="card-section-head branding-control-summary"><div class="section-title">Login Screen Text</div></summary>
+              <summary class="card-section-head branding-control-summary"><span class="section-title">Login Screen Text</span></summary>
               <div class="card-section-body branding-grid">
-                <div class="input-group profile-wide"><label class="input-label">Eyebrow</label><input class="input-field" id="brandEyebrow"></div>
-                <div class="input-group profile-wide"><label class="input-label">Main title</label><textarea class="input-field" id="brandTitle" rows="2"></textarea></div>
-                <div class="input-group profile-wide"><label class="input-label">Subtitle</label><textarea class="input-field" id="brandSubtitle" rows="3"></textarea></div>
-                <div class="input-group"><label class="input-label">Sign-in title</label><input class="input-field" id="brandSignInTitle"></div>
-                <div class="input-group"><label class="input-label">Sign-in subtitle</label><input class="input-field" id="brandSignInSubtitle"></div>
-                <div class="input-group"><label class="input-label">Create account title</label><input class="input-field" id="brandCreateTitle"></div>
-                <div class="input-group"><label class="input-label">Create account subtitle</label><input class="input-field" id="brandCreateSubtitle"></div>
-                <div class="input-group"><label class="input-label">Footer link text</label><input class="input-field" id="brandFooterText"></div>
-                <div class="input-group"><label class="input-label">Footer link URL</label><input class="input-field" id="brandFooterUrl"></div>
+                <div class="input-group profile-wide"><label class="input-label" for="brandEyebrow">Eyebrow</label><input class="input-field" id="brandEyebrow"></div>
+                <div class="input-group profile-wide"><label class="input-label" for="brandTitle">Main title</label><textarea class="input-field" id="brandTitle" rows="2"></textarea></div>
+                <div class="input-group profile-wide"><label class="input-label" for="brandSubtitle">Subtitle</label><textarea class="input-field" id="brandSubtitle" rows="3"></textarea></div>
+                <div class="input-group"><label class="input-label" for="brandSignInTitle">Sign-in title</label><input class="input-field" id="brandSignInTitle"></div>
+                <div class="input-group"><label class="input-label" for="brandSignInSubtitle">Sign-in subtitle</label><input class="input-field" id="brandSignInSubtitle"></div>
+                <div class="input-group"><label class="input-label" for="brandCreateTitle">Create account title</label><input class="input-field" id="brandCreateTitle"></div>
+                <div class="input-group"><label class="input-label" for="brandCreateSubtitle">Create account subtitle</label><input class="input-field" id="brandCreateSubtitle"></div>
+                <div class="input-group"><label class="input-label" for="brandFooterText">Footer link text</label><input class="input-field" id="brandFooterText"></div>
+                <div class="input-group"><label class="input-label" for="brandFooterUrl">Footer link URL</label><input class="input-field" id="brandFooterUrl"></div>
               </div>
               </details>
             </div>
@@ -707,7 +706,7 @@
               <div class="card-section-body">
                 <div class="branding-grid">
                   <div class="input-group">
-                    <label class="input-label">Highlights layout</label>
+                    <label class="input-label" for="brandStatsLayout">Highlights layout</label>
                     <select class="input-field" id="brandStatsLayout">
                       <option value="horizontal">Horizontal</option>
                       <option value="vertical">Vertical</option>
@@ -717,19 +716,19 @@
                 <div class="brand-highlight-list">
                   <div class="brand-highlight-card">
                     <label class="checkbox-group"><input type="checkbox" id="brandStat1Enabled"> Highlight 1</label>
-                    <div class="branding-grid"><div class="input-group"><label class="input-label">Title</label><input class="input-field" id="brandStat1Label"></div><div class="input-group"><label class="input-label">Text</label><input class="input-field" id="brandStat1Text"></div></div>
+                    <div class="branding-grid"><div class="input-group"><label class="input-label" for="brandStat1Label">Title</label><input class="input-field" id="brandStat1Label"></div><div class="input-group"><label class="input-label" for="brandStat1Text">Text</label><input class="input-field" id="brandStat1Text"></div></div>
                   </div>
                   <div class="brand-highlight-card">
                     <label class="checkbox-group"><input type="checkbox" id="brandStat2Enabled"> Highlight 2</label>
-                    <div class="branding-grid"><div class="input-group"><label class="input-label">Title</label><input class="input-field" id="brandStat2Label"></div><div class="input-group"><label class="input-label">Text</label><input class="input-field" id="brandStat2Text"></div></div>
+                    <div class="branding-grid"><div class="input-group"><label class="input-label" for="brandStat2Label">Title</label><input class="input-field" id="brandStat2Label"></div><div class="input-group"><label class="input-label" for="brandStat2Text">Text</label><input class="input-field" id="brandStat2Text"></div></div>
                   </div>
                   <div class="brand-highlight-card">
                     <label class="checkbox-group"><input type="checkbox" id="brandStat3Enabled"> Highlight 3</label>
-                    <div class="branding-grid"><div class="input-group"><label class="input-label">Title</label><input class="input-field" id="brandStat3Label"></div><div class="input-group"><label class="input-label">Text</label><input class="input-field" id="brandStat3Text"></div></div>
+                    <div class="branding-grid"><div class="input-group"><label class="input-label" for="brandStat3Label">Title</label><input class="input-field" id="brandStat3Label"></div><div class="input-group"><label class="input-label" for="brandStat3Text">Text</label><input class="input-field" id="brandStat3Text"></div></div>
                   </div>
                   <div class="brand-highlight-card">
                     <label class="checkbox-group"><input type="checkbox" id="brandStat4Enabled"> Highlight 4</label>
-                    <div class="branding-grid"><div class="input-group"><label class="input-label">Title</label><input class="input-field" id="brandStat4Label"></div><div class="input-group"><label class="input-label">Text</label><input class="input-field" id="brandStat4Text"></div></div>
+                    <div class="branding-grid"><div class="input-group"><label class="input-label" for="brandStat4Label">Title</label><input class="input-field" id="brandStat4Label"></div><div class="input-group"><label class="input-label" for="brandStat4Text">Text</label><input class="input-field" id="brandStat4Text"></div></div>
                   </div>
                 </div>
               </div>
@@ -754,7 +753,7 @@
                 <p class="muted-note">Matches what will be applied after saving.</p>
               </div>
               <div class="branding-preview-tools">
-                <select class="input-field branding-preview-position" id="brandingPreviewPosition" onchange="setBrandingPreviewPosition(this.value)">
+                <select class="input-field branding-preview-position" id="brandingPreviewPosition" aria-label="Preview position" onchange="setBrandingPreviewPosition(this.value)">
                   <option value="side">Side preview</option>
                   <option value="below">Below editor</option>
                 </select>
@@ -797,16 +796,14 @@
                   <div class="branding-preview-button">Sign in</div>
                   <div class="branding-preview-footer">
                     <span id="previewFooterPolicy"></span>
-                    <a href="#">Examination Policy</a>
-                    <span>&amp;</span>
-                    <a id="previewFooter"></a>
+                    <a id="previewFooter">brightacademy.edu.np</a>
                     <span class="branding-preview-footer-break"></span>
-                    <button type="button">Create ID</button>
+                    <button type="button" disabled>Create ID</button>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
+          </aside>
         </div>
       </div>
     </div>
@@ -815,31 +812,31 @@
 </div>
 
 <!-- ===== PROFILE MODAL ===== -->
-<div class="modal-backdrop is-hidden" id="profileModal">
+<div class="modal-backdrop is-hidden" id="profileModal" role="dialog" aria-labelledby="teacherProfileTitle">
   <div class="modal">
     <div class="modal-header">
-      <div><h2>Teacher Profile</h2><p class="modal-subtitle">Your account and portal activity.</p></div>
-      <button class="modal-close" onclick="closeModal('profileModal')">
+      <div><h2 id="teacherProfileTitle">Teacher Profile</h2><p class="modal-subtitle">Your account and portal activity.</p></div>
+      <button type="button" class="modal-close" aria-label="Close dialog" onclick="closeModal('profileModal')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="modal-body" id="profileBody"></div>
     <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModal('profileModal')">Cancel</button>
-      <button class="btn btn-primary" onclick="saveAdminProfile()">Save Profile</button>
+      <button type="button" class="btn btn-outline" onclick="closeModal('profileModal')">Cancel</button>
+      <button type="button" class="btn btn-primary" onclick="saveAdminProfile()">Save Profile</button>
     </div>
   </div>
 </div>
 
 <!-- ===== CREATE / EDIT EXAM MODAL ===== -->
-<div class="modal-backdrop is-hidden" id="examModal">
+<div class="modal-backdrop is-hidden" id="examModal" role="dialog" aria-labelledby="examModalTitle">
   <div class="modal modal-wide exam-setup-modal">
     <div class="modal-header">
       <div>
         <h2 id="examModalTitle">Create Examination Paper</h2>
         <p class="modal-subtitle">Set up the paper details first. Questions can be added immediately after saving.</p>
       </div>
-      <button class="modal-close" onclick="closeModal('examModal')">
+      <button type="button" class="modal-close" aria-label="Close dialog" onclick="closeModal('examModal')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
@@ -853,9 +850,9 @@
             <p>Name the exam exactly as students should see it.</p>
           </div>
         </div>
-        <div class="input-group"><label class="input-label">Paper title *</label><input class="input-field" id="newExamTitle" placeholder="e.g. ACCA FA — Section A Mock Test"></div>
+        <div class="input-group"><label class="input-label" for="newExamTitle">Paper title *</label><input class="input-field" id="newExamTitle" placeholder="e.g. ACCA FA — Section A Mock Test"></div>
         <div class="two-column-grid">
-          <div class="input-group"><label class="input-label">Module / subject *</label><input class="input-field" id="newExamSubject" placeholder="e.g. Financial Accounting (FA)"></div>
+          <div class="input-group"><label class="input-label" for="newExamSubject">Module / subject *</label><input class="input-field" id="newExamSubject" placeholder="e.g. Financial Accounting (FA)"></div>
           <div class="input-group">
             <label class="input-label" for="newExamFolder">Exam folder</label>
             <select class="input-field" id="newExamFolder"><option value="">Unfiled</option></select>
@@ -873,7 +870,7 @@
           </div>
         </div>
         <div class="input-group exam-status-field">
-          <label class="input-label">Publication status</label>
+          <label class="input-label" for="newExamStatus">Publication status</label>
           <select class="input-field" id="newExamStatus">
             <option value="draft">Draft — hidden from students</option>
             <option value="published">Published — visible to eligible students</option>
@@ -902,8 +899,8 @@
           </div>
         </div>
         <div class="two-column-grid">
-          <div class="input-group"><label class="input-label">Total marks *</label><input class="input-field" type="number" id="newExamTotalMarks" value="100" min="1" max="1000"></div>
-          <div class="input-group"><label class="input-label">Pass marks *</label><input class="input-field" type="number" id="newExamPassMarks" value="40" min="1" max="1000"></div>
+          <div class="input-group"><label class="input-label" for="newExamTotalMarks">Total marks *</label><input class="input-field" type="number" id="newExamTotalMarks" value="100" min="1" max="1000"></div>
+          <div class="input-group"><label class="input-label" for="newExamPassMarks">Pass marks *</label><input class="input-field" type="number" id="newExamPassMarks" value="40" min="1" max="1000"></div>
         </div>
       </section>
 
@@ -915,15 +912,15 @@
       </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModal('examModal')">Cancel</button>
-      <button class="btn btn-outline" onclick="saveExam({continueToQuestions:true})">Save &amp; Add Questions</button>
-      <button class="btn btn-primary" onclick="saveExam()">Save Exam</button>
+      <button type="button" class="btn btn-outline" onclick="closeModal('examModal')">Cancel</button>
+      <button type="button" class="btn btn-outline" onclick="saveExam({continueToQuestions:true})">Save &amp; Add Questions</button>
+      <button type="button" class="btn btn-primary" onclick="saveExam()">Save Exam</button>
     </div>
   </div>
 </div>
 
 <!-- ===== FOLDER ACCESS MODAL ===== -->
-<div class="modal-backdrop" id="accessGroupModal" hidden onkeydown="handleFolderAccessKeys(event)">
+<div class="modal-backdrop" id="accessGroupModal" hidden>
 <div class="modal modal-wide access-setup-modal" role="dialog" aria-modal="true" aria-labelledby="accessGroupModalTitle">
   <header class="modal-header">
     <div>
@@ -1048,11 +1045,11 @@
 </div>
 </div>
 <!-- ===== ADD / EDIT QUESTION MODAL ===== -->
-<div class="modal-backdrop is-hidden" id="questionModal">
+<div class="modal-backdrop is-hidden" id="questionModal" role="dialog" aria-labelledby="qModalTitle">
   <div class="modal modal-wide question-builder-modal">
     <div class="modal-header">
       <h2 id="qModalTitle">Add Question</h2>
-      <button class="modal-close" aria-label="Close question editor" onclick="closeQuestionEditor()">
+      <button type="button" class="modal-close" aria-label="Close question editor" onclick="closeQuestionEditor()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
@@ -1089,9 +1086,9 @@
         <form class="content-table-preview-body" method="dialog">
           <p>Where should the first draft’s prompt, photo, and reference tables go?</p>
           <div class="row-actions">
-            <button class="btn btn-outline btn-sm" value="cancel">Cancel</button>
-            <button class="btn btn-outline btn-sm" value="background">Move to shared background</button>
-            <button class="btn btn-primary btn-sm" value="task">Keep with Task 1</button>
+            <button type="submit" class="btn btn-outline btn-sm" value="cancel">Cancel</button>
+            <button type="submit" class="btn btn-outline btn-sm" value="background">Move to shared background</button>
+            <button type="submit" class="btn btn-primary btn-sm" value="task">Keep with Task 1</button>
           </div>
         </form>
       </dialog>
@@ -1120,24 +1117,24 @@
         <button class="btn btn-outline btn-sm" id="addQuestionDraftBtn" type="button" onclick="addQuestionDraft()">+ Add question</button>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-outline" onclick="closeQuestionEditor()">Close</button>
+        <button type="button" class="btn btn-outline" onclick="closeQuestionEditor()">Close</button>
         <button class="btn btn-outline" type="button" id="previewQuestionDraft" onclick="previewActiveQuestionDraft()">Preview</button>
         <button class="btn btn-outline" type="button" id="previewCaseDraft" onclick="previewActiveQuestionDraft(true)" hidden>Preview case</button>
-        <button class="btn btn-primary" id="saveQuestionBtn" onclick="saveQuestion()">Save Question</button>
+        <button type="button" class="btn btn-primary" id="saveQuestionBtn" onclick="saveQuestion()">Save Question</button>
       </div>
     </div>
   </div>
 </div>
 
 <!-- ===== REVIEW CONTROL MODAL ===== -->
-<div class="modal-backdrop is-hidden" id="reviewControlModal">
+<div class="modal-backdrop is-hidden" id="reviewControlModal" role="dialog" aria-labelledby="reviewControlTitle">
   <div class="modal">
     <div class="modal-header">
       <div>
-        <h2>Review Settings</h2>
+        <h2 id="reviewControlTitle">Review Settings</h2>
         <p class="modal-subtitle" id="reviewControlExamName">—</p>
       </div>
-      <button class="modal-close" onclick="closeModal('reviewControlModal')">
+      <button type="button" class="modal-close" aria-label="Close dialog" onclick="closeModal('reviewControlModal')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
@@ -1163,133 +1160,133 @@
       </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-primary" onclick="saveReviewSettings()">Done</button>
+      <button type="button" class="btn btn-primary" onclick="saveReviewSettings()">Done</button>
     </div>
   </div>
 </div>
 
 <!-- ===== USER MANAGEMENT MODAL ===== -->
-<div class="modal-backdrop is-hidden" id="userModal">
+<div class="modal-backdrop is-hidden" id="userModal" role="dialog" aria-labelledby="userModalTitle">
   <div class="modal">
     <div class="modal-header">
       <h2 id="userModalTitle">Create User</h2>
-      <button class="modal-close" onclick="closeModal('userModal')">
+      <button type="button" class="modal-close" aria-label="Close dialog" onclick="closeModal('userModal')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="editUserId">
-      <div class="input-group"><label class="input-label">Full name *</label><input class="input-field" id="userName"></div>
-      <div class="input-group"><label class="input-label">Email *</label><input class="input-field" id="userEmail"></div>
+      <div class="input-group"><label class="input-label" for="userName">Full name *</label><input class="input-field" id="userName"></div>
+      <div class="input-group"><label class="input-label" for="userEmail">Email *</label><input class="input-field" id="userEmail"></div>
       <div class="two-column-grid">
-        <div class="input-group"><label class="input-label">Role</label><select class="input-field" id="userRole" onchange="updateUserRoleFields()"><option value="STUDENT">Student</option><option value="TEACHER">Teacher</option></select></div>
-        <div class="input-group"><label class="input-label">Status</label><select class="input-field" id="userStatus"><option value="PENDING">Pending</option><option value="ACTIVE">Active</option><option value="DISABLED">Disabled</option><option value="LOCKED">Locked</option></select></div>
+        <div class="input-group"><label class="input-label" for="userRole">Role</label><select class="input-field" id="userRole" onchange="updateUserRoleFields()"><option value="STUDENT">Student</option><option value="TEACHER">Teacher</option></select></div>
+        <div class="input-group"><label class="input-label" for="userStatus">Status</label><select class="input-field" id="userStatus"><option value="PENDING">Pending</option><option value="ACTIVE">Active</option><option value="DISABLED">Disabled</option><option value="LOCKED">Locked</option></select></div>
       </div>
       <div class="input-group" id="userPasswordGroup"><label class="input-label" for="userPassword">Temporary password *</label><div class="password-field"><input class="input-field" id="userPassword" type="password" placeholder="10+ chars with uppercase, lowercase, number"><button class="password-visibility-toggle" type="button" data-password-toggle="userPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
       <div class="input-group" id="userStudentSectionGroup">
-        <label class="input-label">Student section / batch</label>
+        <label class="input-label" for="userStudentSection">Student section / batch</label>
         <select class="input-field" id="userStudentSection">
           <option value="">No section assigned</option>
         </select>
       </div>
       <div class="input-group" id="userRollNumberGroup"><label class="input-label" for="userRollNumber">Student roll number</label><input class="input-field" id="userRollNumber" inputmode="numeric" maxlength="20"></div>
-      <div class="input-group"><label class="input-label">Programme / Department</label><input class="input-field" id="userClass" placeholder="e.g. ACCA Applied Knowledge"></div>
-      <div class="input-group"><label class="input-label">Phone</label><input class="input-field" id="userPhone"></div>
-      <div class="input-group"><label class="input-label">Guardian</label><input class="input-field" id="userGuardian"></div>
-      <div class="input-group"><label class="input-label">Address</label><input class="input-field" id="userAddress"></div>
+      <div class="input-group"><label class="input-label" for="userClass">Programme / Department</label><input class="input-field" id="userClass" placeholder="e.g. ACCA Applied Knowledge"></div>
+      <div class="input-group"><label class="input-label" for="userPhone">Phone</label><input class="input-field" id="userPhone"></div>
+      <div class="input-group"><label class="input-label" for="userGuardian">Guardian</label><input class="input-field" id="userGuardian"></div>
+      <div class="input-group"><label class="input-label" for="userAddress">Address</label><input class="input-field" id="userAddress"></div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModal('userModal')">Cancel</button>
-      <button class="btn btn-primary" onclick="saveManagedUser()">Save User</button>
+      <button type="button" class="btn btn-outline" onclick="closeModal('userModal')">Cancel</button>
+      <button type="button" class="btn btn-primary" onclick="saveManagedUser()">Save User</button>
     </div>
   </div>
 </div>
 
-<div class="modal-backdrop is-hidden" id="studentSectionModal">
+<div class="modal-backdrop is-hidden" id="studentSectionModal" role="dialog" aria-labelledby="studentSectionModalTitle">
   <div class="modal">
     <div class="modal-header">
       <h2 id="studentSectionModalTitle">Create Student Section</h2>
-      <button class="modal-close" onclick="closeModal('studentSectionModal')">
+      <button type="button" class="modal-close" aria-label="Close dialog" onclick="closeModal('studentSectionModal')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="editStudentSectionId">
       <div class="input-group">
-        <label class="input-label">Section name *</label>
+        <label class="input-label" for="studentSectionName">Section name *</label>
         <input class="input-field" id="studentSectionName" placeholder="e.g. ACCA FA 2026">
       </div>
       <div class="input-group">
-        <label class="input-label">Description</label>
+        <label class="input-label" for="studentSectionDescription">Description</label>
         <input class="input-field" id="studentSectionDescription" placeholder="Short note for this batch">
       </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModal('studentSectionModal')">Cancel</button>
-      <button class="btn btn-primary" onclick="saveStudentSection()">Save Section</button>
+      <button type="button" class="btn btn-outline" onclick="closeModal('studentSectionModal')">Cancel</button>
+      <button type="button" class="btn btn-primary" onclick="saveStudentSection()">Save Section</button>
     </div>
   </div>
 </div>
 
-<div class="modal-backdrop is-hidden" id="studentSectionMembersModal">
+<div class="modal-backdrop is-hidden" id="studentSectionMembersModal" role="dialog" aria-labelledby="studentSectionMembersTitle">
   <div class="modal modal-wide">
     <div class="modal-header">
       <div>
         <h2 id="studentSectionMembersTitle">Section Students</h2>
         <p class="modal-subtitle" id="studentSectionMembersMeta">Students currently assigned to this section.</p>
       </div>
-      <button class="modal-close" onclick="closeModal('studentSectionMembersModal')">
+      <button type="button" class="modal-close" aria-label="Close dialog" onclick="closeModal('studentSectionMembersModal')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="modal-body" id="studentSectionMembersBody"></div>
     <div class="modal-footer">
-      <button class="btn btn-primary" onclick="closeModal('studentSectionMembersModal')">Done</button>
+      <button type="button" class="btn btn-primary" onclick="closeModal('studentSectionMembersModal')">Done</button>
     </div>
   </div>
 </div>
 
-<div class="modal-backdrop is-hidden" id="studentProfileDetailModal">
+<div class="modal-backdrop is-hidden" id="studentProfileDetailModal" role="dialog" aria-labelledby="studentProfileDetailTitle">
   <div class="modal">
     <div class="modal-header">
       <div>
         <h2 id="studentProfileDetailTitle">Student Profile</h2>
         <p class="modal-subtitle" id="studentProfileDetailMeta">Profile details entered by the student.</p>
       </div>
-      <button class="modal-close" onclick="closeModal('studentProfileDetailModal')">
+      <button type="button" class="modal-close" aria-label="Close dialog" onclick="closeModal('studentProfileDetailModal')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="modal-body" id="studentProfileDetailBody"></div>
     <div class="modal-footer">
-      <button class="btn btn-primary" onclick="closeModal('studentProfileDetailModal')">Done</button>
+      <button type="button" class="btn btn-primary" onclick="closeModal('studentProfileDetailModal')">Done</button>
     </div>
   </div>
 </div>
 
 <!-- ===== BULK USER IMPORT MODAL ===== -->
-<div class="modal-backdrop is-hidden" id="bulkUserModal">
+<div class="modal-backdrop is-hidden" id="bulkUserModal" role="dialog" aria-labelledby="bulkUserTitle">
   <div class="modal modal-wide">
     <div class="modal-header">
-      <div><h2>Bulk Import Users</h2><p class="modal-subtitle">CSV columns: name,email,role,password,className,section,phone,guardian,address</p></div>
-      <button class="modal-close" onclick="closeModal('bulkUserModal')">
+      <div><h2 id="bulkUserTitle">Bulk Import Users</h2><p class="modal-subtitle">CSV columns: name,email,role,password,className,section,phone,guardian,address</p></div>
+      <button type="button" class="modal-close" aria-label="Close dialog" onclick="closeModal('bulkUserModal')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="modal-body">
-      <textarea class="remark-editor-area bulk-user-csv" id="bulkUserCsv" placeholder="name,email,role,password,className,section,phone,guardian,address"></textarea>
+      <textarea class="remark-editor-area bulk-user-csv" id="bulkUserCsv" aria-label="User CSV data" placeholder="name,email,role,password,className,section,phone,guardian,address"></textarea>
       <div id="bulkUserResult" class="inline-result-text"></div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModal('bulkUserModal')">Cancel</button>
-      <button class="btn btn-primary" onclick="importUsersFromCsv()">Import Users</button>
+      <button type="button" class="btn btn-outline" onclick="closeModal('bulkUserModal')">Cancel</button>
+      <button type="button" class="btn btn-primary" onclick="importUsersFromCsv()">Import Users</button>
     </div>
   </div>
 </div>
 
 <!-- ===== ATTEMPT REVIEW MODAL ===== -->
-<div class="modal-backdrop is-hidden" id="attemptReviewModal">
-  <div class="modal modal-wide attempt-review-dialog" role="dialog" aria-modal="true" aria-labelledby="attemptReviewTitle">
+<div class="modal-backdrop is-hidden" id="attemptReviewModal" role="dialog" aria-labelledby="attemptReviewTitle">
+  <div class="modal modal-wide attempt-review-dialog">
     <div class="modal-header">
       <div>
         <h2 id="attemptReviewTitle">Submission Review</h2>
@@ -1300,7 +1297,7 @@
       </button>
     </div>
     <div class="modal-body" id="attemptReviewBody"></div>
-    <div class="modal-footer"><button class="btn btn-primary" onclick="closeAttemptReview()">Done</button></div>
+    <div class="modal-footer"><button type="button" class="btn btn-primary" onclick="closeAttemptReview()">Done</button></div>
   </div>
 </div>
 
@@ -1315,11 +1312,11 @@
 <script defer src="js/api/attempt-normalizers.js?v=20261211-roll-review"></script>
 <script defer src="js/api/client.js?v=20261214-folder-requests"></script>
 <script defer src="js/shared/portal-format.js?v=20261213-security-fixes"></script>
-<script defer src="js/shared/ui.js?v=20261207-shared-toast"></script>
-<script defer src="js/admin/core.js?v=20261214-responsive"></script>
+<script defer src="js/shared/ui.js?v=20261214-dialog-focus"></script>
+<script defer src="js/admin/core.js?v=20261214-admin-runtime"></script>
 <script defer src="js/admin/profile.js?v=20261214-staff-role"></script>
 <script defer src="js/admin/dashboard.js?v=20261214-folder-requests"></script>
-<script defer src="js/admin/groups.js?v=20261214-request-details"></script>
+<script defer src="js/admin/groups.js?v=20261214-dialog-focus"></script>
 <script defer src="js/admin/exams.js?v=20261214-folder-requests"></script>
 <script defer src="js/admin/question-bank/state.js?v=20261125-image-only-question-1"></script>
 <script defer src="js/admin/question-bank/list.js?v=20261212-security-audit"></script>
@@ -1327,7 +1324,7 @@
 <script defer src="js/admin/question-bank/editor-templates.js?v=20261213-security-fixes"></script>
 <script defer src="js/admin/question-bank/editor-controls.js?v=20261213-security-fixes"></script>
 <script defer src="js/admin/question-bank/draft-editor.js?v=20261213-security-fixes"></script>
-<script defer src="js/admin/question-bank/actions.js?v=20261212-security-audit"></script>
+<script defer src="js/admin/question-bank/actions.js?v=20261214-dialog-focus"></script>
 <script defer src="js/admin/review-settings.js?v=20260721-action-guard-1"></script>
 <script defer src="js/admin/users/state.js?v=20260725-student-sections-1"></script>
 <script defer src="js/admin/users/registry.js?v=20261213-security-fixes"></script>
@@ -1336,7 +1333,7 @@
 <script defer src="js/admin/users/bulk-import.js?v=20260725-student-sections-1"></script>
 <script defer src="js/admin/proctor.js?v=20261212-production-hardening"></script>
 <script defer src="js/admin/grades.js?v=20261211-grade-export"></script>
-<script defer src="js/admin/attempt-review.js?v=20261212-drive-video"></script>
+<script defer src="js/admin/attempt-review.js?v=20261214-admin-runtime"></script>
 <script defer src="js/admin/audit.js?v=20261211-audit-pagination"></script>
 <script defer src="js/admin/branding.js?v=20261213-security-fixes"></script>
 <script defer src="js/admin/ui.js?v=20261207-shared-toast"></script>

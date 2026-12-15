@@ -16,13 +16,6 @@
   padding-inline: 12px;
 }
 
-.student-portal-page .nav-item:focus-visible,
-.student-portal-page .sidebar-brand[role="button"]:focus-visible,
-.student-portal-page .sidebar-user[role="button"]:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
 .student-portal-page .page-header {
   padding: 22px clamp(18px, 3vw, 36px);
 }

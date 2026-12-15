@@ -2,12 +2,11 @@
 set -eu
 
 BACKUP_DIR="${BACKUP_DIR:-./deploy/backups}"
-DATABASE_URL="${DATABASE_URL:?DATABASE_URL is required}"
-PG_DATABASE_URL="$(printf '%s' "$DATABASE_URL" | sed -E 's/[?&]schema=[^&]*//; s/\?&/?/; s/[?&]$//')"
 KEEP_DAYS="${BACKUP_KEEP_DAYS:-14}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 FILE="$BACKUP_DIR/bright_exam_$STAMP.dump"
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+PG_DATABASE_URL="$(node "$SCRIPT_DIR/postgres-client-url.js")"
 LOCAL_PG_DUMP="$SCRIPT_DIR/../.infra/db-runtime/bin/pg_dump"
 PG_DUMP_BIN="${PG_DUMP_BIN:-pg_dump}"
 

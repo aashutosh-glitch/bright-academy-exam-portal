@@ -20,6 +20,7 @@
 }
 
 .review-topbar h2 {
+  overflow-wrap: anywhere;
   color: #fff;
   font-size: 1rem;
   font-weight: 700;
@@ -131,7 +132,7 @@
 }
 
 .review-question-card.review {
-  border-left: 4px solid var(--amber-500);
+  border-left: 4px solid var(--amber-600);
 }
 
 .review-q-header {
@@ -151,6 +152,7 @@
 }
 
 .review-q-text {
+  overflow-wrap: anywhere;
   font-size: .95rem;
   font-weight: 500;
   color: var(--text-primary);
@@ -224,6 +226,10 @@
   border-radius: var(--radius-md);
   border: 1.5px solid var(--grey-200);
   font-size: .875rem;
+}
+
+.review-option-text {
+  overflow-wrap: anywhere;
 }
 
 .review-option.student-picked {

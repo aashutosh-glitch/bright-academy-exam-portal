@@ -8,7 +8,7 @@ Implemented: (a) one shared, null-safe toast primitive replacing three copies, f
 
 ## 2–9. Original audit findings and revalidation
 
-See `CODEBASE_FRONTEND_ARCHITECTURE_AUDIT.md` (CQ-001…CQ-020) and `docs/refactoring/FINDINGS_TRACKER.md`. All 20 remain relevant; none was a false positive.
+See the [frontend architecture audit](CODEBASE_FRONTEND_ARCHITECTURE_AUDIT.md) (CQ-001…CQ-020) and the [findings tracker](FINDINGS_TRACKER.md). All 20 remain relevant; none was a false positive.
 
 ## 10. Repository checkpoint
 

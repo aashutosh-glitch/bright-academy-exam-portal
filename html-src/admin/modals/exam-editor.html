@@ -1,12 +1,12 @@
 <!-- ===== CREATE / EDIT EXAM MODAL ===== -->
-<div class="modal-backdrop is-hidden" id="examModal">
+<div class="modal-backdrop is-hidden" id="examModal" role="dialog" aria-labelledby="examModalTitle">
   <div class="modal modal-wide exam-setup-modal">
     <div class="modal-header">
       <div>
         <h2 id="examModalTitle">Create Examination Paper</h2>
         <p class="modal-subtitle">Set up the paper details first. Questions can be added immediately after saving.</p>
       </div>
-      <button class="modal-close" onclick="closeModal('examModal')">
+      <button type="button" class="modal-close" aria-label="Close dialog" onclick="closeModal('examModal')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
@@ -20,9 +20,9 @@
             <p>Name the exam exactly as students should see it.</p>
           </div>
         </div>
-        <div class="input-group"><label class="input-label">Paper title *</label><input class="input-field" id="newExamTitle" placeholder="e.g. ACCA FA — Section A Mock Test"></div>
+        <div class="input-group"><label class="input-label" for="newExamTitle">Paper title *</label><input class="input-field" id="newExamTitle" placeholder="e.g. ACCA FA — Section A Mock Test"></div>
         <div class="two-column-grid">
-          <div class="input-group"><label class="input-label">Module / subject *</label><input class="input-field" id="newExamSubject" placeholder="e.g. Financial Accounting (FA)"></div>
+          <div class="input-group"><label class="input-label" for="newExamSubject">Module / subject *</label><input class="input-field" id="newExamSubject" placeholder="e.g. Financial Accounting (FA)"></div>
           <div class="input-group">
             <label class="input-label" for="newExamFolder">Exam folder</label>
             <select class="input-field" id="newExamFolder"><option value="">Unfiled</option></select>
@@ -40,7 +40,7 @@
           </div>
         </div>
         <div class="input-group exam-status-field">
-          <label class="input-label">Publication status</label>
+          <label class="input-label" for="newExamStatus">Publication status</label>
           <select class="input-field" id="newExamStatus">
             <option value="draft">Draft — hidden from students</option>
             <option value="published">Published — visible to eligible students</option>
@@ -69,8 +69,8 @@
           </div>
         </div>
         <div class="two-column-grid">
-          <div class="input-group"><label class="input-label">Total marks *</label><input class="input-field" type="number" id="newExamTotalMarks" value="100" min="1" max="1000"></div>
-          <div class="input-group"><label class="input-label">Pass marks *</label><input class="input-field" type="number" id="newExamPassMarks" value="40" min="1" max="1000"></div>
+          <div class="input-group"><label class="input-label" for="newExamTotalMarks">Total marks *</label><input class="input-field" type="number" id="newExamTotalMarks" value="100" min="1" max="1000"></div>
+          <div class="input-group"><label class="input-label" for="newExamPassMarks">Pass marks *</label><input class="input-field" type="number" id="newExamPassMarks" value="40" min="1" max="1000"></div>
         </div>
       </section>
 
@@ -82,9 +82,9 @@
       </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModal('examModal')">Cancel</button>
-      <button class="btn btn-outline" onclick="saveExam({continueToQuestions:true})">Save &amp; Add Questions</button>
-      <button class="btn btn-primary" onclick="saveExam()">Save Exam</button>
+      <button type="button" class="btn btn-outline" onclick="closeModal('examModal')">Cancel</button>
+      <button type="button" class="btn btn-outline" onclick="saveExam({continueToQuestions:true})">Save &amp; Add Questions</button>
+      <button type="button" class="btn btn-primary" onclick="saveExam()">Save Exam</button>
     </div>
   </div>
 </div>

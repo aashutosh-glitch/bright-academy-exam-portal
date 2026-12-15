@@ -23,14 +23,7 @@ function closeQuestionEditor() {
   closeModal('questionModal');
 }
 
-// Esc and a backdrop click close the editor the way every other modal is
-// expected to; without them the only way out was the header button.
-// Guarded because the script is also loaded in a document-less test sandbox.
-if (typeof document !== 'undefined') document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
-  const modal = document.getElementById('questionModal');
-  if (modal && modal.style.display === 'flex') closeQuestionEditor();
-});
+// Backdrop clicks use the same draft-preserving close action as the header.
 if (typeof document !== 'undefined') document.addEventListener('click', event => {
   const modal = document.getElementById('questionModal');
   if (modal && modal.style.display === 'flex' && event.target === modal) closeQuestionEditor();

@@ -1,11 +1,11 @@
     <div id="page-branding" class="is-hidden">
       <div class="page-header">
-        <div><div class="page-title">Branding</div><p class="muted-note">Customize logo, light/dark mode, colors, and login screen copy.</p></div>
+        <div><h1 class="page-title">Branding</h1><p class="muted-note">Customize logo, light/dark mode, colors, and login screen copy.</p></div>
       </div>
       <div class="page-body">
         <div class="branding-studio" data-preview-position="side">
           <div class="branding-editor">
-            <div class="branding-tabbar" role="tablist" aria-label="Branding editor sections">
+            <div class="branding-tabbar" role="group" aria-label="Branding editor sections">
               <button class="branding-tab active" type="button" data-brand-tab="template" onclick="showBrandingPanel('template', this)">Template</button>
               <button class="branding-tab" type="button" data-brand-tab="identity" onclick="showBrandingPanel('identity', this)">Logo</button>
               <button class="branding-tab" type="button" data-brand-tab="text" onclick="showBrandingPanel('text', this)">Text</button>
@@ -23,7 +23,7 @@
               </div>
               <div class="card-section-body branding-grid">
                 <div class="input-group profile-wide">
-                  <label class="input-label">Layout preset</label>
+                  <label class="input-label" for="brandLayoutPreset">Layout preset</label>
                   <select class="input-field" id="brandLayoutPreset">
                     <option value="classic">Classic split</option>
                     <option value="reverse">Reversed split</option>
@@ -33,7 +33,7 @@
                   </select>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Hero text alignment</label>
+                  <label class="input-label" for="brandHeroAlign">Hero text alignment</label>
                   <select class="input-field" id="brandHeroAlign">
                     <option value="left">Left</option>
                     <option value="center">Center</option>
@@ -41,7 +41,7 @@
                   </select>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Sign-in card placement</label>
+                  <label class="input-label" for="brandCardAlign">Sign-in card placement</label>
                   <select class="input-field" id="brandCardAlign">
                     <option value="left">Left</option>
                     <option value="center">Center</option>
@@ -49,7 +49,7 @@
                   </select>
                 </div>
                 <div class="input-group profile-wide">
-                  <label class="input-label">Background style</label>
+                  <label class="input-label" for="brandDecorationStyle">Background style</label>
                   <select class="input-field" id="brandDecorationStyle">
                     <option value="soft-circles">Soft circles</option>
                     <option value="double-orbit">Double orbit</option>
@@ -72,15 +72,13 @@
             <div class="card card-spaced branding-panel" data-brand-panel="identity">
               <details class="branding-control-group" open>
               <summary class="card-section-head branding-control-summary">
-                <div>
-                  <div class="section-title">Institute Identity</div>
-                  <p class="muted-note">These draft changes update the preview only until saved.</p>
-                </div>
+                <span class="section-title">Institute Identity</span><br>
+                <span class="muted-note">These draft changes update the preview only until saved.</span>
               </summary>
               <div class="card-section-body branding-grid">
-                <div class="input-group"><label class="input-label">Institute name</label><input class="input-field" id="brandInstituteName"></div>
+                <div class="input-group"><label class="input-label" for="brandInstituteName">Institute name</label><input class="input-field" id="brandInstituteName"></div>
                 <div class="input-group">
-                  <label class="input-label">Logo</label>
+                  <label class="input-label" for="brandLogoFile">Logo</label>
                   <input class="is-hidden" id="brandLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onchange="handleBrandLogoFile(this.files && this.files[0])">
                   <div class="branding-button-row">
                     <button class="btn btn-outline" type="button" onclick="document.getElementById('brandLogoFile').click()">Upload Logo</button>
@@ -88,14 +86,14 @@
                   </div>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Logo frame</label>
+                  <label class="input-label" for="brandLogoFrame">Logo frame</label>
                   <select class="input-field" id="brandLogoFrame">
                     <option value="boxed">White box</option>
                     <option value="plain">Plain logo</option>
                   </select>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Logo size</label>
+                  <label class="input-label" for="brandLogoSize">Logo size</label>
                   <select class="input-field" id="brandLogoSize">
                     <option value="small">Small</option>
                     <option value="medium">Medium</option>
@@ -109,17 +107,17 @@
 
             <div class="card card-spaced branding-panel" data-brand-panel="colors">
               <details class="branding-control-group" open>
-              <summary class="card-section-head branding-control-summary"><div class="section-title">Login Screen Palette</div></summary>
+              <summary class="card-section-head branding-control-summary"><span class="section-title">Login Screen Palette</span></summary>
               <div class="card-section-body branding-grid">
                 <div class="input-group">
-                  <label class="input-label">Theme mode</label>
+                  <label class="input-label" for="brandThemeMode">Theme mode</label>
                   <select class="input-field" id="brandThemeMode">
                     <option value="light">Light</option>
                     <option value="dark">Dark</option>
                   </select>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Primary</label>
+                  <label class="input-label" for="brandPrimary">Primary</label>
                   <div class="brand-color-control">
                     <input class="input-field color-field" id="brandPrimary" type="color">
                     <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick primary color from screen" onclick="pickBrandColor('brandPrimary')">
@@ -128,7 +126,7 @@
                   </div>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Primary dark</label>
+                  <label class="input-label" for="brandPrimaryDark">Primary dark</label>
                   <div class="brand-color-control">
                     <input class="input-field color-field" id="brandPrimaryDark" type="color">
                     <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick primary dark color from screen" onclick="pickBrandColor('brandPrimaryDark')">
@@ -137,7 +135,7 @@
                   </div>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Primary light</label>
+                  <label class="input-label" for="brandPrimaryLight">Primary light</label>
                   <div class="brand-color-control">
                     <input class="input-field color-field" id="brandPrimaryLight" type="color">
                     <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick primary light color from screen" onclick="pickBrandColor('brandPrimaryLight')">
@@ -146,7 +144,7 @@
                   </div>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Page background</label>
+                  <label class="input-label" for="brandSurface">Page background</label>
                   <div class="brand-color-control">
                     <input class="input-field color-field" id="brandSurface" type="color">
                     <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick page background color from screen" onclick="pickBrandColor('brandSurface')">
@@ -155,7 +153,7 @@
                   </div>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Main text</label>
+                  <label class="input-label" for="brandText">Main text</label>
                   <div class="brand-color-control">
                     <input class="input-field color-field" id="brandText" type="color">
                     <button class="btn btn-outline brand-eyedropper-btn" type="button" title="Pick main text color from screen" onclick="pickBrandColor('brandText')">
@@ -169,10 +167,10 @@
 
             <div class="card card-spaced branding-panel" data-brand-panel="text">
               <details class="branding-control-group" open>
-              <summary class="card-section-head branding-control-summary"><div class="section-title">Arrangement & Typography</div></summary>
+              <summary class="card-section-head branding-control-summary"><span class="section-title">Arrangement & Typography</span></summary>
               <div class="card-section-body branding-grid">
                 <div class="input-group">
-                  <label class="input-label">Font family</label>
+                  <label class="input-label" for="brandFontFamily">Font family</label>
                   <select class="input-field" id="brandFontFamily">
                     <option value="Inter">Inter</option>
                     <option value="Poppins">Poppins</option>
@@ -184,7 +182,7 @@
                   </select>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Text size</label>
+                  <label class="input-label" for="brandTextScale">Text size</label>
                   <select class="input-field" id="brandTextScale">
                     <option value="compact">Compact</option>
                     <option value="normal">Standard</option>
@@ -192,7 +190,7 @@
                   </select>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Title weight</label>
+                  <label class="input-label" for="brandTitleWeight">Title weight</label>
                   <select class="input-field" id="brandTitleWeight">
                     <option value="500">Medium</option>
                     <option value="600">Semi bold</option>
@@ -201,7 +199,7 @@
                   </select>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Body weight</label>
+                  <label class="input-label" for="brandBodyWeight">Body weight</label>
                   <select class="input-field" id="brandBodyWeight">
                     <option value="400">Regular</option>
                     <option value="500">Medium</option>
@@ -211,17 +209,17 @@
               </div>
               </details>
               <details class="branding-control-group">
-              <summary class="card-section-head branding-control-summary"><div class="section-title">Login Screen Text</div></summary>
+              <summary class="card-section-head branding-control-summary"><span class="section-title">Login Screen Text</span></summary>
               <div class="card-section-body branding-grid">
-                <div class="input-group profile-wide"><label class="input-label">Eyebrow</label><input class="input-field" id="brandEyebrow"></div>
-                <div class="input-group profile-wide"><label class="input-label">Main title</label><textarea class="input-field" id="brandTitle" rows="2"></textarea></div>
-                <div class="input-group profile-wide"><label class="input-label">Subtitle</label><textarea class="input-field" id="brandSubtitle" rows="3"></textarea></div>
-                <div class="input-group"><label class="input-label">Sign-in title</label><input class="input-field" id="brandSignInTitle"></div>
-                <div class="input-group"><label class="input-label">Sign-in subtitle</label><input class="input-field" id="brandSignInSubtitle"></div>
-                <div class="input-group"><label class="input-label">Create account title</label><input class="input-field" id="brandCreateTitle"></div>
-                <div class="input-group"><label class="input-label">Create account subtitle</label><input class="input-field" id="brandCreateSubtitle"></div>
-                <div class="input-group"><label class="input-label">Footer link text</label><input class="input-field" id="brandFooterText"></div>
-                <div class="input-group"><label class="input-label">Footer link URL</label><input class="input-field" id="brandFooterUrl"></div>
+                <div class="input-group profile-wide"><label class="input-label" for="brandEyebrow">Eyebrow</label><input class="input-field" id="brandEyebrow"></div>
+                <div class="input-group profile-wide"><label class="input-label" for="brandTitle">Main title</label><textarea class="input-field" id="brandTitle" rows="2"></textarea></div>
+                <div class="input-group profile-wide"><label class="input-label" for="brandSubtitle">Subtitle</label><textarea class="input-field" id="brandSubtitle" rows="3"></textarea></div>
+                <div class="input-group"><label class="input-label" for="brandSignInTitle">Sign-in title</label><input class="input-field" id="brandSignInTitle"></div>
+                <div class="input-group"><label class="input-label" for="brandSignInSubtitle">Sign-in subtitle</label><input class="input-field" id="brandSignInSubtitle"></div>
+                <div class="input-group"><label class="input-label" for="brandCreateTitle">Create account title</label><input class="input-field" id="brandCreateTitle"></div>
+                <div class="input-group"><label class="input-label" for="brandCreateSubtitle">Create account subtitle</label><input class="input-field" id="brandCreateSubtitle"></div>
+                <div class="input-group"><label class="input-label" for="brandFooterText">Footer link text</label><input class="input-field" id="brandFooterText"></div>
+                <div class="input-group"><label class="input-label" for="brandFooterUrl">Footer link URL</label><input class="input-field" id="brandFooterUrl"></div>
               </div>
               </details>
             </div>
@@ -236,7 +234,7 @@
               <div class="card-section-body">
                 <div class="branding-grid">
                   <div class="input-group">
-                    <label class="input-label">Highlights layout</label>
+                    <label class="input-label" for="brandStatsLayout">Highlights layout</label>
                     <select class="input-field" id="brandStatsLayout">
                       <option value="horizontal">Horizontal</option>
                       <option value="vertical">Vertical</option>
@@ -246,19 +244,19 @@
                 <div class="brand-highlight-list">
                   <div class="brand-highlight-card">
                     <label class="checkbox-group"><input type="checkbox" id="brandStat1Enabled"> Highlight 1</label>
-                    <div class="branding-grid"><div class="input-group"><label class="input-label">Title</label><input class="input-field" id="brandStat1Label"></div><div class="input-group"><label class="input-label">Text</label><input class="input-field" id="brandStat1Text"></div></div>
+                    <div class="branding-grid"><div class="input-group"><label class="input-label" for="brandStat1Label">Title</label><input class="input-field" id="brandStat1Label"></div><div class="input-group"><label class="input-label" for="brandStat1Text">Text</label><input class="input-field" id="brandStat1Text"></div></div>
                   </div>
                   <div class="brand-highlight-card">
                     <label class="checkbox-group"><input type="checkbox" id="brandStat2Enabled"> Highlight 2</label>
-                    <div class="branding-grid"><div class="input-group"><label class="input-label">Title</label><input class="input-field" id="brandStat2Label"></div><div class="input-group"><label class="input-label">Text</label><input class="input-field" id="brandStat2Text"></div></div>
+                    <div class="branding-grid"><div class="input-group"><label class="input-label" for="brandStat2Label">Title</label><input class="input-field" id="brandStat2Label"></div><div class="input-group"><label class="input-label" for="brandStat2Text">Text</label><input class="input-field" id="brandStat2Text"></div></div>
                   </div>
                   <div class="brand-highlight-card">
                     <label class="checkbox-group"><input type="checkbox" id="brandStat3Enabled"> Highlight 3</label>
-                    <div class="branding-grid"><div class="input-group"><label class="input-label">Title</label><input class="input-field" id="brandStat3Label"></div><div class="input-group"><label class="input-label">Text</label><input class="input-field" id="brandStat3Text"></div></div>
+                    <div class="branding-grid"><div class="input-group"><label class="input-label" for="brandStat3Label">Title</label><input class="input-field" id="brandStat3Label"></div><div class="input-group"><label class="input-label" for="brandStat3Text">Text</label><input class="input-field" id="brandStat3Text"></div></div>
                   </div>
                   <div class="brand-highlight-card">
                     <label class="checkbox-group"><input type="checkbox" id="brandStat4Enabled"> Highlight 4</label>
-                    <div class="branding-grid"><div class="input-group"><label class="input-label">Title</label><input class="input-field" id="brandStat4Label"></div><div class="input-group"><label class="input-label">Text</label><input class="input-field" id="brandStat4Text"></div></div>
+                    <div class="branding-grid"><div class="input-group"><label class="input-label" for="brandStat4Label">Title</label><input class="input-field" id="brandStat4Label"></div><div class="input-group"><label class="input-label" for="brandStat4Text">Text</label><input class="input-field" id="brandStat4Text"></div></div>
                   </div>
                 </div>
               </div>
@@ -283,7 +281,7 @@
                 <p class="muted-note">Matches what will be applied after saving.</p>
               </div>
               <div class="branding-preview-tools">
-                <select class="input-field branding-preview-position" id="brandingPreviewPosition" onchange="setBrandingPreviewPosition(this.value)">
+                <select class="input-field branding-preview-position" id="brandingPreviewPosition" aria-label="Preview position" onchange="setBrandingPreviewPosition(this.value)">
                   <option value="side">Side preview</option>
                   <option value="below">Below editor</option>
                 </select>
@@ -326,16 +324,14 @@
                   <div class="branding-preview-button">Sign in</div>
                   <div class="branding-preview-footer">
                     <span id="previewFooterPolicy"></span>
-                    <a href="#">Examination Policy</a>
-                    <span>&amp;</span>
-                    <a id="previewFooter"></a>
+                    <a id="previewFooter">brightacademy.edu.np</a>
                     <span class="branding-preview-footer-break"></span>
-                    <button type="button">Create ID</button>
+                    <button type="button" disabled>Create ID</button>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
+          </aside>
         </div>
       </div>
     </div>

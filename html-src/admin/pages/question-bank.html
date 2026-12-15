@@ -2,7 +2,7 @@
     <div id="page-questionbank" class="is-hidden">
       <div class="page-header">
         <div>
-          <div class="page-title">Question Bank</div>
+          <h1 class="page-title">Question Bank</h1>
           <p class="muted-note">Open an exam to view and manage its questions.</p>
         </div>
       </div>
@@ -19,7 +19,7 @@
           <section class="question-bank-workspace">
             <div class="question-bank-toolbar">
               <div class="question-bank-context">
-                <button class="btn btn-ghost btn-sm question-folder-back-btn" id="qBackToFoldersBtn" onclick="closeQuestionFolderView()">← Exam folders</button>
+                <button type="button" class="btn btn-ghost btn-sm question-folder-back-btn" id="qBackToFoldersBtn" onclick="closeQuestionFolderView()">← Exam folders</button>
                 <div class="question-bank-heading">
                 <div class="question-bank-selected" id="qSelectedExamTitle">Select an exam folder</div>
                 <span class="badge badge-grey" id="qBankCount">0 questions</span>
@@ -30,13 +30,13 @@
                 <button class="btn btn-primary btn-sm" id="qBankAddBtn" type="button" onclick="openQuestionModal(qFilter)">+ Add question</button>
                 <button class="btn btn-outline btn-sm" id="qBankSectionBtn" type="button" onclick="openQuestionSections()">Manage sections</button>
                 <button class="btn btn-outline btn-sm" id="qPreviewExamBtn" type="button" onclick="openStudentPaperPreview()">Preview as student</button>
-                <button class="btn btn-ghost btn-sm" id="qEditExamBtn" onclick="openEditExam(qFilter)">Edit Exam</button>
-                <button class="btn btn-ghost btn-sm force-logout-btn question-bank-delete" id="qDeleteExamBtn" onclick="deleteExam(qFilter)">Delete Exam</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="qEditExamBtn" onclick="openEditExam(qFilter)">Edit Exam</button>
+                <button type="button" class="btn btn-ghost btn-sm force-logout-btn question-bank-delete" id="qDeleteExamBtn" onclick="deleteExam(qFilter)">Delete Exam</button>
               </div>
             </div>
             <div class="question-folder-gallery" id="questionFolderGallery"></div>
             <div class="question-bank-table-scroll">
-            <table class="data-table question-table-card" id="questionTableCard">
+            <table class="data-table question-table-card" aria-label="Questions in this paper" id="questionTableCard">
               <thead><tr><th scope="col">No.</th><th scope="col">Question</th><th scope="col">Marks</th><th scope="col">Actions</th></tr></thead>
               <tbody id="questionBankRows"></tbody>
             </table>
@@ -45,7 +45,7 @@
           <dialog class="content-table-preview question-sections-dialog" id="questionSectionsDialog" aria-labelledby="questionSectionsTitle">
             <header class="content-table-preview-head">
               <h2 id="questionSectionsTitle">Manage sections</h2>
-              <form method="dialog"><button class="btn btn-outline btn-sm">Close</button></form>
+              <form method="dialog"><button type="submit" class="btn btn-outline btn-sm">Close</button></form>
             </header>
             <div class="content-table-preview-body">
               <form id="questionSectionsForm">

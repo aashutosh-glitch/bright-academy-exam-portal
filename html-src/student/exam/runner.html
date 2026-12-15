@@ -1,5 +1,5 @@
 <!-- ===== EXAM RUNNER ===== -->
-<div id="examModal" class="exam-modal-shell is-hidden">
+<div id="examModal" class="exam-modal-shell is-hidden" role="region" aria-labelledby="examRunnerTitle">
   <div class="exam-modal-inner">
     <div class="exam-topbar">
       <span class="exam-preview-control exam-preview-label">Teacher preview</span>
@@ -15,7 +15,7 @@
         </div>
         <div class="exam-topbar-right">
           <div class="exam-topbar-context">
-            <div class="exam-topbar-title" id="examRunnerTitle">Loading…</div>
+            <h1 class="exam-topbar-title" id="examRunnerTitle">Loading…</h1>
             <span class="badge exam-subject-chip" id="examRunnerSubject">—</span>
           </div>
           <div class="violation-indicator" id="violationIndicator">
@@ -59,9 +59,9 @@
       <div class="exam-footer-status"><span><span id="answeredCount">0</span> of <span id="totalCount">0</span> answered</span><span class="autosave-note">Auto-saved <span id="lastSaved">—</span></span>
         <button class="btn btn-outline btn-sm" id="examThemeToggle" type="button" onclick="toggleStudentThemeMode()">Dark mode</button>
       </div>
-      <div class="exam-nav-btns" aria-label="Exam question navigation">
-        <button class="btn btn-outline" id="prevBtn" data-action="previous">← Previous</button>
-        <button class="btn btn-primary" id="nextBtn" data-action="next">Next →</button>
+      <div class="exam-nav-btns" role="group" aria-label="Exam question navigation">
+        <button type="button" class="btn btn-outline" id="prevBtn" data-action="previous">← Previous</button>
+        <button type="button" class="btn btn-primary" id="nextBtn" data-action="next">Next →</button>
         <button class="btn btn-outline exam-navigator-btn" type="button" data-action="navigator">
           <span>⌖</span> Navigator
         </button>
@@ -70,7 +70,7 @@
           <span class="question-flag-label">Flag</span>
         </button>
       </div>
-      <button class="btn btn-primary btn-lg" onclick="confirmSubmit()">Submit Exam</button>
+      <button type="button" class="btn btn-primary btn-lg" onclick="confirmSubmit()">Submit Exam</button>
     </div>
   </div>
 </div>

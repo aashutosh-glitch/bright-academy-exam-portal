@@ -5,7 +5,7 @@
         <div class="lock-icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         </div>
-        <h2 data-brand="create-title">Create Bright Academy ID</h2>
+        <h1 data-brand="create-title">Create Bright Academy ID</h1>
         <p data-brand="create-subtitle">Register a student account for the examination portal.</p>
       </div>
 
@@ -35,7 +35,7 @@
             <select class="login-input" id="createStudentSection">
               <option value="">Select section</option>
             </select>
-            <input class="login-input is-hidden" id="createSection" autocomplete="off" placeholder="Optional phone number">
+            <input class="login-input is-hidden" id="createSection" aria-labelledby="createSectionLabel" autocomplete="off" placeholder="Optional phone number">
           </div>
         </div>
         <div id="createRollNumberField">
@@ -51,7 +51,7 @@
             <p>Essential cookies keep you signed in.</p>
           </div>
         </div>
-        <button class="google-btn real-login-btn" onclick="createAccount()">Create ID</button>
+        <button type="button" class="google-btn real-login-btn" onclick="createAccount()">Create ID</button>
       </div>
 
       <div class="password-login is-hidden" id="emailVerificationSection">
@@ -63,9 +63,9 @@
         <button class="link-button" type="button" onclick="resendStudentVerification()">Resend code</button>
       </div>
 
-      <div class="login-footer"><a href="#" onclick="showLogin()">Back to sign in</a></div>
+      <div class="login-footer"><button type="button" class="link-button" onclick="showLogin()">Back to sign in</button></div>
     </div>
 
-  </div>
+  </main>
 </div>
 <div class="toast-area"></div>

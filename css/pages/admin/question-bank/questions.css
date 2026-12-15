@@ -52,26 +52,6 @@
   padding:20px;
 }
 
-.question-folder-card {
-  min-height:164px;
-  min-width:0;
-  color:var(--text-primary);
-  font:inherit;
-  text-align:left;
-  gap:10px;
-  border-color:var(--portal-border, var(--border));
-  background:var(--white);
-  box-shadow:none;
-  transition:border-color .15s ease, background-color .15s ease;
-}
-
-.question-folder-card:hover {
-  border-color:var(--red-500);
-  background:var(--grey-50);
-  box-shadow:none;
-  transform:none;
-}
-
 .question-folder-card:focus-visible,
 .question-folder:focus-visible {
   outline:2px solid var(--focus-ring);

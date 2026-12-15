@@ -99,7 +99,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await syncExamsFromApiIfReady();
     await syncAttemptsFromApiIfReady();
     renderStudentPortal();
-    ensureStudentSectionAssigned();
+    await ensureStudentSectionAssigned();
     if (!studentProfileSyncInterval) studentProfileSyncInterval = setInterval(syncStudentProfileFromApi, 30000);
   } catch(e) {
     console.error('Student portal failed to load:', e);

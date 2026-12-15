@@ -1,8 +1,8 @@
     <!-- ===== DASHBOARD ===== -->
     <div id="page-dashboard">
       <div class="page-header">
-        <div class="page-title">Overview</div>
-        <button class="btn btn-primary btn-sm" onclick="showPage('exams',document.querySelectorAll('.nav-item')[1]);openExamModal()">+ New Paper</button>
+        <h1 class="page-title">Overview</h1>
+        <button type="button" class="btn btn-primary btn-sm" onclick="showPage('exams',document.querySelectorAll('.nav-item')[1]);openExamModal()">+ New Paper</button>
       </div>
       <div class="page-body">
         <div class="stats-grid">
@@ -19,8 +19,8 @@
           </table></div>
         </section>
         <div class="card">
-          <div class="card-section-head"><div class="section-title">Recent papers</div><button class="btn btn-outline btn-sm" onclick="showPage('exams',document.querySelectorAll('.nav-item')[1])">View all</button></div>
-          <div class="exam-table-scroll"><table class="data-table">
+          <div class="card-section-head"><div class="section-title">Recent papers</div><button type="button" class="btn btn-outline btn-sm" onclick="showPage('exams',document.querySelectorAll('.nav-item')[1])">View all</button></div>
+          <div class="exam-table-scroll"><table class="data-table" aria-label="Recent papers">
             <thead><tr><th>Paper</th><th>Status</th><th>Questions</th><th>Actions</th></tr></thead>
             <tbody id="dashExamRows"><tr><td colspan="4" class="table-empty">Loading exams…</td></tr></tbody>
           </table></div>

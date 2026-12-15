@@ -134,6 +134,8 @@ a:hover {
 a:focus-visible,
 button:focus-visible,
 [role="button"]:focus-visible,
+[tabindex="0"]:focus-visible,
+summary:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {

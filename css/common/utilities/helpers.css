@@ -4,6 +4,27 @@
   display: none;
 }
 
+.sr-only,
+.skip-link:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link:focus {
+  position: fixed;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  z-index: 900;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--white);
+  color: var(--text-primary);
+}
+
 .card-spaced {
   margin-bottom: 20px;
 }

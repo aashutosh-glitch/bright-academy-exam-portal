@@ -8,8 +8,8 @@ Root/frontend:
 
 - `.gitignore`
 - `README.md`
-- `GITHUB_DEPLOY_CHECKLIST.md`
-- `CLEAN_GITHUB_FILES.md`
+- `docs/deployment/GITHUB_DEPLOY_CHECKLIST.md`
+- `docs/deployment/CLEAN_GITHUB_FILES.md`
 - `.github/workflows/backend-checks.yml`
 - `index.html`
 - `admin.html`

@@ -58,7 +58,7 @@
   border-radius:var(--radius-md);
   padding:10px;
   cursor:pointer;
-  transition:all .15s ease;
+  transition:border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
 }
 
 .question-folder:hover {
@@ -173,21 +173,23 @@
 .question-folder-card {
   display:flex;
   flex-direction:column;
-  gap:12px;
-  min-height:190px;
+  gap:10px;
+  min-height:164px;
+  min-width:0;
   padding:16px;
-  border:1px solid var(--border);
+  border:1px solid var(--portal-border, var(--border));
   border-radius:var(--radius-lg);
-  background:linear-gradient(180deg,var(--white) 0%,var(--grey-50) 100%);
-  box-shadow:var(--shadow-sm);
+  background:var(--white);
+  color:var(--text-primary);
+  font:inherit;
+  text-align:left;
   cursor:pointer;
-  transition:border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+  transition:border-color .15s ease, background-color .15s ease;
 }
 
 .question-folder-card:hover {
-  border-color:var(--red-200);
-  box-shadow:var(--shadow-md);
-  transform:translateY(-1px);
+  border-color:var(--red-500);
+  background:var(--grey-50);
 }
 
 .question-folder-card-head {
@@ -238,7 +240,7 @@
 }
 
 .question-folder-back-btn {
-  border-color:var(--red-200);
+  border-color:var(--red-100);
   color:var(--red-700);
   font-weight:700;
   background:var(--white);

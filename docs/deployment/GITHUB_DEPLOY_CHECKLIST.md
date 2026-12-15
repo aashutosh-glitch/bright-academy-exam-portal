@@ -41,7 +41,7 @@ Repository:
 - `.gitignore`
 - `.github/workflows/backend-checks.yml`
 - `README.md`
-- `GITHUB_DEPLOY_CHECKLIST.md`
+- `docs/deployment/GITHUB_DEPLOY_CHECKLIST.md`
 
 ## Files Not To Commit
 

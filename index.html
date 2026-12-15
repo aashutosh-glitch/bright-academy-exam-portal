@@ -10,25 +10,25 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lato:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lato:wght@400;500;600;700;800&family=Merriweather:wght@400;700&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap"></noscript>
-<link rel="stylesheet" href="css/common/foundation/tokens.css?v=f54601fdd44c">
+<link rel="stylesheet" href="css/common/foundation/tokens.css?v=70de6d2bfd60">
 <link rel="stylesheet" href="css/common/components/badges.css?v=5d3beacb9530">
 <link rel="stylesheet" href="css/common/components/buttons.css?v=085604e1176d">
 <link rel="stylesheet" href="css/common/components/cards.css?v=5402a18814c4">
 <link rel="stylesheet" href="css/common/components/forms.css?v=86d735e09702">
 <link rel="stylesheet" href="css/common/components/tables.css?v=8f34bcde1634">
 <link rel="stylesheet" href="css/common/components/toasts.css?v=54dce00766ae">
-<link rel="stylesheet" href="css/common/layout/app-shell.css?v=64d731dea025">
+<link rel="stylesheet" href="css/common/layout/app-shell.css?v=035fe8731aee">
 <link rel="stylesheet" href="css/common/components/modals.css?v=79d8fc94b582">
 <link rel="stylesheet" href="css/common/components/progress.css?v=1a3be59aefdf">
 <link rel="stylesheet" href="css/common/utilities/divider.css?v=4201ecf8a7e4">
 <link rel="stylesheet" href="css/common/components/profile.css?v=c2b37ae7bfb7">
 <link rel="stylesheet" href="css/common/components/empty-state.css?v=e8bdb7fd0b19">
 <link rel="stylesheet" href="css/common/components/checkbox.css?v=349b0e742ef5">
-<link rel="stylesheet" href="css/common/utilities/helpers.css?v=e19b3826f54d">
+<link rel="stylesheet" href="css/common/utilities/helpers.css?v=28c8b0b73b6d">
 <link rel="stylesheet" href="css/common/components/matrix.css?v=707cb1d1e9fd">
 <link rel="stylesheet" href="css/pages/login/hero.css?v=7b3c8800e3f9">
-<link rel="stylesheet" href="css/pages/login/card.css?v=afb370649280">
-<link rel="stylesheet" href="css/pages/login/responsive.css?v=51625b4f2334">
+<link rel="stylesheet" href="css/pages/login/card.css?v=09b5847f8754">
+<link rel="stylesheet" href="css/pages/login/responsive.css?v=3f4c7e11419e">
 <link rel="stylesheet" href="css/pages/login/visibility.css?v=a8ce553c6e27">
 </head>
 <body>
@@ -40,7 +40,7 @@
     </div>
     <div class="hero-block">
       <div class="hero-eyebrow" data-brand="login-eyebrow" data-brand-block="eyebrow">Secure · Proctored · Verifiable</div>
-      <h1 class="hero-title" data-brand="login-title" data-brand-block="title">Excellence in<br>academic evaluation.</h1>
+      <p class="hero-title" data-brand="login-title" data-brand-block="title">Excellence in<br>academic evaluation.</p>
       <p class="hero-sub" data-brand="login-subtitle" data-brand-block="subtitle">Bright Academy's secure examination platform. Server-authoritative timing, cryptographic submission integrity, and real-time proctoring — built for high-stakes assessments.</p>
     </div>
     <div class="stat-strip" data-brand-stats data-brand-block="stats">
@@ -51,7 +51,7 @@
   </div>
 
   <!-- Right panel -->
-  <div class="login-right" role="main">
+  <main class="login-right">
     <!-- Login card -->
     <div class="login-card" id="loginCard">
       <div class="login-card-header">
@@ -59,16 +59,16 @@
         <div class="lock-icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </div>
-        <h2 data-brand="sign-in-title">Sign in to your portal</h2>
+        <h1 data-brand="sign-in-title">Sign in to your portal</h1>
         <p data-brand="sign-in-subtitle">Use your Gmail account to continue.</p>
       </div>
 
       <div class="role-selector" id="createRoleSelector">
-        <button class="role-btn active" data-role="student" onclick="selectRole('student', this)">
+        <button type="button" class="role-btn active" data-role="student" onclick="selectRole('student', this)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
           Student
         </button>
-        <button class="role-btn" data-role="admin" onclick="selectRole('admin', this)">
+        <button type="button" class="role-btn" data-role="admin" onclick="selectRole('admin', this)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           Teacher / Admin
         </button>
@@ -92,16 +92,16 @@
           <label class="login-label" for="loginMfaCode">Authenticator code</label>
           <input class="login-input" id="loginMfaCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code">
         </div>
-        <button class="google-btn real-login-btn" onclick="loginWithPassword()">Sign in</button>
+        <button type="button" class="google-btn real-login-btn" onclick="loginWithPassword()">Sign in</button>
       </div>
 
       <div class="login-footer">
         <span>By signing in you agree to the</span>
         <a href="examination-policy.html">Examination Policy</a>
-        <span>&</span>
-        <a href="https://brightacademy.edu.np" target="_blank" data-brand="footer-link">brightacademy.edu.np</a>
+        <span>&amp;</span>
+        <a href="https://brightacademy.edu.np" target="_blank" rel="noopener" data-brand="footer-link">brightacademy.edu.np</a>
         <span class="footer-break"></span>
-        <button class="link-button" onclick="showCreateAccount()">Create ID</button>
+        <button type="button" class="link-button" onclick="showCreateAccount()">Create ID</button>
       </div>
     </div>
 
@@ -112,7 +112,7 @@
         <div class="lock-icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         </div>
-        <h2 data-brand="create-title">Create Bright Academy ID</h2>
+        <h1 data-brand="create-title">Create Bright Academy ID</h1>
         <p data-brand="create-subtitle">Register a student account for the examination portal.</p>
       </div>
 
@@ -142,7 +142,7 @@
             <select class="login-input" id="createStudentSection">
               <option value="">Select section</option>
             </select>
-            <input class="login-input is-hidden" id="createSection" autocomplete="off" placeholder="Optional phone number">
+            <input class="login-input is-hidden" id="createSection" aria-labelledby="createSectionLabel" autocomplete="off" placeholder="Optional phone number">
           </div>
         </div>
         <div id="createRollNumberField">
@@ -158,7 +158,7 @@
             <p>Essential cookies keep you signed in.</p>
           </div>
         </div>
-        <button class="google-btn real-login-btn" onclick="createAccount()">Create ID</button>
+        <button type="button" class="google-btn real-login-btn" onclick="createAccount()">Create ID</button>
       </div>
 
       <div class="password-login is-hidden" id="emailVerificationSection">
@@ -170,10 +170,10 @@
         <button class="link-button" type="button" onclick="resendStudentVerification()">Resend code</button>
       </div>
 
-      <div class="login-footer"><a href="#" onclick="showLogin()">Back to sign in</a></div>
+      <div class="login-footer"><button type="button" class="link-button" onclick="showLogin()">Back to sign in</button></div>
     </div>
 
-  </div>
+  </main>
 </div>
 <div class="toast-area"></div>
 <script defer src="js/shared/browser-storage.js?v=20261212-exam-runtime"></script>
@@ -187,7 +187,7 @@
 <script defer src="js/login/state.js?v=20261213-security-fixes"></script>
 <script defer src="js/login/auth.js?v=20261211-registration-only-agreement"></script>
 <script defer src="js/login/create-account.js?v=20261213-security-fixes"></script>
-<script defer src="js/shared/ui.js?v=20261207-shared-toast"></script>
+<script defer src="js/shared/ui.js?v=20261214-dialog-focus"></script>
 <script defer src="js/login/ui.js?v=20261207-shared-toast"></script>
 <script defer src="js/login/auto-redirect.js?v=20261212-exam-runtime"></script>
 <script defer src="js/password-visibility.js?v=20261125-1"></script>

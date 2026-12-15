@@ -41,6 +41,19 @@ test('production startup rejects the shipped credential placeholders without log
   }
 });
 
+test('the local API configuration allows both default static server hostnames', () => {
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e',
+    "const { env } = await import('./src/config/env.js'); console.log(JSON.stringify(env.frontendOrigins));"], {
+    cwd: new URL('../', import.meta.url), encoding: 'utf8',
+    env: { NODE_ENV: 'development', SESSION_SECRET: process.env.SESSION_SECRET, DATABASE_URL: process.env.DATABASE_URL }
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const origins = JSON.parse(result.stdout);
+  for (const origin of ['http://127.0.0.1:3000', 'http://localhost:3000', 'http://127.0.0.1:8790']) {
+    assert.ok(origins.includes(origin));
+  }
+});
+
 // Prisma delegates expose query methods through a proxy.
 function mockQuery(t, delegate, key, implementation) {
   const original = delegate[key];

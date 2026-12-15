@@ -25,8 +25,8 @@ let questionBankSelectionResetTimer = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
   removeBrowserStorage('sessionStorage', 'ba_shared_data');
-  const auth = await window.BrightAPI.me();
-  session = auth.user;
+  const auth = await window.BrightAPI.me().catch(() => null);
+  session = auth?.user || null;
   if (!session || session.role !== 'admin') { window.location.href = 'index.html?v=20260627'; return; }
   document.getElementById('brandingNav').disabled = session.roleRaw !== 'SUPER_ADMIN';
 
@@ -116,28 +116,24 @@ function bindEnterAdvance(fromId, toId, opts={}) {
 
 async function runAdminActionOnce(key, action, options={}) {
   if (adminActionLocks.has(key)) return null;
+  const buttons = new Set(options.buttonSelector ? document.querySelectorAll(options.buttonSelector) : []);
+  if (document.activeElement?.tagName === 'BUTTON') buttons.add(document.activeElement);
+  const locked = new Map();
   adminActionLocks.add(key);
-  const buttons = [
-    ...(options.buttonSelector ? Array.from(document.querySelectorAll(options.buttonSelector)) : []),
-    ...(document.activeElement?.tagName === 'BUTTON' ? [document.activeElement] : [])
-  ].filter(Boolean);
-  const uniqueButtons = [...new Set(buttons)];
-  uniqueButtons.forEach(button => {
-    button.dataset.originalText = button.dataset.originalText || button.textContent;
-    button.disabled = true;
-    if (options.busyText) button.textContent = options.busyText;
-  });
   try {
+    for (const button of buttons) {
+      if (button.disabled) continue;
+      locked.set(button, options.busyText ? [...button.childNodes] : null);
+      button.disabled = true;
+      if (options.busyText) button.textContent = options.busyText;
+    }
     return await action();
   } finally {
     adminActionLocks.delete(key);
-    uniqueButtons.forEach(button => {
+    for (const [button, content] of locked) {
       button.disabled = false;
-      if (button.dataset.originalText) {
-        button.textContent = button.dataset.originalText;
-        delete button.dataset.originalText;
-      }
-    });
+      if (content) button.replaceChildren(...content);
+    }
   }
 }
 

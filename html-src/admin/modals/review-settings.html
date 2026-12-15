@@ -1,12 +1,12 @@
 <!-- ===== REVIEW CONTROL MODAL ===== -->
-<div class="modal-backdrop is-hidden" id="reviewControlModal">
+<div class="modal-backdrop is-hidden" id="reviewControlModal" role="dialog" aria-labelledby="reviewControlTitle">
   <div class="modal">
     <div class="modal-header">
       <div>
-        <h2>Review Settings</h2>
+        <h2 id="reviewControlTitle">Review Settings</h2>
         <p class="modal-subtitle" id="reviewControlExamName">—</p>
       </div>
-      <button class="modal-close" onclick="closeModal('reviewControlModal')">
+      <button type="button" class="modal-close" aria-label="Close dialog" onclick="closeModal('reviewControlModal')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
@@ -32,7 +32,7 @@
       </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-primary" onclick="saveReviewSettings()">Done</button>
+      <button type="button" class="btn btn-primary" onclick="saveReviewSettings()">Done</button>
     </div>
   </div>
 </div>

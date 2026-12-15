@@ -7,63 +7,64 @@
 <link rel="icon" type="image/png" href="logo.png?v=20261125-logo-optimization-1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/common/foundation/tokens.css?v=f54601fdd44c">
+<link rel="stylesheet" href="css/common/foundation/tokens.css?v=70de6d2bfd60">
 <link rel="stylesheet" href="css/common/components/badges.css?v=5d3beacb9530">
 <link rel="stylesheet" href="css/common/components/buttons.css?v=085604e1176d">
 <link rel="stylesheet" href="css/common/components/cards.css?v=5402a18814c4">
 <link rel="stylesheet" href="css/common/components/forms.css?v=86d735e09702">
 <link rel="stylesheet" href="css/common/components/tables.css?v=8f34bcde1634">
 <link rel="stylesheet" href="css/common/components/toasts.css?v=54dce00766ae">
-<link rel="stylesheet" href="css/common/layout/app-shell.css?v=64d731dea025">
+<link rel="stylesheet" href="css/common/layout/app-shell.css?v=035fe8731aee">
 <link rel="stylesheet" href="css/common/components/modals.css?v=79d8fc94b582">
 <link rel="stylesheet" href="css/common/components/progress.css?v=1a3be59aefdf">
 <link rel="stylesheet" href="css/common/utilities/divider.css?v=4201ecf8a7e4">
 <link rel="stylesheet" href="css/common/components/profile.css?v=c2b37ae7bfb7">
 <link rel="stylesheet" href="css/common/components/empty-state.css?v=e8bdb7fd0b19">
 <link rel="stylesheet" href="css/common/components/checkbox.css?v=349b0e742ef5">
-<link rel="stylesheet" href="css/common/utilities/helpers.css?v=e19b3826f54d">
+<link rel="stylesheet" href="css/common/utilities/helpers.css?v=28c8b0b73b6d">
 <link rel="stylesheet" href="css/common/components/matrix.css?v=707cb1d1e9fd">
 <link rel="stylesheet" href="css/common/components/review-video.css?v=13f89b6be05e">
 <link rel="stylesheet" href="css/pages/student/exam-topbar.css?v=a25bafed77fa">
 <link rel="stylesheet" href="css/pages/student/exam-workspace.css?v=b96f4c4fb7b7">
 <link rel="stylesheet" href="css/pages/student/exam-navigation.css?v=789770485bdd">
-<link rel="stylesheet" href="css/pages/student/exam-questions.css?v=eb51edfafa32">
+<link rel="stylesheet" href="css/pages/student/exam-questions.css?v=c7f4b41b1fb0">
 <link rel="stylesheet" href="css/pages/student/exam-entry.css?v=7056bef5d737">
 <link rel="stylesheet" href="css/pages/student/submission.css?v=3cfffd74cfdc">
 <link rel="stylesheet" href="css/pages/student/access-groups.css?v=7742778ffa42">
 <link rel="stylesheet" href="css/pages/student/exam-cards.css?v=d5b41f326404">
-<link rel="stylesheet" href="css/pages/student/review.css?v=81acb1a2cc54">
+<link rel="stylesheet" href="css/pages/student/review.css?v=dba414f5da23">
 <link rel="stylesheet" href="css/pages/student/generated-states.css?v=4aa7ee4a0244">
-<link rel="stylesheet" href="css/pages/student/portal.css?v=50fe9f97c7c4">
+<link rel="stylesheet" href="css/pages/student/portal.css?v=f0ff66033ac9">
 <link rel="stylesheet" href="css/pages/student/responsive.css?v=53a9eb53fb45">
 </head>
 <body class="student-portal-page">
 
 <div class="app-shell is-hidden" id="appShell">
+  <a class="skip-link" href="#portal-main">Skip to content</a>
   <aside class="sidebar">
-    <div class="sidebar-brand" role="button" tabindex="0" onclick="goDashboard()" onkeydown="if(event.key==='Enter')goDashboard()"><img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" alt="Bright Academy"></div>
-    <nav class="sidebar-nav">
+    <div class="sidebar-brand" role="button" tabindex="0" onclick="goDashboard()" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); goDashboard(); }"><img data-brand-logo src="logo.png?v=20261125-logo-optimization-1" width="322" height="97" alt="Bright Academy"></div>
+    <nav class="sidebar-nav" aria-label="Portal navigation">
       <div class="sidebar-section-label">Overview</div>
-      <button class="nav-item active" onclick="showPage('dashboard',this)">
+      <button type="button" class="nav-item active" onclick="showPage('dashboard',this)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> Dashboard
       </button>
       <div class="sidebar-section-label">Examinations</div>
-      <button class="nav-item" onclick="showPage('upcoming',this)">
+      <button type="button" class="nav-item" onclick="showPage('upcoming',this)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg> Upcoming Exams
       </button>
-      <button class="nav-item" onclick="showPage('results',this)">
+      <button type="button" class="nav-item" onclick="showPage('results',this)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> My Results
       </button>
       <div class="sidebar-section-label">Account</div>
-      <button class="nav-item" id="studentThemeToggle" onclick="toggleStudentThemeMode()">
+      <button type="button" class="nav-item" id="studentThemeToggle" onclick="toggleStudentThemeMode()">
         <svg id="studentThemeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 7.5A9 9 0 1 1 12 3z"/></svg>
         <span id="studentThemeLabel">Dark Mode</span>
       </button>
-      <button class="nav-item" onclick="logout()">
+      <button type="button" class="nav-item" onclick="logout()">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> Sign Out
       </button>
     </nav>
-    <div class="sidebar-user" role="button" tabindex="0" onclick="openProfileModal()" onkeydown="if(event.key==='Enter')openProfileModal()">
+    <div class="sidebar-user" role="button" tabindex="0" onclick="openProfileModal()" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openProfileModal(); }">
       <div class="user-avatar" id="sidebarAvatar">PT</div>
       <div class="user-info">
         <div class="user-name" id="sidebarName">Student</div>
@@ -72,11 +73,11 @@
     </div>
   </aside>
 
-  <main class="main-content">
+  <main class="main-content" id="portal-main" tabindex="-1">
     <!-- DASHBOARD -->
     <div id="page-dashboard">
       <div class="page-header">
-        <div><div class="page-title">Dashboard</div><p class="muted-note" id="welcomeLine">Welcome back</p></div>
+        <div><h1 class="page-title">Dashboard</h1><p class="muted-note" id="welcomeLine">Welcome back</p></div>
       </div>
       <div class="page-body">
         <div class="stats-grid">
@@ -87,7 +88,7 @@
         </div>
         <div class="join-group-card">
           <div>
-            <div class="section-title">My Exam Folders</div>
+            <h2 class="section-title">My Exam Folders</h2>
             <p class="muted-note">Enter the folder code shared by your teacher.</p>
           </div>
           <form class="join-group-form" onsubmit="event.preventDefault(); joinExamGroup()">
@@ -99,7 +100,7 @@
         </div>
         <div class="card card-spaced">
           <div class="card-section-head-row">
-            <div class="section-title">Your exams</div>
+            <h2 class="section-title">Your exams</h2>
           </div>
           <div id="dashExamList" class="dashboard-exam-list"></div>
         </div>
@@ -123,10 +124,10 @@
 
     <!-- RESULTS -->
     <div id="page-results" class="is-hidden">
-      <div class="page-header"><div class="page-title">My Results</div></div>
+      <div class="page-header"><h1 class="page-title">My Results</h1></div>
       <div class="page-body">
         <div class="card">
-          <table class="data-table">
+          <table class="data-table" aria-label="Exam results">
             <thead><tr><th>Exam</th><th>Subject</th><th>Date</th><th>Score</th><th>Grade</th><th>Actions</th></tr></thead>
             <tbody id="resultsTableBody"></tbody>
           </table>
@@ -138,7 +139,7 @@
 </div>
 
 <!-- ===== EXAM RUNNER ===== -->
-<div id="examModal" class="exam-modal-shell is-hidden">
+<div id="examModal" class="exam-modal-shell is-hidden" role="region" aria-labelledby="examRunnerTitle">
   <div class="exam-modal-inner">
     <div class="exam-topbar">
       <span class="exam-preview-control exam-preview-label">Teacher preview</span>
@@ -154,7 +155,7 @@
         </div>
         <div class="exam-topbar-right">
           <div class="exam-topbar-context">
-            <div class="exam-topbar-title" id="examRunnerTitle">Loading…</div>
+            <h1 class="exam-topbar-title" id="examRunnerTitle">Loading…</h1>
             <span class="badge exam-subject-chip" id="examRunnerSubject">—</span>
           </div>
           <div class="violation-indicator" id="violationIndicator">
@@ -198,9 +199,9 @@
       <div class="exam-footer-status"><span><span id="answeredCount">0</span> of <span id="totalCount">0</span> answered</span><span class="autosave-note">Auto-saved <span id="lastSaved">—</span></span>
         <button class="btn btn-outline btn-sm" id="examThemeToggle" type="button" onclick="toggleStudentThemeMode()">Dark mode</button>
       </div>
-      <div class="exam-nav-btns" aria-label="Exam question navigation">
-        <button class="btn btn-outline" id="prevBtn" data-action="previous">← Previous</button>
-        <button class="btn btn-primary" id="nextBtn" data-action="next">Next →</button>
+      <div class="exam-nav-btns" role="group" aria-label="Exam question navigation">
+        <button type="button" class="btn btn-outline" id="prevBtn" data-action="previous">← Previous</button>
+        <button type="button" class="btn btn-primary" id="nextBtn" data-action="next">Next →</button>
         <button class="btn btn-outline exam-navigator-btn" type="button" data-action="navigator">
           <span>⌖</span> Navigator
         </button>
@@ -209,46 +210,46 @@
           <span class="question-flag-label">Flag</span>
         </button>
       </div>
-      <button class="btn btn-primary btn-lg" onclick="confirmSubmit()">Submit Exam</button>
+      <button type="button" class="btn btn-primary btn-lg" onclick="confirmSubmit()">Submit Exam</button>
     </div>
   </div>
 </div>
 
 <!-- Question navigator -->
-<div class="modal-backdrop is-hidden" id="questionNavigatorModal">
+<div class="modal-backdrop is-hidden" id="questionNavigatorModal" role="dialog" aria-labelledby="questionNavigatorTitle">
   <div class="modal modal-wide question-navigator-modal">
     <div class="modal-header">
       <div>
-        <h2>Navigator</h2>
+        <h2 id="questionNavigatorTitle">Navigator</h2>
         <p class="modal-subtitle">Click a question to go directly to it.</p>
       </div>
-      <button class="modal-close" aria-label="Close question navigator" onclick="closeQuestionNavigator()">
+      <button type="button" class="modal-close" aria-label="Close question navigator" onclick="closeQuestionNavigator()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="modal-body">
-      <div class="question-nav-legend" aria-label="Question status legend">
+      <div class="question-nav-legend" role="group" aria-label="Question status legend">
         <span><i class="question-nav-swatch current"></i>Current</span>
         <span><i class="question-nav-swatch complete"></i>Answered</span>
         <span><i class="question-nav-swatch unanswered"></i>Unanswered</span>
         <span><i class="question-nav-swatch flagged">⚑</i>Flagged</span>
       </div>
-      <div class="question-navigator-grid" id="questionNavigatorRows" aria-label="Questions"></div>
+      <div class="question-navigator-grid" id="questionNavigatorRows" role="group" aria-label="Questions"></div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeQuestionNavigator()">Close</button>
+      <button type="button" class="btn btn-outline" onclick="closeQuestionNavigator()">Close</button>
     </div>
   </div>
 </div>
 
 <!-- Submit confirm -->
-<div class="modal-backdrop is-hidden" id="submitModal">
+<div class="modal-backdrop is-hidden" id="submitModal" role="dialog" aria-labelledby="submitExamTitle">
   <div class="modal">
-    <div class="modal-header"><div><h2>Submit your exam?</h2><p class="modal-subtitle">This is permanent and cannot be undone. Your answers will be locked and graded.</p></div></div>
+    <div class="modal-header"><div><h2 id="submitExamTitle">Submit your exam?</h2><p class="modal-subtitle">This is permanent and cannot be undone. Your answers will be locked and graded.</p></div></div>
     <div class="modal-body"><div class="submit-check-row" id="submitSummary"></div></div>
     <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeSubmitModal()">Cancel</button>
-      <button class="btn btn-primary" id="confirmSubmission" onclick="finalSubmit()">Confirm &amp; Submit</button>
+      <button type="button" class="btn btn-outline" data-dialog-cancel onclick="closeSubmitModal()">Cancel</button>
+      <button type="button" class="btn btn-primary" id="confirmSubmission" onclick="finalSubmit()">Confirm &amp; Submit</button>
     </div>
   </div>
 </div>
@@ -278,47 +279,47 @@
 </div>
 
 <!-- Submitted success -->
-<div class="modal-backdrop is-hidden" id="submittedModal">
+<div class="modal-backdrop is-hidden" id="submittedModal" role="dialog" aria-labelledby="submittedTitle">
   <div class="modal text-center">
     <div class="modal-body submitted-modal-body">
       <div class="success-icon">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
       </div>
-      <h2 class="submission-title">Exam submitted!</h2>
+      <h2 class="submission-title" id="submittedTitle">Exam submitted!</h2>
       <div class="submission-score" id="submissionScore">—</div>
       <p class="submission-copy">Your answers have been graded and cryptographically sealed.</p>
       <div class="hash-block">
         <div class="hash-label">SHA-256 integrity hash</div>
         <code id="submissionHash" class="hash-code"></code>
       </div>
-      <button class="btn btn-primary btn-lg mt-lg" onclick="closeExam()">Return to portal</button>
-      <button class="btn btn-outline btn-lg mt-sm is-hidden" id="submittedReviewBtn" onclick="openSubmittedReview()">Review answers</button>
+      <button type="button" class="btn btn-primary btn-lg mt-lg" onclick="closeExam()">Return to portal</button>
+      <button type="button" class="btn btn-outline btn-lg mt-sm is-hidden" id="submittedReviewBtn" onclick="openSubmittedReview()">Review answers</button>
     </div>
   </div>
 </div>
 
 <!-- Profile -->
-<div class="modal-backdrop is-hidden" id="profileModal">
+<div class="modal-backdrop is-hidden" id="profileModal" role="dialog" aria-labelledby="studentProfileTitle">
   <div class="modal">
     <div class="modal-header">
-      <div><h2>Student Profile</h2><p class="modal-subtitle">Your account and exam summary.</p></div>
-      <button class="modal-close" aria-label="Close student profile" onclick="closeModal('profileModal')">
+      <div><h2 id="studentProfileTitle">Student Profile</h2><p class="modal-subtitle">Your account and exam summary.</p></div>
+      <button type="button" class="modal-close" aria-label="Close student profile" onclick="closeModal('profileModal')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="modal-body profile-modal-body" id="profileBody"></div>
     <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModal('profileModal')">Cancel</button>
-      <button class="btn btn-primary" onclick="saveStudentProfile()">Save Changes</button>
+      <button type="button" class="btn btn-outline" onclick="closeModal('profileModal')">Cancel</button>
+      <button type="button" class="btn btn-primary" onclick="saveStudentProfile()">Save Changes</button>
     </div>
   </div>
 </div>
 
 <!-- ===== REVIEW SHELL ===== -->
-<div id="reviewShell" class="review-shell is-hidden">
+<div id="reviewShell" class="review-shell is-hidden" role="region" aria-labelledby="reviewExamTitle">
   <div class="review-topbar">
     <h2 id="reviewExamTitle">Exam Review</h2>
-    <button class="btn btn-outline review-back-btn" onclick="closeReview()">← Back to portal</button>
+    <button type="button" class="btn btn-outline review-back-btn" onclick="closeReview()">← Back to portal</button>
   </div>
   <div class="review-score-banner">
     <div>
@@ -359,9 +360,9 @@
 <script defer src="js/api/attempt-normalizers.js?v=20261203-summary"></script>
 <script defer src="js/api/client.js?v=20261213-security-fixes"></script>
 <script defer src="js/shared/portal-format.js?v=20261213-security-fixes"></script>
-<script defer src="js/shared/ui.js?v=20261207-shared-toast"></script>
-<script defer src="js/student/core.js?v=20261214-responsive"></script>
-<script defer src="js/student/profile.js?v=20261213-security-fixes"></script>
+<script defer src="js/shared/ui.js?v=20261214-dialog-focus"></script>
+<script defer src="js/student/core.js?v=20261214-profile-refresh"></script>
+<script defer src="js/student/profile.js?v=20261214-profile-refresh"></script>
 <script defer src="js/student/data.js?v=20261211-folder-access"></script>
 <script defer src="js/student/results.js?v=20261203-performance"></script>
 <script defer src="js/student/dashboard.js?v=20261211-folder-access"></script>
@@ -371,9 +372,9 @@
 <script defer src="js/student/exam/runner.js?v=20261212-exam-reliability"></script>
 <script defer src="js/student/exam/events.js?v=20261212-exam-runtime"></script>
 <script defer src="js/student/exam/persistence.js?v=20261212-production-hardening"></script>
-<script defer src="js/student/proctor.js?v=20261212-production-hardening"></script>
+<script defer src="js/student/proctor.js?v=20261214-proctor-timers"></script>
 <script defer src="js/student/grading.js?v=20261211-matrix-marks"></script>
-<script defer src="js/student/exam/submission.js?v=20261212-production-hardening"></script>
+<script defer src="js/student/exam/submission.js?v=20261214-submission-dialog"></script>
 <script defer src="js/student/review.js?v=20261213-security-fixes"></script>
 <script defer src="js/student/ui.js?v=20261207-shared-toast"></script>
 </body>

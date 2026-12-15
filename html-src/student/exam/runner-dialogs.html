@@ -1,38 +1,38 @@
 <!-- Question navigator -->
-<div class="modal-backdrop is-hidden" id="questionNavigatorModal">
+<div class="modal-backdrop is-hidden" id="questionNavigatorModal" role="dialog" aria-labelledby="questionNavigatorTitle">
   <div class="modal modal-wide question-navigator-modal">
     <div class="modal-header">
       <div>
-        <h2>Navigator</h2>
+        <h2 id="questionNavigatorTitle">Navigator</h2>
         <p class="modal-subtitle">Click a question to go directly to it.</p>
       </div>
-      <button class="modal-close" aria-label="Close question navigator" onclick="closeQuestionNavigator()">
+      <button type="button" class="modal-close" aria-label="Close question navigator" onclick="closeQuestionNavigator()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="modal-body">
-      <div class="question-nav-legend" aria-label="Question status legend">
+      <div class="question-nav-legend" role="group" aria-label="Question status legend">
         <span><i class="question-nav-swatch current"></i>Current</span>
         <span><i class="question-nav-swatch complete"></i>Answered</span>
         <span><i class="question-nav-swatch unanswered"></i>Unanswered</span>
         <span><i class="question-nav-swatch flagged">⚑</i>Flagged</span>
       </div>
-      <div class="question-navigator-grid" id="questionNavigatorRows" aria-label="Questions"></div>
+      <div class="question-navigator-grid" id="questionNavigatorRows" role="group" aria-label="Questions"></div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeQuestionNavigator()">Close</button>
+      <button type="button" class="btn btn-outline" onclick="closeQuestionNavigator()">Close</button>
     </div>
   </div>
 </div>
 
 <!-- Submit confirm -->
-<div class="modal-backdrop is-hidden" id="submitModal">
+<div class="modal-backdrop is-hidden" id="submitModal" role="dialog" aria-labelledby="submitExamTitle">
   <div class="modal">
-    <div class="modal-header"><div><h2>Submit your exam?</h2><p class="modal-subtitle">This is permanent and cannot be undone. Your answers will be locked and graded.</p></div></div>
+    <div class="modal-header"><div><h2 id="submitExamTitle">Submit your exam?</h2><p class="modal-subtitle">This is permanent and cannot be undone. Your answers will be locked and graded.</p></div></div>
     <div class="modal-body"><div class="submit-check-row" id="submitSummary"></div></div>
     <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeSubmitModal()">Cancel</button>
-      <button class="btn btn-primary" id="confirmSubmission" onclick="finalSubmit()">Confirm &amp; Submit</button>
+      <button type="button" class="btn btn-outline" data-dialog-cancel onclick="closeSubmitModal()">Cancel</button>
+      <button type="button" class="btn btn-primary" id="confirmSubmission" onclick="finalSubmit()">Confirm &amp; Submit</button>
     </div>
   </div>
 </div>

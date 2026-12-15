@@ -3,13 +3,13 @@ import { signIn, testState } from './support.js';
 
 const apiBaseURL = process.env.E2E_API_BASE_URL || 'http://127.0.0.1:4000';
 
-test('teacher creates five-choice and three-category questions for a student exam', async ({ page, browser }) => {
+test('teacher creates five-choice and three-category questions for a student exam', async ({ page, browser }, testInfo) => {
   const { runId, accounts } = await testState();
   await signIn(page, accounts.admin, 'admin');
   await page.getByRole('button', { name: 'Exams' }).click();
   await page.getByRole('button', { name: '+ Create Paper' }).click();
 
-  const paperTitle = `${runId} Flexible answers`;
+  const paperTitle = `${runId} Flexible answers ${testInfo.retry}`;
   await page.locator('#newExamTitle').fill(paperTitle);
   await page.locator('#newExamSubject').fill('E2E Accounting');
   await page.locator('#newExamStatus').selectOption('published');
@@ -66,6 +66,15 @@ test('teacher creates five-choice and three-category questions for a student exa
   expect(questions[0].correctKeys).toEqual(['E']);
   expect(questions[1].options.columns.map(column => column.label)).toEqual(['Subsidiary', 'Associate', 'Investment']);
   expect(questions[1].correctKeys).toHaveLength(2);
+
+  await page.getByRole('button', { name: 'Question Bank' }).click();
+  await page.evaluate(id => filterQuestions(id), exam.id);
+  await page.getByRole('button', { name: 'Preview as student' }).click();
+  const preview = page.frameLocator('#studentPaperPreviewDialog iframe');
+  await expect(preview.getByRole('heading', { name: paperTitle })).toBeVisible();
+  await expect(preview.locator('.option-item')).toHaveCount(5);
+  await preview.getByRole('button', { name: 'Close preview' }).click();
+  await expect(page.locator('#studentPaperPreviewDialog')).toBeHidden();
 
   const studentPage = await browser.newPage();
   try {

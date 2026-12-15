@@ -86,7 +86,7 @@
 }
 
 .student-section-card:hover {
-  border-color:var(--primary);
+  border-color:var(--red-500);
   box-shadow:var(--shadow-sm);
   transform:translateY(-1px);
 }

@@ -21,10 +21,9 @@ const portalConnections = apiOrigin ? ` ${apiOrigin.origin} ${apiOrigin.origin.r
 const developmentConnections = process.env.NODE_ENV === 'production' ? ''
   : ' http://127.0.0.1:4000 http://localhost:4000 ws://127.0.0.1:4000 ws://localhost:4000';
 const pagePolicy = [
-  "default-src 'self'", "base-uri 'self'", "object-src 'none'", "frame-ancestors 'none'",
+  "default-src 'self'", "base-uri 'self'", "object-src 'none'",
   "form-action 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data: blob:", "media-src 'self' data: blob:",
-  "frame-src https://drive.google.com https://www.youtube.com https://player.vimeo.com",
   `connect-src 'self'${portalConnections}${developmentConnections}`
 ].join('; ');
 
@@ -78,9 +77,12 @@ const server = http.createServer(async (req, res) => {
       'Vary': 'Accept-Encoding',
     };
     if (ext === '.html') {
-      headers['Content-Security-Policy'] = pagePolicy;
-      headers['Content-Security-Policy-Report-Only'] = pagePolicy.replace("script-src 'self' 'unsafe-inline'", "script-src 'self'");
-      headers['X-Frame-Options'] = 'DENY';
+      const isPreview = file === 'paper-preview.html';
+      const portalFrameSource = file === 'admin.html' ? " 'self'" : '';
+      const policy = `${pagePolicy}; frame-ancestors ${isPreview ? "'self'" : "'none'"}; frame-src${portalFrameSource} https://drive.google.com https://www.youtube.com https://player.vimeo.com`;
+      headers['Content-Security-Policy'] = policy;
+      headers['Content-Security-Policy-Report-Only'] = policy.replace("script-src 'self' 'unsafe-inline'", "script-src 'self'");
+      headers['X-Frame-Options'] = isPreview ? 'SAMEORIGIN' : 'DENY';
       headers['Referrer-Policy'] = 'strict-origin-when-cross-origin';
       headers['Permissions-Policy'] = 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()';
     }

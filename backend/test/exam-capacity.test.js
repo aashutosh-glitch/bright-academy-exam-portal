@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Prisma } from '@prisma/client';
 
 process.env.NODE_ENV = 'test';
 process.env.SESSION_SECRET = 'capacity-fixture-secret-for-tests';
@@ -92,4 +93,26 @@ test('dependency timeouts return a retryable response without leaking error deta
   } finally {
     await app.close();
   }
+});
+
+test('a database connection failure while loading a session returns a retryable 503', async t => {
+  const app = await buildApp();
+  t.after(() => app.close());
+  mockQuery(t, prisma.session, 'findUnique', async () => {
+    throw new Prisma.PrismaClientInitializationError('Internal database address', Prisma.prismaVersion.client, 'P1001');
+  });
+  const response = await app.inject({ url: '/api/auth/me', headers: { cookie: `${env.sessionCookieName}=fixture` } });
+  assert.equal(response.statusCode, 503);
+  assert.equal(response.headers['retry-after'], '1');
+  assert.equal(response.json().error.code, 'SERVICE_UNAVAILABLE');
+  assert.doesNotMatch(response.body, /Internal database address/);
+});
+
+test('a refused browser origin returns 403 without cross-origin permission', async t => {
+  const app = await buildApp();
+  t.after(() => app.close());
+  const response = await app.inject({ url: '/api/auth/me', headers: { origin: 'https://other.invalid' } });
+  assert.equal(response.statusCode, 403);
+  assert.equal(response.headers['access-control-allow-origin'], undefined);
+  assert.equal(response.json().error.code, 'FORBIDDEN');
 });
