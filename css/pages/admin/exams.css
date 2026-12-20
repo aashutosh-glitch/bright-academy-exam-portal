@@ -527,10 +527,17 @@ body.filing-paper, body.filing-paper * { -webkit-user-select:none; user-select:n
 .folder-panel .paper-status-tabs { padding:0 0 8px; }
 .folder-category-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
 .folder-category-column { min-width:0; border:1px solid var(--border); border-radius:10px; overflow:hidden; background:var(--surface); }
-.folder-category-header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; background:var(--red-50); border-bottom:1px solid var(--border); }
+.folder-category-header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; background:var(--surface); border-bottom:1px solid var(--border); }
 .folder-category-header h4 { margin:0; font-size:1rem; }
 .folder-category-header span { color:var(--text-secondary); font-size:.82rem; }
 .folder-category-column .paper-folder-papers { padding:0 12px; }
+.folder-category-column .paper-folder-columns { padding-inline:4px; }
+.folder-category-column .filed-paper { padding:12px 4px; background:var(--surface); }
+.folder-category-column .filed-paper:hover { background:var(--red-50); }
+.folder-category-column .paper-grip { font-size:.95rem; }
+.folder-category-column .paper-review-button { white-space:nowrap; }
+.folder-category-column .paper-folder-actions { justify-content:flex-end; }
+.danger-action { color:var(--red-700,#b4232d); }
 .folder-category-column .paper-folder-empty { padding:24px 8px; text-align:center; }
 .paper-status-tabs + .paper-status-tabs { padding-top:0; border-bottom:0; }
 .paper-status-tabs button:focus-visible { outline:2px solid var(--red-600); outline-offset:2px; }

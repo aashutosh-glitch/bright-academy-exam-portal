@@ -269,6 +269,7 @@ function renderExamFolderManager(data = getData(), openFolder) {
               <button class="btn btn-outline btn-sm" onclick="addQuestionsForExam('${escapeAttr(exam.id)}')">Add questions</button>
               <button class="btn btn-outline btn-sm" onclick="copyExamPaper('${escapeAttr(exam.id)}')">Copy</button>
               <button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${escapeAttr(exam.id)}')">View questions</button>
+              <button class="btn btn-ghost btn-sm danger-action" onclick="deleteExam('${escapeAttr(exam.id)}')">Delete</button>
               ${id ? `<button class="btn btn-ghost btn-sm" onclick="filePaper('${escapeAttr(exam.id)}', null)">Unfile</button>` : ''}
             </div>
           </div>`).join('')}</div></section>`;
