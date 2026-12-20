@@ -53,13 +53,18 @@ export async function registerExamFolderRoutes(app, opts = {}) {
       const folder = await tx.examFolder.create({ data: { name: body.name, createdById: source.createdById, accessGroupId: group?.id || null } });
       for (const sourceExam of source.exams) {
         const exam = await tx.exam.create({ data: {
-          title: sourceExam.title, subjectName: sourceExam.subjectName, examType: sourceExam.examType,
+          title: sourceExam.title, subjectName: sourceExam.subjectName,
           durationMinutes: sourceExam.durationMinutes, totalMarks: sourceExam.totalMarks, passMarks: sourceExam.passMarks,
           timerEnabled: sourceExam.timerEnabled, status: 'DRAFT', reviewEnabled: sourceExam.reviewEnabled,
-          startAt: sourceExam.startAt, endAt: sourceExam.endAt, visibleAt: null,
+          startAt: sourceExam.startAt, endAt: sourceExam.endAt,
           createdById: source.createdById, folderId: folder.id, groupId: group?.id || null
         } });
-        if (sourceExam.questions.length) await tx.question.createMany({ data: sourceExam.questions.map(({ id, ...question }) => ({ ...question, examId: exam.id })) });
+        if (sourceExam.questions.length) await tx.question.createMany({ data: sourceExam.questions.map(question => ({
+          examId: exam.id, type: question.type, text: question.text, imageData: question.imageData,
+          options: question.options, correctKeys: question.correctKeys, remark: question.remark,
+          remarkImageData: question.remarkImageData, remarkVideoUrl: question.remarkVideoUrl,
+          points: question.points, sortOrder: question.sortOrder
+        })) });
       }
       return tx.examFolder.findUnique({ where: { id: folder.id }, include: folderCounts });
     });

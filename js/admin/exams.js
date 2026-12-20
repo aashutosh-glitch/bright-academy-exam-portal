@@ -38,15 +38,10 @@ function paperTabs(scope, papers) {
     const count = key ? papers.filter(paper => paperStatus(paper) === key).length : papers.length;
     return `<button type="button" data-status="${key}" aria-pressed="${key === active}" onclick="choosePaperStatus(this)">${label} <small>${count}</small></button>`;
   }).join('')}</div>`;
-  const selectedCategory = paperCategoryChoices.get(scope) || '';
-  const categoryTabs = `<div class="paper-status-tabs" role="group" aria-label="Filter papers by category" data-scope="${escapeAttr(scope)}">${[['','All types'],['WEEKLY','Weekly tests'],['MOCK','Mock tests']].map(([key,label]) => {
-    const count = key ? papers.filter(paper => paperCategory(paper) === key).length : papers.length;
-    return `<button type="button" data-category="${key}" aria-pressed="${key === selectedCategory}" onclick="choosePaperStatus(this)">${label} <small>${count}</small></button>`;
-  }).join('')}</div>`;
-  if (active !== 'published') return statusTabs + categoryTabs;
+  if (active !== 'published') return statusTabs;
   const published = papers.filter(paper => paperStatus(paper) === 'published');
   const selected = publishedTimerChoices.get(scope) || '';
-  return statusTabs + categoryTabs + `<div class="paper-status-tabs" role="group" aria-label="Published papers by timer" data-scope="${escapeAttr(scope)}">${['','Timed','Untimed'].map(timer => {
+  return statusTabs + `<div class="paper-status-tabs" role="group" aria-label="Published papers by timer" data-scope="${escapeAttr(scope)}">${['','Timed','Untimed'].map(timer => {
     const count = timer ? published.filter(paper => timerType(paper) === timer).length : published.length;
     return `<button type="button" data-timer="${timer}" aria-pressed="${selected === timer}" onclick="choosePaperStatus(this)">${timer || 'All published'} <small>${count}</small></button>`;
   }).join('')}</div>`;
@@ -245,12 +240,11 @@ function renderExamFolderManager(data = getData(), openFolder) {
           ${id ? `<button type="button" class="btn btn-outline btn-sm" id="folder-access-${id}" data-folder-id="${id}" data-requests="${Boolean(folder.pendingRequestCount)}" onclick="openFolderAccess(this.dataset.folderId, this.dataset.requests === 'true', this)">${folder.pendingRequestCount ? `Review requests (${folder.pendingRequestCount})` : 'Access'}</button>
           <details class="paper-folder-settings">
             <summary class="btn btn-ghost btn-sm">Folder settings</summary>
-            <form class="paper-folder-row" onsubmit="saveExamFolder(event, '${id}')">
-              <input aria-label="Folder name" class="input-field" value="${escapeAttr(folder.name)}" maxlength="120" required>
-              <button class="btn btn-outline btn-sm">Rename</button>
+            <div class="paper-folder-row">
+              <button type="button" class="btn btn-outline btn-sm" onclick="renameExamFolder('${id}')">Rename</button>
               <button type="button" class="btn btn-ghost btn-sm" onclick="copyExamFolder('${id}')">Copy folder</button>
               <button type="button" class="btn btn-ghost btn-sm" onclick="deleteExamFolder('${id}')">Delete folder</button>
-            </form>
+            </div>
           </details>` : ''}
         </div>
       </header>
@@ -287,6 +281,11 @@ function renderExamFolderManager(data = getData(), openFolder) {
     select.value = current;
   }
 }
+
+document.addEventListener('click', event => {
+  if (event.target.closest('.paper-folder-settings')) return;
+  document.querySelectorAll('.paper-folder-settings[open]').forEach(settings => { settings.open = false; });
+});
 
 document.addEventListener('pointerdown', down => {
   const source = down.target.closest('[data-paper-id]');
@@ -381,9 +380,11 @@ async function createExamFolder(event) {
   } catch (error) { showToast(error.message || 'Could not create folder.', 'error'); }
 }
 
-async function saveExamFolder(event, id) {
-  event.preventDefault();
-  const name = event.currentTarget.querySelector('input').value.trim();
+async function renameExamFolder(id) {
+  const folder = getExamFolders().find(item => item.id === id);
+  if (!folder) return;
+  const name = window.prompt('New folder name', folder.name)?.trim();
+  if (!name || name === folder.name) return;
   try {
     const { folder } = await window.BrightAPI.saveExamFolder({ id, name });
     const data = getData(); data.examFolders = data.examFolders.map(item => item.id === id ? folder : item);
