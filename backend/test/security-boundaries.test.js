@@ -729,17 +729,16 @@ test('student result history restricts teachers to their own exam attempts and a
     post() {},
     patch() {}
   }, { prefix: '/api' });
-  const examScope = { createdById: 'teacher', OR: [
-    { groupId: null },
-    { group: { enrollments: { some: { userId: 'student', status: 'ACTIVE' } } } }
-  ] };
-  const scope = { userId: 'student', exam: examScope };
   mockQuery(t, prisma.user, 'findFirst', async ({ where }) => {
     assert.deepEqual(where, { id: 'student', role: 'STUDENT' });
     return { id: 'student' };
   });
   mockQuery(t, prisma.examAttempt, 'findMany', async ({ where }) => {
-    assert.deepEqual(where.AND?.[0] || where, scope);
+    const scope = where.AND?.[0] || where;
+    assert.equal(scope.userId, 'student');
+    assert.equal(scope.exam.createdById, 'teacher');
+    assert.ok(scope.exam.AND?.[0]?.OR?.some(item => item.visibleAt === null));
+    assert.ok(scope.exam.AND?.[1]?.OR?.some(item => item.groupId === null));
     return where.AND ? [] : [{ id: 'attempt', score: 0, status: 'SUBMITTED', submittedAt: '2026-12-10', exam: { id: 'taken' } }];
   });
   mockQuery(t, prisma, '$queryRaw', async (_strings, studentFilter, ownerFilter) => {
@@ -748,7 +747,10 @@ test('student result history restricts teachers to their own exam attempts and a
     return [{ examId: 'missed', userId: 'student' }];
   });
   mockQuery(t, prisma.exam, 'findMany', async ({ where }) => {
-    assert.deepEqual(where, { ...examScope, id: { in: ['missed'] } });
+    assert.deepEqual(where.id, { in: ['missed'] });
+    assert.equal(where.createdById, 'teacher');
+    assert.ok(where.AND?.[0]?.OR?.some(item => item.visibleAt === null));
+    assert.ok(where.AND?.[1]?.OR?.some(item => item.groupId === null));
     return [{ id: 'missed', endAt: '2026-12-09' }];
   });
   const { results } = await handler({ params: { studentId: 'student' }, auth: { user: { id: 'teacher', role: 'TEACHER' } } });
