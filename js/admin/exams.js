@@ -16,6 +16,7 @@ function newestPaper(a, b) {
 
 const publishedTimerChoices = new Map();
 const paperCategoryChoices = new Map();
+function paperCategory(paper) { return paper.examType || (paper.timerEnabled === false ? 'MOCK' : 'WEEKLY'); }
 
 function timerType(paper) {
   return paper.timerEnabled === false ? 'Untimed' : 'Timed';
@@ -27,7 +28,7 @@ function matchesPaperFilters(scope, paper) {
   const category = paperCategoryChoices.get(scope);
   return (!status || paperStatus(paper) === status) &&
     (status !== 'published' || !timer || timerType(paper) === timer) &&
-    (!category || (paper.examType || 'WEEKLY') === category);
+    (!category || paperCategory(paper) === category);
 }
 
 function paperTabs(scope, papers) {
@@ -39,7 +40,7 @@ function paperTabs(scope, papers) {
   }).join('')}</div>`;
   const selectedCategory = paperCategoryChoices.get(scope) || '';
   const categoryTabs = `<div class="paper-status-tabs" role="group" aria-label="Filter papers by category" data-scope="${escapeAttr(scope)}">${[['','All types'],['WEEKLY','Weekly tests'],['MOCK','Mock tests']].map(([key,label]) => {
-    const count = key ? papers.filter(paper => (paper.examType || 'WEEKLY') === key).length : papers.length;
+    const count = key ? papers.filter(paper => paperCategory(paper) === key).length : papers.length;
     return `<button type="button" data-category="${key}" aria-pressed="${key === selectedCategory}" onclick="choosePaperStatus(this)">${label} <small>${count}</small></button>`;
   }).join('')}</div>`;
   if (active !== 'published') return statusTabs + categoryTabs;
@@ -104,7 +105,7 @@ function renderExamPage() {
       <td>${groupLabel}</td>
       <td>${paperStatusBadge(e)}</td>
       <td class="table-muted">${e.timerEnabled === false ? "Open anytime" : startStr}</td>
-        <td><span class="badge badge-grey">${e.examType === 'MOCK' ? 'Mock test' : 'Weekly test'}</span></td>
+        <td><span class="badge badge-grey">${paperCategory(e) === 'MOCK' ? 'Mock test' : 'Weekly test'}</span></td>
         <td>${e.timerEnabled === false ? 'No timer' : `${e.duration} min`}</td>
       <td>${Number(e.totalMarks || 100)} total · ${Number(e.passMarks || 40)} pass</td>
       <td class="exam-question-cell"><strong>${qCount}</strong> <button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${e.id}')">View</button></td>
@@ -257,7 +258,7 @@ function renderExamFolderManager(data = getData(), openFolder) {
         ${unfiledOptions ? `<form class="paper-folder-row paper-folder-file" onsubmit="event.preventDefault(); filePaper(this.elements.paper.value, '${id}')"><select class="input-field" name="paper" aria-label="Unfiled paper" required><option value="">Choose an unfiled paper</option>${unfiledOptions}</select><button class="btn btn-outline btn-sm">Add paper</button></form>` : ''}
         <div class="folder-category-grid">${['WEEKLY','MOCK'].map(category => {
           const label = category === 'MOCK' ? 'Mock tests' : 'Weekly tests';
-          const categoryPapers = filtered.filter(paper => (paper.examType || 'WEEKLY') === category);
+          const categoryPapers = filtered.filter(paper => paperCategory(paper) === category);
           return `<section class="folder-category-column" aria-labelledby="${id}-${category}-heading">
             <header class="folder-category-header"><div><h4 id="${id}-${category}-heading">${label}</h4><span>${categoryPapers.length} ${categoryPapers.length === 1 ? 'paper' : 'papers'}</span></div>
               <button type="button" class="btn btn-outline btn-sm" onclick="openExamModal(); document.getElementById('newExamFolder').value='${id}'; document.getElementById('newExamCategory').value='${category}'">+ Add ${category === 'MOCK' ? 'mock' : 'weekly test'}</button></header>

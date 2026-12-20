@@ -534,14 +534,25 @@ body.filing-paper, body.filing-paper * { -webkit-user-select:none; user-select:n
 .folder-category-column .paper-folder-columns { padding-inline:4px; }
 .folder-category-column .filed-paper { padding:14px 16px; background:var(--surface); border:0; border-radius:0; align-items:center; }
 .folder-category-column .paper-folder-columns,
-.folder-category-column .filed-paper { grid-template-columns:minmax(0,1fr) auto max-content; }
-.folder-category-column .filed-paper { grid-template-columns:minmax(220px,1fr) auto minmax(0,max-content); }
-.folder-category-column .filed-paper .paper-folder-actions { flex-wrap:wrap; }
+.folder-category-column .filed-paper { grid-template-columns:minmax(180px,1fr) 10rem minmax(0,22rem); column-gap:14px; }
+.folder-category-column .paper-folder-columns > * { text-align:center; }
+.folder-category-column .filed-paper { row-gap:4px; padding:14px 16px; }
+.folder-category-column .filed-paper .paper-review-button {
+  grid-column:auto;
+  grid-row:auto;
+  justify-self:start;
+  margin:0;
+}
+.folder-category-column .filed-paper .paper-folder-actions { grid-column:auto; grid-row:auto; justify-content:center; flex-wrap:wrap; }
+.folder-category-column .filed-paper .paper-folder-actions { max-width:22rem; }
+.folder-category-column .filed-paper .paper-summary { grid-column:auto; grid-row:auto; align-self:center; }
 .folder-category-column .filed-paper:hover { background:var(--red-50); }
 .folder-category-column .paper-grip { font-size:.95rem; }
-.paper-summary { min-width:0; flex:1 1 15rem; }
-.paper-meta { display:flex; flex-wrap:nowrap; gap:10px; margin:4px 0 0 22px; color:var(--text-secondary); font-size:.78rem; white-space:nowrap; }
+.paper-summary { min-width:0; max-width:100%; overflow:hidden; }
+.paper-meta { display:flex; flex-wrap:wrap; gap:10px; margin:4px 0 0; color:var(--text-secondary); font-size:.78rem; white-space:normal; }
 .paper-meta span + span::before { content:'•'; margin-inline-end:12px; color:var(--border-strong,var(--border)); }
+.paper-meta span:first-child { flex-basis:100%; margin-inline-start:0; }
+.paper-meta span:first-child::before { content:'•'; margin-inline-end:12px; color:var(--border-strong,var(--border)); }
 .folder-category-column .paper-review-button { white-space:nowrap; }
 .folder-category-column .paper-folder-actions { justify-content:flex-end; }
 .danger-action { color:var(--red-700,#b4232d); }
