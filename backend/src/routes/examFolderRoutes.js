@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
-import { requireTeacherOrAdmin } from '../middleware/auth.js';
+import { requireAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { badRequest, forbidden, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
@@ -14,7 +14,7 @@ const folderCounts = {
 };
 
 export async function registerExamFolderRoutes(app, opts = {}) {
-  const write = { preHandler: requireTeacherOrAdmin(), config: { rateLimit: { max: env.adminWriteRateLimitPerMinute, timeWindow: '1 minute' } } };
+  const write = { preHandler: requireAdmin(), config: { rateLimit: { max: env.adminWriteRateLimitPerMinute, timeWindow: '1 minute' } } };
   const ownerWhere = user => ['ADMIN', 'SUPER_ADMIN'].includes(user.role) ? {} : { createdById: user.id };
   const assertOwner = (user, folder) => {
     if (!folder) throw notFound('Exam folder not found');
@@ -24,7 +24,7 @@ export async function registerExamFolderRoutes(app, opts = {}) {
     ...folder, examCount: folder._count.exams, pendingRequestCount: accessGroup?._count.enrollments ?? 0
   });
 
-  app.get(opts.prefix, { preHandler: requireTeacherOrAdmin() }, async request => {
+  app.get(opts.prefix, { preHandler: requireAdmin() }, async request => {
     const folders = await prisma.examFolder.findMany({
       where: ownerWhere(request.auth.user), orderBy: { name: 'asc' }, include: folderCounts
     });

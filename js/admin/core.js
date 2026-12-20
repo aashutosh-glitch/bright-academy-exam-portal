@@ -29,6 +29,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   session = auth?.user || null;
   if (!session || session.role !== 'admin') { window.location.href = 'index.html?v=20260627'; return; }
   document.getElementById('brandingNav').disabled = session.roleRaw !== 'SUPER_ADMIN';
+  const isTeacher = session.roleRaw === 'TEACHER';
+  for (const id of ['examsNav', 'questionBankNav', 'auditNav', 'brandingNav']) {
+    const nav = document.getElementById(id);
+    if (nav && isTeacher) nav.hidden = true;
+  }
+  document.querySelector('.dashboard-create-paper')?.toggleAttribute('hidden', isTeacher);
 
   initSharedData();
   document.getElementById('dashTotalExams').textContent = '…';
@@ -71,6 +77,7 @@ async function logout() {
 
 // ===================== NAV =====================
 function showPage(id, el) {
+  if (session?.roleRaw === 'TEACHER' && ['exams', 'questionbank', 'audit', 'branding'].includes(id)) return;
   if (id === 'branding' && session?.roleRaw !== 'SUPER_ADMIN') return;
   const currentPage = Array.from(document.querySelectorAll('.main-content > div[id^="page-"]'))
     .find(page => getComputedStyle(page).display !== 'none')?.id.replace('page-', '');

@@ -3,7 +3,7 @@ import { listMissedExams } from './missedExams.js';
 import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
-import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
+import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { badRequest, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
@@ -97,7 +97,7 @@ export async function registerExamRoutes(app, opts={}) {
     return { exams: exams.map(exam => ({ ...examSummaryShape(exam, true), missed: missedIds.has(exam.id) })) };
   });
 
-  app.post(opts.prefix, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.post(opts.prefix, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(examSchema, request.body);
     const startAt = new Date(body.startAt);
     const endAt = body.timerEnabled ? new Date(startAt.getTime() + body.durationMinutes * 60000) : new Date(body.endAt);
@@ -151,7 +151,7 @@ export async function registerExamRoutes(app, opts={}) {
     return { exam };
   });
 
-  app.patch(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.patch(`${opts.prefix}/:id`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(examSchema.partial(), request.body);
     const existing = await prisma.exam.findUnique({ where: { id: request.params.id } });
     assertTeacherOwnsExam(request.auth.user, existing);
@@ -201,7 +201,7 @@ export async function registerExamRoutes(app, opts={}) {
     return { exam };
   });
 
-  app.delete(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.delete(`${opts.prefix}/:id`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const existing = await prisma.exam.findUnique({ where: { id: request.params.id } });
     assertTeacherOwnsExam(request.auth.user, existing);
     await prisma.exam.delete({ where: { id: request.params.id } });
@@ -210,7 +210,7 @@ export async function registerExamRoutes(app, opts={}) {
     return { ok: true };
   });
 
-  app.post(`${opts.prefix}/:id/publish`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.post(`${opts.prefix}/:id/publish`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const existing = await prisma.exam.findUnique({ where: { id: request.params.id } });
     assertTeacherOwnsExam(request.auth.user, existing);
     await assertQuestionMarksMatch(prisma, request.params.id, existing.totalMarks);
@@ -223,7 +223,7 @@ export async function registerExamRoutes(app, opts={}) {
     return { exam };
   });
 
-  app.post(`${opts.prefix}/:id/copy`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.post(`${opts.prefix}/:id/copy`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(z.object({
       title: z.string().min(3).max(180), folderId: z.string().optional().nullable(),
       startAt: z.string().datetime(), durationMinutes: z.number().int().min(5).max(360),

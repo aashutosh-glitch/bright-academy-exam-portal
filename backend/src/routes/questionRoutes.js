@@ -2,7 +2,7 @@ import { invalidateStudentPaper } from '../exam/studentPaper.js';
 import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
-import { requireTeacherOrAdmin } from '../middleware/auth.js';
+import { requireAdmin } from '../middleware/auth.js';
 import { isRasterImageDataUrl, validate, verifyRasterImage } from '../utils/validation.js';
 import { badRequest, notFound } from '../utils/errors.js';
 import { studentQuestionShape } from '../exam/studentQuestionShape.js';
@@ -253,7 +253,7 @@ async function insertQuestionOrder(tx, examId, existing, count, section, firstOp
 
 export async function registerQuestionRoutes(app, opts={}) {
   const adminWriteRateLimit = { max: env.adminWriteRateLimitPerMinute, timeWindow: '1 minute' };
-  app.get(`${opts.prefix}/exams/:examId/questions`, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.get(`${opts.prefix}/exams/:examId/questions`, { preHandler: requireAdmin() }, async (request) => {
     const exam = await prisma.exam.findUnique({ where: { id: request.params.examId } });
     assertTeacherOwnsExam(request.auth.user, exam);
     const questions = await prisma.question.findMany({
@@ -266,7 +266,7 @@ export async function registerQuestionRoutes(app, opts={}) {
     return { questions };
   });
 
-  app.post(`${opts.prefix}/exams/:examId/case-questions`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.post(`${opts.prefix}/exams/:examId/case-questions`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const { questions, savedTasks: revisions, section } = validate(z.object({
       questions: z.array(questionSchema).min(1).max(30),
       savedTasks: z.array(z.object({ id: z.string().min(1), updatedAt: z.string().datetime() }).nullable()).max(30).optional(),
@@ -326,7 +326,7 @@ export async function registerQuestionRoutes(app, opts={}) {
     return { questions: saved };
   });
 
-  app.patch(`${opts.prefix}/exams/:examId/question-sections`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.patch(`${opts.prefix}/exams/:examId/question-sections`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const { questionId } = validate(z.object({ questionId: z.string().min(1).nullable() }), request.body);
     const examId = request.params.examId;
     await prisma.$transaction(async (tx) => {
@@ -356,7 +356,7 @@ export async function registerQuestionRoutes(app, opts={}) {
     return { ok: true };
   });
 
-  app.post(`${opts.prefix}/exams/:examId/questions`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.post(`${opts.prefix}/exams/:examId/questions`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const { authorSection, ...body } = validate(questionSchema.extend({ authorSection: z.enum(['A', 'B']).optional() }), request.body);
     validateQuestionPrompt(body);
     validateCorrectKeys(body);
@@ -397,7 +397,7 @@ export async function registerQuestionRoutes(app, opts={}) {
     return { question };
   });
 
-  app.patch(`${opts.prefix}/questions/:id`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.patch(`${opts.prefix}/questions/:id`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(questionSchema.partial(), request.body);
     const existing = await prisma.question.findUnique({
       where: { id: request.params.id },
@@ -423,7 +423,7 @@ export async function registerQuestionRoutes(app, opts={}) {
     return { question };
   });
 
-  app.delete(`${opts.prefix}/questions/:id`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.delete(`${opts.prefix}/questions/:id`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const existing = await prisma.question.findUnique({
       where: { id: request.params.id },
       include: { exam: { select: { createdById: true, status: true } } }

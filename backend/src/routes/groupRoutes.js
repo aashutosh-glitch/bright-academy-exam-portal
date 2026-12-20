@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
-import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
+import { requireAuth, requireTeacherOrAdmin, requireAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 import { badRequest, forbidden, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
@@ -233,7 +233,7 @@ export async function registerGroupRoutes(app, opts={}) {
   const adminWriteRateLimit = { max: env.adminWriteRateLimitPerMinute, timeWindow: '1 minute' };
   const joinRateLimit = { max: 12, timeWindow: '1 minute' };
 
-  app.get(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin() }, async request => {
+  app.get(`${opts.prefix}/:id`, { preHandler: requireAdmin() }, async request => {
     const group = await prisma.examGroup.findUnique({ where: { id: request.params.id }, include: groupInclude });
     assertGroupOwner(request.auth.user, group);
     return { group: groupShape(group) };
@@ -262,7 +262,7 @@ export async function registerGroupRoutes(app, opts={}) {
     };
   });
 
-  app.post(opts.prefix, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.post(opts.prefix, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(groupWriteSchema.omit({ name: true }).extend({ folderId: z.string().min(1) }), request.body);
     const group = await prisma.$transaction(async (tx) => {
       const folder = await tx.examFolder.findUnique({ where: { id: body.folderId } });
@@ -293,7 +293,7 @@ export async function registerGroupRoutes(app, opts={}) {
     return { group: groupShape(group) };
   });
 
-  app.patch(`${opts.prefix}/:id`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.patch(`${opts.prefix}/:id`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(groupWriteSchema.omit({ name: true }).extend({ rotateCode: z.boolean().optional() }).partial(), request.body);
     const existing = await prisma.examGroup.findUnique({ where: { id: request.params.id } });
     assertGroupOwner(request.auth.user, existing);
@@ -324,7 +324,7 @@ export async function registerGroupRoutes(app, opts={}) {
     return { group: groupShape(group) };
   });
 
-  app.put(`${opts.prefix}/:id/allowed-students`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.put(`${opts.prefix}/:id/allowed-students`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(allowedStudentsSchema, request.body);
     const group = await prisma.examGroup.findUnique({ where: { id: request.params.id } });
     assertGroupOwner(request.auth.user, group);
@@ -345,7 +345,7 @@ export async function registerGroupRoutes(app, opts={}) {
     return { group: groupShape(updated) };
   });
 
-  app.post(`${opts.prefix}/:id/enrollments`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.post(`${opts.prefix}/:id/enrollments`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(inviteStudentSchema, request.body);
     const group = await prisma.examGroup.findUnique({ where: { id: request.params.id } });
     assertGroupOwner(request.auth.user, group);
@@ -385,7 +385,7 @@ export async function registerGroupRoutes(app, opts={}) {
     };
   });
 
-  app.patch(`${opts.prefix}/:groupId/enrollments/:enrollmentId`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+  app.patch(`${opts.prefix}/:groupId/enrollments/:enrollmentId`, { preHandler: requireAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const body = validate(enrollmentStatusSchema, request.body);
     const enrollment = await prisma.groupEnrollment.findUnique({
       where: { id: request.params.enrollmentId },

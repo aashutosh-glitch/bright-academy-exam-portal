@@ -1,7 +1,7 @@
 import { auditSnapshot } from '../utils/audit.js';
 import { z } from 'zod/v3';
 import { prisma } from '../db/prisma.js';
-import { requireTeacherOrAdmin } from '../middleware/auth.js';
+import { requireAdmin } from '../middleware/auth.js';
 import { validate } from '../utils/validation.js';
 
 const auditQuerySchema = z.object({
@@ -39,7 +39,7 @@ function auditShape(log) {
 }
 
 export async function registerAuditRoutes(app, opts={}) {
-  app.get(opts.prefix, { preHandler: requireTeacherOrAdmin() }, async (request) => {
+  app.get(opts.prefix, { preHandler: requireAdmin() }, async (request) => {
     const query = validate(auditQuerySchema, request.query || {});
     const logs = await prisma.auditLog.findMany({
       where: {
