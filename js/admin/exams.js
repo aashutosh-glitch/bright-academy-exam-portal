@@ -94,7 +94,8 @@ function renderExamPage() {
       <td>${groupLabel}</td>
       <td>${paperStatusBadge(e)}</td>
       <td class="table-muted">${e.timerEnabled === false ? "Open anytime" : startStr}</td>
-      <td>${e.timerEnabled === false ? 'No timer' : `${e.duration} min`}</td>
+        <td><span class="badge badge-grey">${e.examType === 'MOCK' ? 'Mock test' : 'Weekly test'}</span></td>
+        <td>${e.timerEnabled === false ? 'No timer' : `${e.duration} min`}</td>
       <td>${Number(e.totalMarks || 100)} total · ${Number(e.passMarks || 40)} pass</td>
       <td class="exam-question-cell"><strong>${qCount}</strong> <button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${e.id}')">View</button></td>
       <td class="row-actions">
@@ -108,7 +109,7 @@ function renderExamPage() {
         </span>
       </td>
     </tr>`;
-  }).join('') || `<tr><td colspan="10" class="table-empty">${search || status || selectedFolder ? 'No papers match these filters. Try clearing a filter.' : 'No examination papers yet. Create one above.'}</td></tr>`;
+  }).join('') || `<tr><td colspan="11" class="table-empty">${search || status || selectedFolder ? 'No papers match these filters. Try clearing a filter.' : 'No examination papers yet. Create one above.'}</td></tr>`;
   syncFolderRows();
 }
 
@@ -391,6 +392,7 @@ function openExamModal() {
   renderExamFolderManager();
   document.getElementById('newExamFolder').value = '';
   document.getElementById('newExamSubject').value = '';
+  document.getElementById('newExamCategory').value = 'WEEKLY';
   document.getElementById('newExamDuration').value = '60';
   document.getElementById('newExamTotalMarks').value = '100';
   document.getElementById('newExamPassMarks').value = '40';
@@ -412,6 +414,7 @@ function openEditExam(id) {
   renderExamFolderManager();
   document.getElementById('newExamFolder').value = exam.folderId || exam.folder?.id || '';
   document.getElementById('newExamSubject').value = exam.subject;
+  document.getElementById('newExamCategory').value = exam.examType || 'WEEKLY';
   document.getElementById('newExamDuration').value = exam.duration;
   document.getElementById('newExamTotalMarks').value = exam.totalMarks || 100;
   document.getElementById('newExamPassMarks').value = exam.passMarks || 40;
@@ -485,6 +488,7 @@ async function saveExamUnlocked(options={}) {
     folderId,
     confirmAccessChange,
     subject,
+    examType: document.getElementById('newExamCategory').value,
     duration,
     totalMarks,
     passMarks,

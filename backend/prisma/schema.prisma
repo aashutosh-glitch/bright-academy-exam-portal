@@ -27,6 +27,11 @@ enum ExamStatus {
   ARCHIVED
 }
 
+enum ExamType {
+  WEEKLY
+  MOCK
+}
+
 enum QuestionType {
   SINGLE
   MULTI
@@ -176,6 +181,7 @@ model Exam {
   folderId        String?
   subjectId       String?
   subjectName     String
+  examType        ExamType      @default(WEEKLY)
   durationMinutes Int
   totalMarks      Int           @default(100)
   passMarks       Int           @default(40)

@@ -15,6 +15,7 @@ const examSchema = z.object({
   folderId: z.string().optional().nullable(),
   confirmAccessChange: z.boolean().optional(),
   subjectName: z.string().min(2).max(120),
+  examType: z.enum(['WEEKLY', 'MOCK']).default('WEEKLY'),
   durationMinutes: z.number().int().min(5).max(360),
   totalMarks: z.number().int().min(1).max(1000).default(100),
   passMarks: z.number().int().min(1).max(1000).default(40),
@@ -112,6 +113,7 @@ export async function registerExamRoutes(app, opts={}) {
         groupId: folder?.accessGroupId || null,
         folderId: body.folderId || null,
         subjectName: body.subjectName,
+        examType: body.examType,
         durationMinutes: body.durationMinutes,
         totalMarks: body.totalMarks,
         passMarks: body.passMarks,
@@ -175,6 +177,7 @@ export async function registerExamRoutes(app, opts={}) {
       data: {
         ...changes,
         folderId: body.folderId === undefined ? existing.folderId : (body.folderId || null),
+        examType: body.examType ?? existing.examType,
         startAt,
         endAt,
         publishedAt: body.status === 'PUBLISHED' && existing.status !== 'PUBLISHED' ? new Date() : existing.publishedAt
@@ -231,7 +234,8 @@ export async function registerExamRoutes(app, opts={}) {
     assertReasonableExamDates(startAt, endAt);
     const exam = await prisma.$transaction(async tx => {
       const copy = await tx.exam.create({ data: {
-        title: body.title, subjectName: source.subjectName, durationMinutes: body.durationMinutes,
+        title: body.title, subjectName: source.subjectName, examType: source.examType,
+        durationMinutes: body.durationMinutes,
         totalMarks: source.totalMarks, passMarks: source.passMarks, timerEnabled: body.timerEnabled,
         startAt, endAt, reviewEnabled: body.reviewEnabled, status: 'DRAFT', createdById: request.auth.user.id,
         folderId: body.folderId || null, groupId: folder?.accessGroupId || null

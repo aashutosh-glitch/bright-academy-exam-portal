@@ -154,7 +154,7 @@
             <span id="examResultCount" class="muted-note" aria-live="polite"></span>
           </div>
           <div class="exam-table-scroll" tabindex="0" role="region" aria-label="Examination papers"><table class="data-table" aria-label="Examination papers">
-            <thead><tr><th>Title</th><th>Subject</th><th>Folder</th><th>Access</th><th>Status</th><th>Start</th><th>Duration</th><th>Marks</th><th>Questions</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Title</th><th>Subject</th><th>Folder</th><th>Access</th><th>Status</th><th>Start</th><th>Category</th><th>Duration</th><th>Marks</th><th>Questions</th><th>Actions</th></tr></thead>
             <tbody id="examPageRows"></tbody>
           </table></div>
         </div>
@@ -853,6 +853,9 @@
         <div class="input-group"><label class="input-label" for="newExamTitle">Paper title *</label><input class="input-field" id="newExamTitle" placeholder="e.g. ACCA FA — Section A Mock Test"></div>
         <div class="two-column-grid">
           <div class="input-group"><label class="input-label" for="newExamSubject">Module / subject *</label><input class="input-field" id="newExamSubject" placeholder="e.g. Financial Accounting (FA)"></div>
+          <div class="input-group"><label class="input-label" for="newExamCategory">Paper category</label><select class="input-field" id="newExamCategory"><option value="WEEKLY">Weekly test</option><option value="MOCK">Mock test</option></select></div>
+        </div>
+        <div class="two-column-grid">
           <div class="input-group">
             <label class="input-label" for="newExamFolder">Exam folder</label>
             <select class="input-field" id="newExamFolder"><option value="">Unfiled</option></select>
