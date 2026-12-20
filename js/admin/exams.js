@@ -246,6 +246,7 @@ function renderExamFolderManager(data = getData(), openFolder) {
             <form class="paper-folder-row" onsubmit="saveExamFolder(event, '${id}')">
               <input aria-label="Folder name" class="input-field" value="${escapeAttr(folder.name)}" maxlength="120" required>
               <button class="btn btn-outline btn-sm">Rename</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="copyExamFolder('${id}')">Copy folder</button>
               <button type="button" class="btn btn-ghost btn-sm" onclick="deleteExamFolder('${id}')">Delete folder</button>
             </form>
           </details>` : ''}
@@ -380,6 +381,20 @@ async function saveExamFolder(event, id) {
     const data = getData(); data.examFolders = data.examFolders.map(item => item.id === id ? folder : item);
     saveSharedData(data); refreshAll(); showToast('Folder renamed.', 'success');
   } catch (error) { showToast(error.message || 'Could not rename folder.', 'error'); }
+}
+
+async function copyExamFolder(id) {
+  const source = getExamFolders().find(folder => folder.id === id);
+  if (!source) return;
+  const name = window.prompt('Name for the copied folder', `${source.name} Copy`);
+  if (!name?.trim()) return;
+  try {
+    const { folder } = await window.BrightAPI.copyExamFolder(id, name.trim());
+    const data = getData();
+    data.examFolders = [...(data.examFolders || []), folder];
+    saveSharedData(data); await syncExamsFromApiIfReady(); refreshAll();
+    showToast('Folder copied as independent drafts.', 'success');
+  } catch (error) { showToast(error.message || 'Could not copy folder.', 'error'); }
 }
 
 async function deleteExamFolder(id) {

@@ -159,6 +159,12 @@ window.BrightAPI = {
     return { folder: result.folder };
   },
 
+  async copyExamFolder(id, name) {
+    await requireBackendAuth();
+    const result = await apiRequest(`/exam-folders/${encodeURIComponent(id)}/copy`, { method: 'POST', body: { name } });
+    return { folder: result.folder };
+  },
+
   async deleteExamFolder(id) {
     await requireBackendAuth();
     await apiRequest(`/exam-folders/${id}`, { method: 'DELETE' });

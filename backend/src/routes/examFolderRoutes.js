@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { z } from 'zod/v3';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
@@ -36,6 +37,34 @@ export async function registerExamFolderRoutes(app, opts = {}) {
     const folder = await prisma.examFolder.create({ data: { name, createdById: request.auth.user.id }, include: folderCounts });
     await audit({ actorId: request.auth.user.id, action: 'EXAM_FOLDER_CREATED', entityType: 'ExamFolder', entityId: folder.id, request, after: folder });
     return { folder: shape(folder) };
+  });
+
+  app.post(`${opts.prefix}/:id/copy`, write, async request => {
+    const body = validate(folderSchema, request.body);
+    const source = await prisma.examFolder.findUnique({ where: { id: request.params.id }, include: { accessGroup: true, exams: { include: { questions: true }, orderBy: { createdAt: 'asc' } } } });
+    assertOwner(request.auth.user, source);
+    if (await prisma.examFolder.findUnique({ where: { createdById_name: { createdById: source.createdById, name: body.name } } })) throw badRequest('A folder with this name already exists');
+    const copied = await prisma.$transaction(async tx => {
+      const group = source.accessGroup ? await tx.examGroup.create({ data: {
+        name: body.name, description: source.accessGroup.description, accessMode: source.accessGroup.accessMode,
+        accessCode: `${body.name.replace(/[^a-z0-9]/gi, '').slice(0, 12).toUpperCase() || 'FOLDER'}-${randomBytes(3).toString('hex').toUpperCase()}`,
+        createdById: source.createdById
+      } }) : null;
+      const folder = await tx.examFolder.create({ data: { name: body.name, createdById: source.createdById, accessGroupId: group?.id || null } });
+      for (const sourceExam of source.exams) {
+        const exam = await tx.exam.create({ data: {
+          title: sourceExam.title, subjectName: sourceExam.subjectName, examType: sourceExam.examType,
+          durationMinutes: sourceExam.durationMinutes, totalMarks: sourceExam.totalMarks, passMarks: sourceExam.passMarks,
+          timerEnabled: sourceExam.timerEnabled, status: 'DRAFT', reviewEnabled: sourceExam.reviewEnabled,
+          startAt: sourceExam.startAt, endAt: sourceExam.endAt, visibleAt: null,
+          createdById: source.createdById, folderId: folder.id, groupId: group?.id || null
+        } });
+        if (sourceExam.questions.length) await tx.question.createMany({ data: sourceExam.questions.map(({ id, ...question }) => ({ ...question, examId: exam.id })) });
+      }
+      return tx.examFolder.findUnique({ where: { id: folder.id }, include: folderCounts });
+    });
+    await audit({ actorId: request.auth.user.id, action: 'EXAM_FOLDER_COPIED', entityType: 'ExamFolder', entityId: copied.id, request, after: copied });
+    return { folder: shape(copied) };
   });
 
   app.patch(`${opts.prefix}/:id`, write, async request => {
