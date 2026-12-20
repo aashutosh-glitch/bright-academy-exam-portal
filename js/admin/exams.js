@@ -15,6 +15,7 @@ function newestPaper(a, b) {
 }
 
 const publishedTimerChoices = new Map();
+const paperCategoryChoices = new Map();
 
 function timerType(paper) {
   return paper.timerEnabled === false ? 'Untimed' : 'Timed';
@@ -23,8 +24,10 @@ function timerType(paper) {
 function matchesPaperFilters(scope, paper) {
   const status = examStatusChoices.get(scope);
   const timer = publishedTimerChoices.get(scope);
+  const category = paperCategoryChoices.get(scope);
   return (!status || paperStatus(paper) === status) &&
-    (status !== 'published' || !timer || timerType(paper) === timer);
+    (status !== 'published' || !timer || timerType(paper) === timer) &&
+    (!category || (paper.examType || 'WEEKLY') === category);
 }
 
 function paperTabs(scope, papers) {
@@ -34,10 +37,15 @@ function paperTabs(scope, papers) {
     const count = key ? papers.filter(paper => paperStatus(paper) === key).length : papers.length;
     return `<button type="button" data-status="${key}" aria-pressed="${key === active}" onclick="choosePaperStatus(this)">${label} <small>${count}</small></button>`;
   }).join('')}</div>`;
-  if (active !== 'published') return statusTabs;
+  const selectedCategory = paperCategoryChoices.get(scope) || '';
+  const categoryTabs = `<div class="paper-status-tabs" role="group" aria-label="Filter papers by category" data-scope="${escapeAttr(scope)}">${[['','All types'],['WEEKLY','Weekly tests'],['MOCK','Mock tests']].map(([key,label]) => {
+    const count = key ? papers.filter(paper => (paper.examType || 'WEEKLY') === key).length : papers.length;
+    return `<button type="button" data-category="${key}" aria-pressed="${key === selectedCategory}" onclick="choosePaperStatus(this)">${label} <small>${count}</small></button>`;
+  }).join('')}</div>`;
+  if (active !== 'published') return statusTabs + categoryTabs;
   const published = papers.filter(paper => paperStatus(paper) === 'published');
   const selected = publishedTimerChoices.get(scope) || '';
-  return statusTabs + `<div class="paper-status-tabs" role="group" aria-label="Published papers by timer" data-scope="${escapeAttr(scope)}">${['','Timed','Untimed'].map(timer => {
+  return statusTabs + categoryTabs + `<div class="paper-status-tabs" role="group" aria-label="Published papers by timer" data-scope="${escapeAttr(scope)}">${['','Timed','Untimed'].map(timer => {
     const count = timer ? published.filter(paper => timerType(paper) === timer).length : published.length;
     return `<button type="button" data-timer="${timer}" aria-pressed="${selected === timer}" onclick="choosePaperStatus(this)">${timer || 'All published'} <small>${count}</small></button>`;
   }).join('')}</div>`;
@@ -46,13 +54,15 @@ function paperTabs(scope, papers) {
 function choosePaperStatus(button) {
   const scope = button.parentElement.dataset.scope;
   const isTimer = button.hasAttribute('data-timer');
+  const isCategory = button.hasAttribute('data-category');
   if (isTimer) publishedTimerChoices.set(scope, button.dataset.timer);
+  else if (isCategory) paperCategoryChoices.set(scope, button.dataset.category);
   else {
     examStatusChoices.set(scope, button.dataset.status);
     publishedTimerChoices.delete(scope);
   }
   renderExamPage();
-  document.querySelector(`.paper-status-tabs[data-scope="${CSS.escape(scope)}"] [data-${isTimer ? 'timer' : 'status'}][aria-pressed="true"]`)?.focus();
+  document.querySelector(`.paper-status-tabs[data-scope="${CSS.escape(scope)}"] [data-${isTimer ? 'timer' : isCategory ? 'category' : 'status'}][aria-pressed="true"]`)?.focus();
 }
 
 function renderExamPage() {
