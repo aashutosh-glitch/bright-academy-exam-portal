@@ -98,7 +98,7 @@ function save(attemptId, answers, asCookie = cookie, asCsrf = csrf) {
 
 before(async () => {
   app = await buildApp();
-  teacher = await user('TEACHER');
+  teacher = await user('ADMIN');
   student = await user('STUDENT');
   otherStudent = await user('STUDENT');
   const session = await createSession({ userId: student.id, request: { ip: '127.0.0.1', headers: { 'user-agent': 'bulk-test' } } });
@@ -116,7 +116,7 @@ after(async () => {
   await app.close();
 });
 
-test('concurrent starts reuse one attempt and refresh the cached paper after a question edit', async () => {
+test('concurrent starts reuse one attempt and keep questions locked while published', async () => {
   const fixture = await exam(teacher.id, [single(1)], { timerEnabled: true });
   const start = () => app.inject({
     method: 'POST',
@@ -143,8 +143,9 @@ test('concurrent starts reuse one attempt and refresh the cached paper after a q
     },
     payload: { text: 'Updated question?' }
   });
-  assert.equal(updated.statusCode, 200, updated.body);
-  assert.equal((await start()).json().exam.questions[0].text, 'Updated question?');
+  assert.equal(updated.statusCode, 400, updated.body);
+  assert.equal(updated.json().error.message, 'Return the exam to Draft before changing questions');
+  assert.equal((await start()).json().exam.questions[0].text, 'Bulk single 1?');
 });
 
 test('revoking folder enrollment voids the active attempt and prevents student writes', async () => {
