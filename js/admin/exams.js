@@ -263,7 +263,7 @@ function renderExamFolderManager(data = getData(), openFolder) {
               <button type="button" class="btn btn-outline btn-sm" onclick="openExamModal(); document.getElementById('newExamFolder').value='${id}'; document.getElementById('newExamCategory').value='${category}'">+ Add ${category === 'MOCK' ? 'mock' : 'weekly test'}</button></header>
             <div class="paper-folder-papers">${categoryPapers.length ? '<div class="paper-folder-columns"><span>Paper</span><span>Status</span><span>Actions</span></div>' : `<p class="paper-folder-empty">No ${category === 'MOCK' ? 'mock' : 'weekly'} tests yet.</p>`}
           ${categoryPapers.map(exam => `<div class="paper-folder-row filed-paper" data-paper-id="${escapeAttr(exam.id)}">
-            ${paperGrip(exam)}
+            <div class="paper-summary">${paperGrip(exam)}<div class="paper-meta"><span>${Number(exam.questionCount || exam.questions?.length || 0)} questions</span><span>${exam.timerEnabled === false ? 'Open mock' : `${Number(exam.duration || 0)} min`}</span><span>${exam.status === 'published' ? 'Published' : 'Draft'}</span></div></div>
             ${paperReviewButton(exam, true)}
             <div class="paper-folder-actions">
               <button class="btn btn-outline btn-sm" onclick="addQuestionsForExam('${escapeAttr(exam.id)}')">Add questions</button>
