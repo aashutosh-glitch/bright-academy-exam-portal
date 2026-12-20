@@ -19,8 +19,14 @@ function closeQuestionFolderView() {
   renderQuestionBank();
 }
 
-function addQuestionsForExam(examId) {
+async function addQuestionsForExam(examId) {
   qFilter = examId;
+  try {
+    await loadExamQuestions(examId);
+  } catch (error) {
+    showToast(error.message || 'Could not load exam questions.', 'error');
+    return;
+  }
   renderQuestionBank();
   openQuestionModal(examId);
 }

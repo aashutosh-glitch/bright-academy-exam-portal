@@ -985,3 +985,30 @@ test('CSV results respect the selected columns and preserve roll order and resul
     `"Student name","Roll no.","Marks earned","Result"\r\n"'  =formula()","2","0","Fail"\r\n"Last, ""First""","10","","Absent"`);
   assert.equal(ctx.gradeResultsCSV(rows, []), '');
 });
+
+test('right-click is silent in exams and review permits developer tools and video focus', () => {
+  const ctx = browserScripts('js/student/proctor.js');
+  const violations = [];
+  ctx.logViolation = reason => violations.push(reason);
+  ctx.showPrivacyShield = () => assert.fail('Review focus should not hide the video');
+  for (const mode of ['exam', 'review']) {
+    runInContext(`proctorActive = true; proctorMode = '${mode}';`, ctx);
+    let blocked = false;
+    ctx.handleContextMenu({ preventDefault() { blocked = true; } });
+    assert.equal(blocked, true);
+    assert.equal(violations.length, 0);
+    for (const shortcut of [{ key: 'F12' }, { key: 'I', ctrlKey: true, shiftKey: true }, { key: 'i', metaKey: true, altKey: true }]) {
+      blocked = false;
+      ctx.handleProctorKeydown({ ...shortcut, preventDefault() { blocked = true; }, stopPropagation() {} });
+      assert.equal(blocked, mode === 'exam');
+    }
+    assert.equal(violations.length, mode === 'exam' ? 3 : 0);
+    violations.length = 0;
+    if (mode === 'review') {
+      ctx.handleWindowBlur();
+      ctx.handleFullscreenChange();
+      ctx.handleVisibility();
+      assert.equal(violations.length, 0);
+    }
+  }
+});

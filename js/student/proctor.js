@@ -136,7 +136,7 @@ function detachProctorGuards() {
   document.body.classList.remove('proctor-secure-active', 'proctor-content-hidden');
 }
 function handleVisibility() {
-  if (!proctorActive) return;
+  if (!proctorActive || proctorMode !== 'exam') return;
   if (document.visibilityState === 'hidden') {
     lastVisibilityAt = Date.now();
     showPrivacyShield('Protected session paused while the page is hidden.');
@@ -147,8 +147,9 @@ function handleVisibility() {
   }
 }
 function handleWindowBlur() {
+  if (!proctorActive || proctorMode !== 'exam') return;
   showPrivacyShield('Protected content hidden until this window is focused.');
-  blurTimer = setTimeout(() => { if (proctorActive) logViolation('Window focus lost'); }, 600);
+  blurTimer = setTimeout(() => { if (proctorActive && proctorMode === 'exam') logViolation('Window focus lost'); }, 600);
 }
 function handleWindowFocus() {
   clearTimeout(blurTimer);
@@ -156,7 +157,7 @@ function handleWindowFocus() {
   if (proctorActive) updateProctorSession('focused');
 }
 function handleFullscreenChange() {
-  if (proctorActive && !document.fullscreenElement) logViolation('Fullscreen exited');
+  if (proctorActive && proctorMode === 'exam' && !document.fullscreenElement) logViolation('Fullscreen exited');
 }
 function handleClipboardAttempt(e) {
   if (!proctorActive) return;
@@ -164,9 +165,7 @@ function handleClipboardAttempt(e) {
   logViolation(`${e.type[0].toUpperCase()+e.type.slice(1)} attempt blocked`);
 }
 function handleContextMenu(e) {
-  if (!proctorActive) return;
-  e.preventDefault();
-  logViolation('Right-click blocked');
+  if (proctorActive) e.preventDefault();
 }
 function handleProctorKeydown(e) {
   if (!proctorActive) return;
@@ -176,7 +175,10 @@ function handleProctorKeydown(e) {
   const blockedCtrl = modifier && ['c','v','x','s','p','u','a','f','g','r'].includes(key);
   const macScreenshot = e.metaKey && e.shiftKey && ['3','4','5','digit3','digit4','digit5'].includes(code || key);
   const windowsSnip = e.metaKey && e.shiftKey && (key === 's' || code === 'keys');
-  const devTools = key === 'f12' || (modifier && e.shiftKey && ['i','j','c'].includes(key));
+  const devTools = key === 'f12' ||
+    (modifier && e.shiftKey && ['i','j','c'].includes(key)) ||
+    (e.metaKey && e.altKey && ['i','j','c','u'].includes(key));
+  if (proctorMode === 'review' && (devTools || (modifier && key === 'u'))) return;
   const printScreen = key === 'printscreen' || code === 'printscreen';
   if (e.metaKey && e.shiftKey && !devTools) armScreenshotChord();
   if (blockedCtrl || macScreenshot || windowsSnip || devTools || printScreen) {

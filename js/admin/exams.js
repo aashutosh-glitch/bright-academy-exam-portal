@@ -99,6 +99,7 @@ function renderExamPage() {
       <td class="exam-question-cell"><strong>${qCount}</strong> <button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${e.id}')">View</button></td>
       <td class="row-actions">
         <button class="btn btn-outline btn-sm" onclick="addQuestionsForExam('${e.id}')">Add Questions</button>
+        <button class="btn btn-outline btn-sm" onclick="copyExamPaper('${e.id}')">Copy</button>
         <button class="btn btn-outline btn-sm" onclick="openEditExam('${e.id}')">Edit</button>
         ${e.status==='draft'?`<button class="btn btn-green btn-sm" onclick="publishExam('${e.id}')">Publish</button>`:''}
         <span class="paper-review-actions">
@@ -109,6 +110,52 @@ function renderExamPage() {
     </tr>`;
   }).join('') || `<tr><td colspan="10" class="table-empty">${search || status || selectedFolder ? 'No papers match these filters. Try clearing a filter.' : 'No examination papers yet. Create one above.'}</td></tr>`;
   syncFolderRows();
+}
+
+async function copyExamPaper(examId) {
+  const source = getExams().find(exam => exam.id === examId);
+  if (!source) return;
+  document.getElementById('copyExamId').value = examId;
+  document.getElementById('copyExamTitle').value = `${source.title} (Copy)`;
+  document.getElementById('copyExamDuration').value = Number(source.duration || 60);
+  document.getElementById('copyExamReview').checked = Boolean(source.reviewEnabled);
+  document.getElementById('copyExamTimer').value = source.timerEnabled === false ? 'open' : 'timed';
+  document.getElementById('copyExamStart').value = toLocal(new Date(Date.now() + 86400000));
+  toggleCopyExamFields();
+  const select = document.getElementById('copyExamFolder');
+  select.innerHTML = '<option value="">Unfiled</option>' + getExamFolders().map(folder => `<option value="${escapeAttr(folder.id)}">${escapeHTML(folder.name)}</option>`).join('');
+  select.value = source.folderId || '';
+  document.getElementById('copyExamModal').classList.remove('is-hidden');
+  focusField('copyExamTitle');
+}
+
+function toggleCopyExamFields() {
+  const open = document.getElementById('copyExamTimer')?.value === 'open';
+  const startField = document.getElementById('copyExamStart')?.closest('.input-group');
+  const durationField = document.getElementById('copyExamScheduleField');
+  if (startField) startField.style.display = open ? 'none' : '';
+  if (durationField) durationField.style.display = open ? 'none' : '';
+  const help = document.getElementById('copyExamTypeHelp');
+  if (help) help.textContent = open ? 'Available anytime while published; students submit when ready.' : 'Starts at the selected time and closes after the duration.';
+}
+
+async function submitCopyExam() {
+  const source = getExams().find(exam => exam.id === document.getElementById('copyExamId').value);
+  const title = document.getElementById('copyExamTitle').value.trim();
+  const openMock = document.getElementById('copyExamTimer').value === 'open';
+  const startAt = openMock ? new Date().toISOString() : new Date(document.getElementById('copyExamStart').value).toISOString();
+  const durationMinutes = openMock ? 60 : Number(document.getElementById('copyExamDuration').value);
+  if (!source || title.length < 3 || !Number.isInteger(durationMinutes) || durationMinutes < 5 || Number.isNaN(Date.parse(startAt))) return showToast('Complete the copy details first.', 'error');
+  try {
+    const result = await window.BrightAPI.copyExam(source.id, {
+      title, folderId: document.getElementById('copyExamFolder').value || null, startAt, durationMinutes,
+      timerEnabled: document.getElementById('copyExamTimer').value === 'timed', reviewEnabled: document.getElementById('copyExamReview').checked
+    });
+    upsertExamLocal(result.exam);
+    closeModal('copyExamModal');
+    renderExamPage();
+    showToast('Paper copied as a draft.', 'success');
+  } catch (error) { showToast(error.message || 'Could not copy the paper.', 'error'); }
 }
 
 function syncFolderRows() {
@@ -203,6 +250,7 @@ function renderExamFolderManager(data = getData(), openFolder) {
             ${paperReviewButton(exam, true)}
             <div class="paper-folder-actions">
               <button class="btn btn-outline btn-sm" onclick="addQuestionsForExam('${escapeAttr(exam.id)}')">Add questions</button>
+              <button class="btn btn-outline btn-sm" onclick="copyExamPaper('${escapeAttr(exam.id)}')">Copy</button>
               <button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${escapeAttr(exam.id)}')">View questions</button>
               ${id ? `<button class="btn btn-ghost btn-sm" onclick="filePaper('${escapeAttr(exam.id)}', null)">Unfile</button>` : ''}
             </div>
@@ -416,7 +464,7 @@ async function saveExamUnlocked(options={}) {
   if (!Number.isInteger(duration) || duration < 5 || duration > 360) { showToast('Choose a duration from 5 to 360 minutes.', 'error'); return; }
   const totalMarks = parseInt(document.getElementById('newExamTotalMarks').value) || 100;
   const passMarks = parseInt(document.getElementById('newExamPassMarks').value) || 40;
-  const status = document.getElementById('newExamStatus').value;
+  const status = options.continueToQuestions ? 'draft' : document.getElementById('newExamStatus').value;
   const editId = document.getElementById('editExamId').value;
   const existing = editId ? getExams().find(e=>e.id===editId) : null;
   const start = timerEnabled ? new Date(document.getElementById('newExamStart').value).getTime() : existing?.start || Date.now();

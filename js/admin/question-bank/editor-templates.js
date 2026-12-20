@@ -63,7 +63,7 @@ function contentTableEditorTemplate(draftId, table, tableIndex) {
                     <label>Correct answer<span data-editor-answer-control></span></label>
                     <div class="content-table-answer-choices-field is-hidden"><span>Dropdown choices, one per box</span><div class="content-table-choice-list" data-editor-choice-list></div><button class="btn btn-ghost btn-sm" type="button" onclick="addContentTableChoice('${draftId}',${tableIndex})">+ Add choice</button></div>
                     <label class="content-table-answer-tolerance-field is-hidden">Accepted tolerance<input class="input-field" data-editor-answer-tolerance type="number" min="0" step="any" value="0" oninput="syncContentTableAnswer('${draftId}',${tableIndex})"></label>
-                    <label>Marks<input class="input-field" data-editor-answer-weight type="number" min="0" step="0.01" value="0" oninput="syncContentTableAnswer('${draftId}',${tableIndex})"></label>
+                    <label>Marks<input class="input-field" data-editor-answer-weight type="number" min="0" step="0.01" value="1" oninput="syncContentTableAnswer('${draftId}',${tableIndex})"></label>
                   </div>
                 </div>
     </aside>
@@ -469,7 +469,7 @@ function setContentTableAnswerType(select, draftId, tableIndex) {
     cell.dataset.answer = '';
     cell.dataset.choices = '[]';
     cell.dataset.tolerance = '0';
-    if (previousType === 'text') cell.dataset.weight = '0';
+    if (previousType === 'text') cell.dataset.weight = '1';
   }
   if (select.value === 'text') {
     delete cell.dataset.answerType;
@@ -482,7 +482,7 @@ function setContentTableAnswerType(select, draftId, tableIndex) {
     cell.dataset.answer ||= '';
     cell.dataset.choices ||= '[]';
     cell.dataset.tolerance ||= '0';
-    cell.dataset.weight ||= '0';
+    cell.dataset.weight ||= '1';
   }
   fillContentTableToolbar(card, cell);
   updateContentTableCellAnswer(cell);

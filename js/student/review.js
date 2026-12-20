@@ -206,7 +206,9 @@ function reviewQuestionCardHTML(q, i, sub) {
 }
 
 function tableQuestionIsCorrect(question, answers) {
-  const cells = (question.options?.__contentTables || []).flatMap(table => (table.answerCells || []).map(cell => ({ ...cell, tableId: table.id })));
+  const cells = (question.options?.__contentTables || []).flatMap(table => (table.answerCells || [])
+    .filter(cell => Number(cell.weight ?? 1) > 0)
+    .map(cell => ({ ...cell, tableId: table.id })));
   const responses = new Map(answers.map(item => {
     const [prefix, tableId, row, column, ...rest] = String(item).split(':');
     return [`${prefix}:${tableId}:${row}:${column}`, rest.join(':')];

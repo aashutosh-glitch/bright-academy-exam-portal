@@ -288,6 +288,7 @@ export async function registerQuestionRoutes(app, opts={}) {
     const saved = await prisma.$transaction(async tx => {
       const exam = await tx.exam.findUnique({ where: { id: examId } });
       assertTeacherOwnsExam(request.auth.user, exam);
+      if (exam.status === 'PUBLISHED') throw badRequest('Return the exam to Draft before changing questions');
       const existing = await tx.question.findMany({ where: { examId }, orderBy: { sortOrder: 'asc' } });
       const matching = existing.filter(question => question.options?.__caseId === caseId);
       if (!taskIds && matching.length) return matching;
@@ -331,6 +332,7 @@ export async function registerQuestionRoutes(app, opts={}) {
     await prisma.$transaction(async (tx) => {
       const exam = await tx.exam.findUnique({ where: { id: examId } });
       assertTeacherOwnsExam(request.auth.user, exam);
+      if (exam.status === 'PUBLISHED') throw badRequest('Return the exam to Draft before changing questions');
       const questions = await tx.question.findMany({ where: { examId }, select: { id: true, options: true, sortOrder: true } });
       if (questionId && !questions.some(question => question.id === questionId)) {
         throw badRequest('Choose a question from this exam');
@@ -399,15 +401,17 @@ export async function registerQuestionRoutes(app, opts={}) {
     const body = validate(questionSchema.partial(), request.body);
     const existing = await prisma.question.findUnique({
       where: { id: request.params.id },
-      include: { exam: { select: { createdById: true } } }
+      include: { exam: { select: { createdById: true, status: true } } }
     });
     if (!existing) throw notFound('Question not found');
     assertTeacherOwnsExam(request.auth.user, existing.exam);
+    if (existing.exam.status === 'PUBLISHED') throw badRequest('Return the exam to Draft before changing questions');
     const merged = { ...existing, ...body };
     validateQuestionPrompt(merged);
     validateCorrectKeys(merged);
     await verifyQuestionImages(merged, existing);
     if (merged.type === 'MATRIX') body.points = merged.points;
+    if (merged.type === 'SCENARIO') body.points = merged.points;
     if (merged.type === 'TABLE') {
       body.points = merged.points;
       body.options = merged.options;
@@ -422,10 +426,11 @@ export async function registerQuestionRoutes(app, opts={}) {
   app.delete(`${opts.prefix}/questions/:id`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const existing = await prisma.question.findUnique({
       where: { id: request.params.id },
-      include: { exam: { select: { createdById: true } } }
+      include: { exam: { select: { createdById: true, status: true } } }
     });
     if (!existing) throw notFound('Question not found');
     assertTeacherOwnsExam(request.auth.user, existing.exam);
+    if (existing.exam.status === 'PUBLISHED') throw badRequest('Return the exam to Draft before changing questions');
     if (existing.options?.__caseTitle && await prisma.question.count({
       where: { examId: existing.examId, id: { not: existing.id }, options: { path: ['__caseId'], equals: existing.options.__caseId } }
     })) throw badRequest('Remove the other tasks before deleting the case background');

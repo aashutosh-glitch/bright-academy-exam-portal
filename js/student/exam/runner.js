@@ -188,7 +188,8 @@ function answerComplete(question, ans) {
     return parts.length > 0 && parts.every(part => answeredParts.has(part.id));
   }
   if (normalizeStudentQuestionType(question?.type) === 'table') {
-    const cells = (question?.options?.__contentTables || []).flatMap(table => table.answerCells || []);
+    const cells = (question?.options?.__contentTables || []).flatMap(table => (table.answerCells || [])
+      .filter(cell => Number(cell.weight ?? 1) > 0));
     return cells.length > 0 && Array.isArray(ans) && ans.length >= cells.length;
   }
   return Array.isArray(ans) ? ans.length > 0 : Boolean(ans);

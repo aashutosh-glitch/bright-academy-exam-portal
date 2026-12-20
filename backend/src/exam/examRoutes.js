@@ -42,6 +42,14 @@ function assertReasonableMarks(totalMarks, passMarks) {
   if (passMarks > totalMarks) throw badRequest('Pass marks cannot be higher than total marks');
 }
 
+async function assertQuestionMarksMatch(prismaClient, examId, totalMarks) {
+  const result = await prismaClient.question.aggregate({ where: { examId }, _count: { _all: true }, _sum: { points: true } });
+  if (!result._count._all) throw badRequest('Add at least one question before publishing');
+  if (Math.abs(Number(result._sum.points || 0) - Number(totalMarks)) > 0.000001) {
+    throw badRequest(`Question marks must total ${totalMarks} before publishing`);
+  }
+}
+
 function examSummaryShape(exam, includeFolder = false) {
   const { _count, questions, group, folder, ...summary } = exam;
   return {
@@ -92,6 +100,7 @@ export async function registerExamRoutes(app, opts={}) {
     const endAt = body.timerEnabled ? new Date(startAt.getTime() + body.durationMinutes * 60000) : new Date(body.endAt);
     assertReasonableExamDates(startAt, endAt);
     assertReasonableMarks(body.totalMarks, body.passMarks);
+    if (body.status === 'PUBLISHED') throw badRequest('Add questions before publishing the exam');
     if (body.groupId) throw badRequest('Set exam access through its folder');
     const folder = body.folderId ? await prisma.examFolder.findUnique({ where: { id: body.folderId } }) : null;
     if (body.folderId && (!folder || folder.createdById !== request.auth.user.id)) throw badRequest('Selected folder is unavailable');
@@ -156,6 +165,10 @@ export async function registerExamRoutes(app, opts={}) {
       if (accessChanges && !body.confirmAccessChange) throw badRequest('Confirm the change to student access before moving this paper');
     }
     const { groupId, confirmAccessChange, ...changes } = body;
+    const totalMarksChanged = body.totalMarks !== undefined && body.totalMarks !== existing.totalMarks;
+    if (body.status === 'PUBLISHED' || (existing.status === 'PUBLISHED' && totalMarksChanged)) {
+      await assertQuestionMarksMatch(prisma, existing.id, body.totalMarks ?? existing.totalMarks);
+    }
 
     const updateExam = prisma.exam.update({
       where: { id: request.params.id },
@@ -193,14 +206,40 @@ export async function registerExamRoutes(app, opts={}) {
   app.post(`${opts.prefix}/:id/publish`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const existing = await prisma.exam.findUnique({ where: { id: request.params.id } });
     assertTeacherOwnsExam(request.auth.user, existing);
-    const questionCount = await prisma.question.count({ where: { examId: request.params.id } });
-    if (!questionCount) throw badRequest('Add at least one question before publishing');
+    await assertQuestionMarksMatch(prisma, request.params.id, existing.totalMarks);
     const exam = await prisma.exam.update({
       where: { id: request.params.id },
       data: { status: 'PUBLISHED', publishedAt: new Date() }
     });
     invalidateStudentPaper(exam.id);
     await audit({ actorId: request.auth.user.id, action: 'EXAM_PUBLISHED', entityType: 'Exam', entityId: exam.id, request });
+    return { exam };
+  });
+
+  app.post(`${opts.prefix}/:id/copy`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
+    const body = validate(z.object({
+      title: z.string().min(3).max(180), folderId: z.string().optional().nullable(),
+      startAt: z.string().datetime(), durationMinutes: z.number().int().min(5).max(360),
+      timerEnabled: z.boolean(), reviewEnabled: z.boolean().default(false)
+    }), request.body);
+    const source = await prisma.exam.findUnique({ where: { id: request.params.id }, include: { questions: { orderBy: { sortOrder: 'asc' } } } });
+    assertTeacherOwnsExam(request.auth.user, source);
+    const folder = body.folderId ? await prisma.examFolder.findUnique({ where: { id: body.folderId } }) : null;
+    if (body.folderId && (!folder || folder.createdById !== request.auth.user.id)) throw badRequest('Selected folder is unavailable');
+    const startAt = new Date(body.startAt);
+    const endAt = new Date(startAt.getTime() + body.durationMinutes * 60000);
+    assertReasonableExamDates(startAt, endAt);
+    const exam = await prisma.$transaction(async tx => {
+      const copy = await tx.exam.create({ data: {
+        title: body.title, subjectName: source.subjectName, durationMinutes: body.durationMinutes,
+        totalMarks: source.totalMarks, passMarks: source.passMarks, timerEnabled: body.timerEnabled,
+        startAt, endAt, reviewEnabled: body.reviewEnabled, status: 'DRAFT', createdById: request.auth.user.id,
+        folderId: body.folderId || null, groupId: folder?.accessGroupId || null
+      } });
+      if (source.questions.length) await tx.question.createMany({ data: source.questions.map(({ id, ...question }) => ({ ...question, examId: copy.id })) });
+      return copy;
+    });
+    await audit({ actorId: request.auth.user.id, action: 'EXAM_COPIED', entityType: 'Exam', entityId: exam.id, request, after: exam });
     return { exam };
   });
 

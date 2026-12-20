@@ -9,10 +9,12 @@ LOG_DIR="$ROOT_DIR/.infra/logs"
 
 mkdir -p "$REDIS_DIR" "$LOG_DIR"
 
-if ! "$RUNTIME/pg_isready" -h 127.0.0.1 -p 5432 -U bright_exam >/dev/null 2>&1; then
-  "$RUNTIME/pg_ctl" -D "$PGDATA" -l "$LOG_DIR/postgres.log" -o "-k /private/tmp -p 5432" start
+DB_PORT="${DB_PORT:-5432}"
+
+if ! nc -z 127.0.0.1 "$DB_PORT" >/dev/null 2>&1; then
+  "$RUNTIME/pg_ctl" -D "$PGDATA" -l "$LOG_DIR/postgres.log" -o "-k /private/tmp -p $DB_PORT" start
 else
-  echo "PostgreSQL is already running on 127.0.0.1:5432"
+  echo "PostgreSQL is already running on 127.0.0.1:$DB_PORT"
 fi
 
 if ! "$RUNTIME/redis-cli" -h 127.0.0.1 -p 6379 ping >/dev/null 2>&1; then

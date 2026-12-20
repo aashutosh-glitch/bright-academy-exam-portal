@@ -54,10 +54,11 @@ export function studentQuestionShape(question) {
       ...(table.caption !== undefined ? { caption: table.caption } : {}),
       ...(table.rowStyles !== undefined ? { rowStyles: table.rowStyles } : {}),
       ...(table.cellStyles !== undefined ? { cellStyles: table.cellStyles } : {}),
-      answerCells: (Array.isArray(table.answerCells) ? table.answerCells : []).map(({ row, column, type, choices }) => ({
+      answerCells: (Array.isArray(table.answerCells) ? table.answerCells : []).map(({ row, column, type, choices, weight }) => ({
         row,
         column,
         type,
+        ...(weight !== undefined ? { weight } : {}),
         ...(Array.isArray(choices) ? { choices } : {})
       }))
     }));

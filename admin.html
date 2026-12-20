@@ -919,6 +919,20 @@
   </div>
 </div>
 
+<div class="modal-backdrop is-hidden" id="copyExamModal" role="dialog" aria-labelledby="copyExamModalTitle">
+  <div class="modal modal-wide exam-setup-modal">
+    <div class="modal-header"><div><h2 id="copyExamModalTitle">Copy examination paper</h2><p class="modal-subtitle">Create an independent draft for another batch or date.</p></div><button type="button" class="modal-close" aria-label="Close dialog" onclick="closeModal('copyExamModal')">×</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="copyExamId">
+      <div class="input-group"><label class="input-label" for="copyExamTitle">Paper title *</label><input class="input-field" id="copyExamTitle"></div>
+      <div class="two-column-grid"><div class="input-group"><label class="input-label" for="copyExamFolder">Target folder</label><select class="input-field" id="copyExamFolder"><option value="">Unfiled</option></select></div><div class="input-group"><label class="input-label" for="copyExamStart">Starts at</label><input class="input-field" type="datetime-local" id="copyExamStart"></div></div>
+      <div class="two-column-grid"><div class="input-group" id="copyExamScheduleField"><label class="input-label" for="copyExamDuration">Duration (minutes)</label><input class="input-field" type="number" id="copyExamDuration" min="5" max="360"></div><div class="input-group"><label class="input-label" for="copyExamTimer">Exam type</label><select class="input-field" id="copyExamTimer" onchange="toggleCopyExamFields()"><option value="timed">Scheduled class test</option><option value="open">Open mock</option></select><p class="field-help" id="copyExamTypeHelp"></p></div></div>
+      <label class="input-checkbox"><input type="checkbox" id="copyExamReview"> Allow review after submission</label>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline" onclick="closeModal('copyExamModal')">Cancel</button><button type="button" class="btn btn-primary" onclick="submitCopyExam()">Create draft copy</button></div>
+  </div>
+</div>
+
 <!-- ===== FOLDER ACCESS MODAL ===== -->
 <div class="modal-backdrop" id="accessGroupModal" hidden>
 <div class="modal modal-wide access-setup-modal" role="dialog" aria-modal="true" aria-labelledby="accessGroupModalTitle">
@@ -1310,18 +1324,18 @@
 <script defer src="js/api/user-normalizers.js?v=20261211-teacher-requests"></script>
 <script defer src="js/api/payloads.js?v=20261212-drive-video"></script>
 <script defer src="js/api/attempt-normalizers.js?v=20261211-roll-review"></script>
-<script defer src="js/api/client.js?v=20261214-folder-requests"></script>
+<script defer src="js/api/client.js?v=20261220-copy-paper"></script>
 <script defer src="js/shared/portal-format.js?v=20261213-security-fixes"></script>
 <script defer src="js/shared/ui.js?v=20261214-dialog-focus"></script>
 <script defer src="js/admin/core.js?v=20261214-admin-runtime"></script>
 <script defer src="js/admin/profile.js?v=20261214-staff-role"></script>
 <script defer src="js/admin/dashboard.js?v=20261214-folder-requests"></script>
 <script defer src="js/admin/groups.js?v=20261214-dialog-focus"></script>
-<script defer src="js/admin/exams.js?v=20261214-folder-requests"></script>
+<script defer src="js/admin/exams.js?v=20261220-copy-mode-2"></script>
 <script defer src="js/admin/question-bank/state.js?v=20261125-image-only-question-1"></script>
-<script defer src="js/admin/question-bank/list.js?v=20261212-security-audit"></script>
+<script defer src="js/admin/question-bank/list.js?v=20261220-marks-fix"></script>
 <script defer src="js/admin/question-bank/question-data.js?v=20261206-grouped-choices"></script>
-<script defer src="js/admin/question-bank/editor-templates.js?v=20261213-security-fixes"></script>
+<script defer src="js/admin/question-bank/editor-templates.js?v=20261220-marks-fix"></script>
 <script defer src="js/admin/question-bank/editor-controls.js?v=20261213-security-fixes"></script>
 <script defer src="js/admin/question-bank/draft-editor.js?v=20261213-security-fixes"></script>
 <script defer src="js/admin/question-bank/actions.js?v=20261214-dialog-focus"></script>

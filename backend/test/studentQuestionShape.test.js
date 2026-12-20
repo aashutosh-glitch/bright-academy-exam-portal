@@ -30,7 +30,7 @@ test('removes numeric answer data while preserving public table content', () => 
     __contentTables: [{
       columns: ['Particulars'],
       rows: [['Revenue']],
-      answerCells: [{ row: 0, column: 0, type: 'number' }]
+      answerCells: [{ row: 0, column: 0, type: 'number', weight: 1 }]
     }]
   });
   assert.equal('correctKeys' in result, false);
@@ -63,7 +63,7 @@ test('removes table answer keys, marks, and tolerances while preserving choices'
   });
 
   assert.equal(result.options.__contentTables[0].followUpText, 'Calculate the total.');
-  assert.deepEqual(result.options.__contentTables[0].answerCells, [{ row: 0, column: 1, type: 'select', choices: ['Sales', 'Other'] }]);
+  assert.deepEqual(result.options.__contentTables[0].answerCells, [{ row: 0, column: 1, type: 'select', weight: 2, choices: ['Sales', 'Other'] }]);
 });
 
 test('preserves ordinary answer choices', () => {
@@ -137,6 +137,7 @@ test('case metadata is public and fill-in task answer keys stay private', () => 
   assert.equal(result.options.__caseImageFollowUp, 'Amounts in thousands.');
   assert.equal(result.points, 4.5);
   assert.equal(result.options.__contentTables[0].answerCells[0].answer, undefined);
+  assert.equal(result.options.__contentTables[0].answerCells[0].weight, 4.5);
 });
 
 test('publishes grouped options without their correct selections', () => {

@@ -129,6 +129,12 @@ window.BrightAPI = {
     return { exam: normalizeExam(result.exam) };
   },
 
+  async copyExam(id, options) {
+    await requireBackendAuth();
+    const result = await apiRequest(`/exams/${id}/copy`, { method: 'POST', body: options });
+    return { exam: normalizeExam(result.exam) };
+  },
+
   async deleteExam(id) {
     await requireBackendAuth();
     await apiRequest(`/exams/${id}`, { method: 'DELETE' });
