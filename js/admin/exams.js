@@ -229,6 +229,7 @@ function renderExamFolderManager(data = getData(), openFolder) {
     const id = escapeAttr(folder.id);
     if (folder !== activeFolder) return `<div id="papers-${id}" hidden></div>`;
     const papers = papersByFolder.get(folder.id) || [];
+    paperCategoryChoices.delete(folder.id);
     const filtered = papers.filter(paper => matchesPaperFilters(folder.id, paper)).sort(newestPaper);
     const unfiledOptions = id ? (papersByFolder.get('') || [])
       .map(exam => `<option value="${escapeAttr(exam.id)}">${escapeHTML(exam.title)}</option>`).join('') : '';
@@ -254,10 +255,14 @@ function renderExamFolderManager(data = getData(), openFolder) {
       </header>
       <div class="paper-folder-body">
         ${unfiledOptions ? `<form class="paper-folder-row paper-folder-file" onsubmit="event.preventDefault(); filePaper(this.elements.paper.value, '${id}')"><select class="input-field" name="paper" aria-label="Unfiled paper" required><option value="">Choose an unfiled paper</option>${unfiledOptions}</select><button class="btn btn-outline btn-sm">Add paper</button></form>` : ''}
-        ${paperTabs(folder.id, papers)}
-        <div class="paper-folder-papers">
-          ${filtered.length ? '<div class="paper-folder-columns"><span>Paper</span><span>Status</span><span>Actions</span></div>' : ''}
-          ${filtered.map(exam => `<div class="paper-folder-row filed-paper" data-paper-id="${escapeAttr(exam.id)}">
+        <div class="folder-category-grid">${['WEEKLY','MOCK'].map(category => {
+          const label = category === 'MOCK' ? 'Mock tests' : 'Weekly tests';
+          const categoryPapers = filtered.filter(paper => (paper.examType || 'WEEKLY') === category);
+          return `<section class="folder-category-column" aria-labelledby="${id}-${category}-heading">
+            <header class="folder-category-header"><div><h4 id="${id}-${category}-heading">${label}</h4><span>${categoryPapers.length} ${categoryPapers.length === 1 ? 'paper' : 'papers'}</span></div>
+              <button type="button" class="btn btn-outline btn-sm" onclick="openExamModal(); document.getElementById('newExamFolder').value='${id}'; document.getElementById('newExamCategory').value='${category}'">+ Add ${category === 'MOCK' ? 'mock' : 'weekly test'}</button></header>
+            <div class="paper-folder-papers">${categoryPapers.length ? '<div class="paper-folder-columns"><span>Paper</span><span>Status</span><span>Actions</span></div>' : `<p class="paper-folder-empty">No ${category === 'MOCK' ? 'mock' : 'weekly'} tests yet.</p>`}
+          ${categoryPapers.map(exam => `<div class="paper-folder-row filed-paper" data-paper-id="${escapeAttr(exam.id)}">
             ${paperGrip(exam)}
             ${paperReviewButton(exam, true)}
             <div class="paper-folder-actions">
@@ -266,8 +271,8 @@ function renderExamFolderManager(data = getData(), openFolder) {
               <button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${escapeAttr(exam.id)}')">View questions</button>
               ${id ? `<button class="btn btn-ghost btn-sm" onclick="filePaper('${escapeAttr(exam.id)}', null)">Unfile</button>` : ''}
             </div>
-          </div>`).join('') || `<p class="paper-folder-empty">${papers.length ? 'No papers with this status.' : 'This folder has no papers yet.'}</p>`}
-        </div>
+          </div>`).join('')}</div></section>`;
+        }).join('')}</div>
       </div>
     </section>`;
   }).join('');
