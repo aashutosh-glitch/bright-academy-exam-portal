@@ -15,10 +15,13 @@ export function assertGroupOwner(user, group) {
   }
 }
 
-export function studentExamAccessWhere(userId) {
-  return { OR: [
+export function studentExamAccessWhere(userId, now = new Date()) {
+  return { AND: [
+    { OR: [{ visibleAt: null }, { visibleAt: { lte: now } }] },
+    { OR: [
     { groupId: null },
     { group: { enrollments: { some: { userId, status: 'ACTIVE' } } } }
+    ] }
   ] };
 }
 

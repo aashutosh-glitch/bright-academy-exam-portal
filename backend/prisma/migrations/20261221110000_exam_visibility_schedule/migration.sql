@@ -1,0 +1,1 @@
+ALTER TABLE "Exam" ADD COLUMN "visibleAt" TIMESTAMP(3);

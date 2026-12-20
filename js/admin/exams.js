@@ -410,6 +410,7 @@ function openExamModal() {
   document.getElementById('newExamStatus').value = 'draft';
   const now = new Date(); const later = new Date(now.getTime()+7*24*60*60*1000);
   document.getElementById('newExamStart').value = toLocal(later);
+  document.getElementById('newExamVisibleAt').value = '';
   toggleExamTimerFields();
   document.getElementById('examModal').style.display = 'flex';
   focusField('newExamTitle');
@@ -430,6 +431,7 @@ function openEditExam(id) {
   document.getElementById('newExamPassMarks').value = exam.passMarks || 40;
   document.getElementById('newExamMode').value = exam.timerEnabled === false ? 'mock' : 'class';
   document.getElementById('newExamStatus').value = exam.status;
+  document.getElementById('newExamVisibleAt').value = exam.visibleAt ? toLocal(new Date(exam.visibleAt)) : '';
   document.getElementById('newExamStart').value = toLocal(new Date(exam.start));
   toggleExamTimerFields();
   document.getElementById('examModal').style.display = 'flex';
@@ -504,6 +506,7 @@ async function saveExamUnlocked(options={}) {
     passMarks,
     timerEnabled,
     status,
+    visibleAt: document.getElementById('newExamVisibleAt').value ? new Date(document.getElementById('newExamVisibleAt').value).toISOString() : null,
     reviewEnabled: existing ? !!existing.reviewEnabled : false,
     start,
     end,

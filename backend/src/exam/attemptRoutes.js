@@ -196,10 +196,10 @@ export async function registerAttemptRoutes(app, opts={}) {
       select: {
         id: true, title: true, groupId: true, subjectName: true, durationMinutes: true,
         totalMarks: true, passMarks: true, timerEnabled: true, startAt: true, endAt: true,
-        reviewEnabled: true, status: true
+        reviewEnabled: true, status: true, visibleAt: true
       }
     });
-    if (!exam || exam.status !== 'PUBLISHED') throw notFound('Exam not found');
+    if (!exam || exam.status !== 'PUBLISHED' || (exam.visibleAt && exam.visibleAt > now)) throw notFound('Exam not found');
     await assertStudentCanAccessExam(request.auth.user.id, exam);
     if (exam.timerEnabled && (now < exam.startAt || now >= exam.endAt)) throw forbidden('Exam is not open');
     const paper = await loadStudentPaper(exam);

@@ -23,6 +23,7 @@ const examSchema = z.object({
   startAt: z.string().datetime(),
   endAt: z.string().datetime(),
   status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).default('DRAFT'),
+  visibleAt: z.string().datetime().nullable().optional(),
   reviewEnabled: z.boolean().default(false)
 });
 
@@ -75,6 +76,7 @@ export async function registerExamRoutes(app, opts={}) {
       where: isStaff ? examOwnerWhere(request) : {
         AND: [
           { status: 'PUBLISHED' },
+          { OR: [{ visibleAt: null }, { visibleAt: { lte: new Date() } }] },
           studentExamAccessWhere(request.auth.user.id),
           {
             OR: [
@@ -142,6 +144,7 @@ export async function registerExamRoutes(app, opts={}) {
         reviewEnabled: body.reviewEnabled,
         createdById: request.auth.user.id,
         publishedAt: body.status === 'PUBLISHED' ? new Date() : null
+        ,visibleAt: body.visibleAt ? new Date(body.visibleAt) : null
       }
     });
     await audit({ actorId: request.auth.user.id, action: 'EXAM_CREATED', entityType: 'Exam', entityId: exam.id, request, after: exam });
@@ -181,6 +184,7 @@ export async function registerExamRoutes(app, opts={}) {
         startAt,
         endAt,
         publishedAt: body.status === 'PUBLISHED' && existing.status !== 'PUBLISHED' ? new Date() : existing.publishedAt
+        ,visibleAt: body.visibleAt === undefined ? existing.visibleAt : (body.visibleAt ? new Date(body.visibleAt) : null)
       }
     });
     const [exam] = await prisma.$transaction([

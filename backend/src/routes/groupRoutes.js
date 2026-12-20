@@ -247,7 +247,7 @@ export async function registerGroupRoutes(app, opts={}) {
         group: {
           include: {
             folder: folderSelect,
-            exams: { where: { status: 'PUBLISHED' }, select: { id: true, title: true, subjectName: true, status: true } },
+            exams: { where: { status: 'PUBLISHED', OR: [{ visibleAt: null }, { visibleAt: { lte: new Date() } }] }, select: { id: true, title: true, subjectName: true, status: true } },
             _count: { select: { exams: true, allowedStudents: true, enrollments: true } }
           }
         }

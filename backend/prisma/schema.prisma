@@ -192,6 +192,7 @@ model Exam {
   endAt           DateTime
   createdById     String
   publishedAt     DateTime?
+  visibleAt       DateTime?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
