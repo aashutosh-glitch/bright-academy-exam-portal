@@ -80,17 +80,26 @@ function examCardHTML(exam, subs) {
   const submitted = subs[exam.id] && subs[exam.id][session.userId];
   const live = now >= Number(exam.start) && now < Number(exam.end);
   const untimed = exam.timerEnabled === false;
+  const closedMock = untimed && exam.reviewEnabled === true; // answers released, so the mock no longer accepts attempts
+  const locked = !submitted && exam.lockedBy;
   const minsUntil = Math.round((exam.start - now) / 60000);
-  const countdownLabel = submitted ? 'Completed' : exam.missed ? 'Missed' : untimed ? '● Open mock' : live ? '● Live now' : (minsUntil < 60 ? `in ${minsUntil}m` : minsUntil < 1440 ? `in ${Math.round(minsUntil/60)}h` : `in ${Math.round(minsUntil/1440)}d`);
-  const startStr = new Date(exam.start).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const countdownLabel = submitted ? 'Completed' : exam.missed ? 'Missed' : closedMock ? 'Closed' : locked && live ? 'Locked' : live && exam.kind === 'MOCK' ? '● Open now' : untimed ? '● Open mock' : live ? '● Live now' : (minsUntil < 60 ? `in ${minsUntil}m` : minsUntil < 1440 ? `in ${Math.round(minsUntil/60)}h` : `in ${Math.round(minsUntil/1440)}d`);
+  const dateText = value => new Date(value).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  // A mock is on demand from its open date (sometimes with a close); each student gets its full length from when they start.
+  const startStr = exam.kind !== 'MOCK' ? dateText(exam.start)
+    : !exam.openEnded ? `${dateText(exam.start)} – ${dateText(exam.end)}` : `From ${dateText(exam.start)}`;
 
   let actionBtn = '';
   if (submitted) {
     actionBtn = isReviewAvailable(exam)
       ? `<button class="btn btn-outline btn-sm" onclick="openReview('${exam.id}')">Review</button>`
-      : `<span class="badge badge-grey badge-dot">Review pending</span>`;
+      : `<span class="badge badge-grey badge-dot">${exam.kind === 'MOCK' ? 'Answers not released yet' : 'Review pending'}</span>`;
   } else if (exam.missed) {
     actionBtn = '';
+  } else if (closedMock) {
+    actionBtn = '<button class="btn btn-outline btn-sm" disabled>Closed</button>';
+  } else if (locked && live) {
+    actionBtn = '<button class="btn btn-outline btn-sm" disabled>Locked</button>';
   } else if ((live || untimed) && questionCount > 0) {
     actionBtn = `<button class="btn btn-primary btn-sm" onclick="startExam('${exam.id}')">Enter exam</button>`;
   } else {
@@ -103,18 +112,21 @@ function examCardHTML(exam, subs) {
       <div class="exam-card-meta">
         <span>📅 ${untimed ? 'Open anytime' : startStr}</span>
         <span>⏱ ${untimed ? 'No timer' : `${exam.duration} min`}</span>
+        ${exam.mockNumber ? `<span>Mock ${Number(exam.mockNumber)}</span>` : ''}
         <span>📝 ${questionCount} questions</span>
         <span>🎯 ${Number(exam.totalMarks || 100)} marks · pass ${Number(exam.passMarks || 40)}</span>
       </div>
+      ${locked ? `<div class="review-unavailable">Finish Mock ${Number(exam.lockedBy)} first</div>` : ''}
     </div>
     <div class="exam-card-actions">
-      <span class="countdown-chip ${live && !submitted && !exam.missed?'live':''}">${countdownLabel}</span>
+      <span class="countdown-chip ${live && !submitted && !exam.missed && !locked?'live':''}">${countdownLabel}</span>
       ${actionBtn}
     </div>
   </div>`;
 }
 
 function isReviewAvailable(exam) {
+  if (exam.kind === 'MOCK') return exam.answersReleased === true;
   return exam.reviewEnabled === true && (exam.timerEnabled === false || Number(exam.end) <= Date.now());
 }
 

@@ -26,7 +26,7 @@ function openQuestionModal(preselectedExamId, sectionStart) {
   document.getElementById('editQuestionId').value = '';
   populateExamDropdowns();
   document.getElementById('qExamAssign').value = examId;
-  document.getElementById('qExamContext').innerHTML = `<strong>${exam.title}</strong><span>${exam.subject} · ${exam.status}</span>`;
+  document.getElementById('qExamContext').innerHTML = `<strong>${escapeHTML(exam.title)}</strong><span>${escapeHTML(exam.subject || '')} · ${escapeHTML(exam.status)}</span>`;
   document.getElementById('saveQuestionBtn').textContent = 'Save Question';
   const section = document.getElementById('qAuthorSection');
   section.value = sectionStart || pending?.section || (exam.questions?.some(question => question.options?.__sectionStart === 'B') ? 'B' : 'A');
@@ -56,7 +56,7 @@ function openEditQuestion(examId, qId) {
 
   populateExamDropdowns();
   document.getElementById('qExamAssign').value = examId;
-  document.getElementById('qExamContext').innerHTML = `<strong>${exam.title}</strong><span>${exam.subject} · ${exam.status}</span>`;
+  document.getElementById('qExamContext').innerHTML = `<strong>${escapeHTML(exam.title)}</strong><span>${escapeHTML(exam.subject || '')} · ${escapeHTML(exam.status)}</span>`;
   document.getElementById('saveQuestionBtn').textContent = 'Save Question';
   renderQuestionDrafts(tasks);
   document.getElementById('questionModal').style.display = 'flex';

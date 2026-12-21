@@ -27,6 +27,12 @@ enum ExamStatus {
   ARCHIVED
 }
 
+// Papers made before scheduling have no kind and keep their own dates.
+enum ExamKind {
+  WEEKLY
+  MOCK
+}
+
 enum QuestionType {
   SINGLE
   MULTI
@@ -130,6 +136,7 @@ model StudentSection {
   updatedAt   DateTime @updatedAt
 
   students    StudentProfile[]
+  schedules   ExamSchedule[]
 }
 
 model TeacherProfile {
@@ -174,6 +181,7 @@ model Exam {
   folderId        String?
   subjectId       String?
   subjectName     String
+  kind            ExamKind?
   durationMinutes Int
   totalMarks      Int           @default(100)
   passMarks       Int           @default(40)
@@ -193,11 +201,36 @@ model Exam {
   createdBy       User          @relation("ExamCreatedBy", fields: [createdById], references: [id])
   questions       Question[]
   attempts        ExamAttempt[]
+  schedules       ExamSchedule[]
 
   @@index([status, startAt, endAt])
   @@index([groupId])
   @@index([folderId])
   @@index([createdById])
+}
+
+// One sitting of a WEEKLY or MOCK paper for one section.
+// Weekly: endAt = startAt + durationMinutes. Mock: students may start between startAt and endAt.
+model ExamSchedule {
+  id              String   @id @default(cuid())
+  examId          String
+  sectionId       String
+  startAt         DateTime
+  // A mock may stay open with no closing date; a weekly test always closes at start + length.
+  endAt           DateTime?
+  durationMinutes Int
+  // Mocks unlock in this order within a section and subject.
+  mockNumber      Int?
+  answersReleasedAt DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  exam            Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
+  section         StudentSection @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  attempts        ExamAttempt[]
+
+  @@unique([examId, sectionId])
+  @@index([sectionId, endAt])
 }
 
 model ExamFolder {
@@ -286,6 +319,7 @@ model ExamAttempt {
   id              String          @id @default(cuid())
   examId          String
   userId          String
+  scheduleId      String?
   status          AttemptStatus   @default(STARTED)
   startedAt       DateTime        @default(now())
   serverEndAt     DateTime
@@ -299,10 +333,12 @@ model ExamAttempt {
 
   exam            Exam            @relation(fields: [examId], references: [id], onDelete: Cascade)
   user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schedule        ExamSchedule?   @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
   answers         AttemptAnswer[]
   proctorEvents   ProctorEvent[]
 
   @@unique([examId, userId])
+  @@index([scheduleId])
   @@index([examId, status])
   @@index([userId, status])
   @@index([status, serverEndAt])
@@ -313,6 +349,7 @@ model AttemptAnswer {
   attemptId   String
   questionId  String
   selected    String[]
+  marksAwarded Float?
   savedAt     DateTime    @default(now())
 
   attempt     ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)

@@ -1,0 +1,1 @@
+ALTER TABLE "AttemptAnswer" ADD COLUMN "marksAwarded" DOUBLE PRECISION;

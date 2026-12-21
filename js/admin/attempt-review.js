@@ -36,10 +36,14 @@ async function openAttemptReview(examId, attemptId) {
     const correctKeys = q.correctKeys || [];
     const answered = studentKeys.length > 0;
     const correct = isQuestionCorrect(attempt, q);
+    const maxMarks = Number(q.points || 1);
+    const awarded = attempt.marks?.[q.id];
     const badge = !answered
       ? '<span class="badge badge-grey">Skipped</span>'
       : type === 'written'
-      ? '<span class="badge badge-amber">For review</span>'
+      ? (awarded === undefined
+        ? '<span class="badge badge-amber">Awaiting marking</span>'
+        : `<span class="badge badge-green badge-dot">Marked ${awarded}/${maxMarks}</span>`)
       : correct
       ? '<span class="badge badge-green badge-dot">Correct</span>'
       : '<span class="badge badge-red badge-dot">Incorrect</span>';
@@ -48,7 +52,12 @@ async function openAttemptReview(examId, attemptId) {
       ? `<div class="answer-review-written">
           <strong>Student response</strong>
           <span>${answered ? escapeHTML(studentKeys[0]) : 'No answer written.'}</span>
-        </div>`
+        </div>
+        ${answered && attempt.id ? `<form class="written-mark-form toolbar-row" onsubmit="saveWrittenMark(event,'${escapeAttr(examId)}','${escapeAttr(attempt.id)}','${escapeAttr(q.id)}')">
+          <label class="input-label" for="mark-${escapeAttr(q.id)}">Marks awarded (out of ${maxMarks})</label>
+          <input class="input-field input-width-sm" id="mark-${escapeAttr(q.id)}" name="marks" type="number" min="0" max="${maxMarks}" step="any" required value="${awarded ?? ''}">
+          <button class="btn btn-primary btn-sm">Save mark</button>
+        </form>` : ''}`
       : Object.entries(options).map(([key, text]) => {
       const picked = studentKeys.includes(key);
       const right = correctKeys.includes(key);
@@ -117,6 +126,24 @@ async function openAttemptReview(examId, attemptId) {
     <div class="attempt-review-section-spaced"><div class="section-title">Proctor events</div><div class="proctor-events-box">${eventsHTML}</div></div>
   `;
   document.getElementById('attemptReviewModal').style.display = 'flex';
+}
+
+async function saveWrittenMark(event, examId, attemptId, questionId) {
+  event.preventDefault();
+  const button = event.target.querySelector('button');
+  button.disabled = true;
+  const scroller = document.getElementById('attemptReviewBody');
+  const scrollTop = scroller.scrollTop;
+  try {
+    await window.BrightAPI.markWrittenAnswer(examId, attemptId, questionId, Number(event.target.elements.marks.value));
+    showToast('Mark saved. The score has been updated.', 'success');
+    await openAttemptReview(examId, attemptId);
+    scroller.scrollTop = scrollTop;
+    renderGrades();
+  } catch (error) {
+    button.disabled = false;
+    showToast(error.message || 'Could not save the mark.', 'error');
+  }
 }
 
 function adminReviewVideoHTML(value) {

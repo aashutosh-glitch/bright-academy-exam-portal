@@ -56,6 +56,8 @@ async function syncAttemptsFromApiIfReady() {
         submittedAt: attempt.submittedAt ? new Date(attempt.submittedAt).toISOString() : new Date().toISOString(),
         violations: attempt.violations || 0,
         score: attempt.score,
+        markingPending: attempt.markingPending,
+        wrongQuestions: attempt.wrongQuestions,
         hash: attempt.hash || '',
         studentName: session.name
       };

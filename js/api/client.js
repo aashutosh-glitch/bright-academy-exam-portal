@@ -120,6 +120,21 @@ window.BrightAPI = {
     return { exam: normalizeExam(result.exam) };
   },
 
+  async saveExamSchedule(examId, sectionId, schedule) {
+    await requireBackendAuth();
+    return apiRequest(`/exams/${encodeURIComponent(examId)}/schedules/${encodeURIComponent(sectionId)}`, { method: 'PUT', body: schedule });
+  },
+
+  async deleteExamSchedule(examId, sectionId) {
+    await requireBackendAuth();
+    return apiRequest(`/exams/${encodeURIComponent(examId)}/schedules/${encodeURIComponent(sectionId)}`, { method: 'DELETE' });
+  },
+
+  async releaseMockAnswers(examId, sectionId, released) {
+    await requireBackendAuth();
+    return apiRequest(`/exams/${encodeURIComponent(examId)}/schedules/${encodeURIComponent(sectionId)}/answers`, { method: 'PATCH', body: { released } });
+  },
+
   async publishExam(id) {
     await requireBackendAuth();
     const result = await apiRequest(`/exams/${id}/publish`, { method: 'POST' });
@@ -268,7 +283,7 @@ window.BrightAPI = {
       method: 'PATCH',
       body: { reviewEnabled: enabled }
     });
-    return { exam: normalizeExam(result.exam) };
+    return { exam: normalizeExam(result.exam), endedAttempts: result.endedAttempts || 0 };
   },
 
   async listMyAttempts() {
@@ -361,6 +376,11 @@ window.BrightAPI = {
     if (!await apiAuthenticated()) throw new Error('Backend login is required.');
     const result = await apiRequest(`/exams/${examId}/attempts/${attemptId}`);
     return { attempt: normalizeStaffAttempt(result.attempt) };
+  },
+
+  async markWrittenAnswer(examId, attemptId, questionId, marks) {
+    await requireBackendAuth();
+    return apiRequest(`/exams/${examId}/attempts/${attemptId}/questions/${questionId}/marks`, { method: 'PATCH', body: { marks } });
   },
 
   async listUsers(params={}) {

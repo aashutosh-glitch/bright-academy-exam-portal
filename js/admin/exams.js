@@ -2,7 +2,8 @@
 const examStatusChoices = new Map();
 
 function paperStatus(exam, now = Date.now()) {
-  if (exam.status === 'archived' || (exam.status === 'published' && exam.timerEnabled !== false && exam.end && exam.end <= now)) return 'finished';
+  // Weekly tests and mocks never expire; only old-style timed papers finish on their own date.
+  if (exam.status === 'archived' || (!exam.kind && exam.status === 'published' && exam.timerEnabled !== false && exam.end && exam.end <= now)) return 'finished';
   return exam.status;
 }
 
@@ -91,17 +92,18 @@ function renderExamPage() {
     const groupLabel = group ? `<span class="badge badge-grey">${escapeHTML(group.name)}</span>` : '<span class="badge badge-amber">Open access</span>';
     return `<tr class="exam-navigation-row" data-paper-id="${escapeAttr(e.id)}" data-paper-folder="${escapeAttr(folder?.id || '')}" onclick="if (!event.target.closest('button')) openQuestionFolder('${e.id}')">
       <td>${paperGrip(e)}</td>
-      <td>${e.subject}</td>
+      <td>${escapeHTML(e.subject || '')}</td>
       <td>${folder ? `<span class="exam-folder-label">${escapeHTML(folder.name)}</span>` : '<span class="table-muted">Unfiled</span>'}</td>
       <td>${groupLabel}</td>
       <td>${paperStatusBadge(e)}</td>
-      <td class="table-muted">${e.timerEnabled === false ? "Open anytime" : startStr}</td>
-      <td>${e.timerEnabled === false ? 'No timer' : `${e.duration} min`}</td>
+      <td class="table-muted">${e.kind ? scheduleSummary(e) : e.timerEnabled === false ? "Open anytime" : startStr}</td>
+      <td>${e.kind ? 'Per section' : e.timerEnabled === false ? 'No timer' : `${e.duration} min`}</td>
       <td>${Number(e.totalMarks || 100)} total · ${Number(e.passMarks || 40)} pass</td>
       <td><strong>${qCount}</strong> <button class="btn btn-ghost btn-sm" onclick="openQuestionFolder('${e.id}')">view</button></td>
       <td class="row-actions">
         <button class="btn btn-outline btn-sm" onclick="addQuestionsForExam('${e.id}')">Add Questions</button>
         <button class="btn btn-outline btn-sm" onclick="openEditExam('${e.id}')">Edit</button>
+        ${e.kind ? `<button class="btn btn-outline btn-sm" onclick="openExamSchedules('${escapeAttr(e.id)}')">Schedules</button>` : ''}
         ${e.status==='draft'?`<button class="btn btn-green btn-sm" onclick="publishExam('${e.id}')">Publish</button>`:''}
         <span class="paper-review-actions">
           ${paperReviewButton(e)}
@@ -138,6 +140,8 @@ function paperGrip(exam) {
 }
 
 function paperReviewButton(exam) {
+  // Mock answers are released per section, from the Schedules box.
+  if (exam.kind === 'MOCK') return `<button type="button" class="btn btn-sm paper-review-button" title="Release correct answers per section" onclick="openExamSchedules('${escapeAttr(exam.id)}')">Answers per section</button>`;
   const state = exam.reviewEnabled ? 'open' : 'closed';
   return `<button type="button" class="btn btn-sm paper-review-button review-${state}" title="Change student review settings" onclick="openReviewControl('${escapeAttr(exam.id)}')">Review ${state}</button>`;
 }
@@ -295,7 +299,8 @@ function openExamModal() {
   document.getElementById('newExamDuration').value = '60';
   document.getElementById('newExamTotalMarks').value = '100';
   document.getElementById('newExamPassMarks').value = '40';
-  document.getElementById('newExamMode').value = 'class';
+  setExamModeChoices(false);
+  document.getElementById('newExamMode').value = 'WEEKLY';
   document.getElementById('newExamStatus').value = 'draft';
   const now = new Date(); const later = new Date(now.getTime()+7*24*60*60*1000);
   document.getElementById('newExamStart').value = toLocal(later);
@@ -317,7 +322,9 @@ function openEditExam(id) {
   document.getElementById('newExamDuration').value = exam.duration;
   document.getElementById('newExamTotalMarks').value = exam.totalMarks || 100;
   document.getElementById('newExamPassMarks').value = exam.passMarks || 40;
-  document.getElementById('newExamMode').value = exam.timerEnabled === false ? 'mock' : 'class';
+  // Old-style choices stay available only for papers made before weekly tests and mocks.
+  setExamModeChoices(!exam.kind);
+  document.getElementById('newExamMode').value = exam.kind || (exam.timerEnabled === false ? 'mock' : 'class');
   document.getElementById('newExamStatus').value = exam.status;
   document.getElementById('newExamStart').value = toLocal(new Date(exam.start));
   toggleExamTimerFields();
@@ -336,13 +343,25 @@ function examDatesAreReasonable(start, end) {
   return startYear >= minYear && startYear <= maxYear && endYear >= minYear && endYear <= maxYear;
 }
 
+function setExamModeChoices(showLegacy) {
+  document.querySelectorAll('#newExamMode option[data-legacy]').forEach(option => {
+    option.hidden = !showLegacy;
+    option.disabled = !showLegacy;
+  });
+}
+
 function toggleExamTimerFields() {
-  const mock = document.getElementById('newExamMode').value === 'mock';
-  document.getElementById('classTestSchedule').style.display = mock ? 'none' : '';
+  const mode = document.getElementById('newExamMode').value;
+  const mock = mode === 'mock';
+  document.getElementById('classTestSchedule').style.display = mode === 'class' ? '' : 'none';
   const start = new Date(document.getElementById('newExamStart').value).getTime();
   const minutes = Number(document.getElementById('newExamDuration').value);
   const end = new Date(start + minutes * 60000);
-  document.getElementById('examTimingRule').textContent = mock
+  document.getElementById('examTimingRule').textContent = mode === 'WEEKLY'
+    ? 'Reusable paper. After saving, use Schedules to give each section its start time and length. Everyone in a section finishes together.'
+    : mode === 'MOCK'
+    ? 'Reusable paper. After saving, use Schedules to give each section an open date, a length and a mock number. Mocks unlock in order; each student gets the full length from when they start. Correct answers stay hidden until you release them for the section.'
+    : mock
     ? 'Available anytime while published. Students submit when ready.'
     : Number.isFinite(start) && minutes >= 5 && minutes <= 360
       ? 'Closes for everyone on ' + end.toLocaleString() + '. Late arrivals get the remaining time.'
@@ -362,20 +381,24 @@ async function saveExamUnlocked(options={}) {
   const groupId  = document.getElementById('newExamGroup')?.value || '';
   const folderId = document.getElementById('newExamFolder')?.value || '';
   const subject  = document.getElementById('newExamSubject').value.trim();
-  const timerEnabled = document.getElementById('newExamMode').value === 'class';
-  const duration = timerEnabled ? Number(document.getElementById('newExamDuration').value) : 60;
+  const mode = document.getElementById('newExamMode').value;
+  const kind = ['WEEKLY', 'MOCK'].includes(mode) ? mode : '';
+  const fixedSitting = mode === 'class';
+  const timerEnabled = Boolean(kind) || fixedSitting;
+  const editId = document.getElementById('editExamId').value;
+  const existing = editId ? getExams().find(e=>e.id===editId) : null;
+  // Weekly tests and mocks take their dates from section schedules; the paper keeps placeholder timing.
+  const duration = fixedSitting ? Number(document.getElementById('newExamDuration').value) : Number(existing?.duration || 60);
   if (!Number.isInteger(duration) || duration < 5 || duration > 360) { showToast('Choose a duration from 5 to 360 minutes.', 'error'); return; }
   const totalMarks = parseInt(document.getElementById('newExamTotalMarks').value) || 100;
   const passMarks = parseInt(document.getElementById('newExamPassMarks').value) || 40;
   const status = document.getElementById('newExamStatus').value;
-  const editId = document.getElementById('editExamId').value;
-  const existing = editId ? getExams().find(e=>e.id===editId) : null;
-  const start = timerEnabled ? new Date(document.getElementById('newExamStart').value).getTime() : existing?.start || Date.now();
+  const start = fixedSitting ? new Date(document.getElementById('newExamStart').value).getTime() : (!kind && existing?.start) || Date.now();
   const end = start + duration * 60000;
 
   if (!title||!subject||!duration||!totalMarks||!passMarks||!start||!end) { showToast('Please complete the required paper setup fields.','error'); return; }
   if (passMarks > totalMarks) { showToast('Pass marks cannot be higher than total marks.','error'); return; }
-  if (!examDatesAreReasonable(start, end)) { showToast('Please check the exam year. The date looks invalid.','error'); return; }
+  if (!kind && !examDatesAreReasonable(start, end)) { showToast('Please check the exam year. The date looks invalid.','error'); return; }
   if (end <= start) { showToast('End time must be after start time.','error'); return; }
 
   const payload = {
@@ -384,6 +407,7 @@ async function saveExamUnlocked(options={}) {
     groupId,
     folderId,
     subject,
+    kind,
     duration,
     totalMarks,
     passMarks,
@@ -458,4 +482,129 @@ async function deleteExam(id) {
       showToast(e.message || 'Could not delete exam.', 'error');
     }
   }, { busyText: 'Deleting...' });
+}
+
+// ===================== SECTION SCHEDULES =====================
+function examKindLabel(kind) {
+  return kind === 'MOCK' ? 'Mock' : 'Weekly test';
+}
+
+function scheduleSummary(exam) {
+  const count = (exam.schedules || []).length;
+  return `${examKindLabel(exam.kind)} · ${count ? `${count} section${count === 1 ? '' : 's'}` : 'not scheduled yet'}`;
+}
+
+function scheduleDate(value) {
+  return new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+async function openExamSchedules(examId) {
+  const exam = getExams().find(e => e.id === examId);
+  if (!exam) return;
+  if (!studentSections.length) await syncStudentSections();
+  const mock = exam.kind === 'MOCK';
+  document.getElementById('examScheduleExamId').value = examId;
+  document.getElementById('examScheduleTitle').textContent = `${exam.title} · ${examKindLabel(exam.kind)}`;
+  document.getElementById('examScheduleRule').textContent = mock
+    ? 'Students in the section can start any time from the open date (and before the close, if you set one). Each gets the full length from when they start. Mocks unlock in number order per subject: Mock 2 opens for a student once they have submitted Mock 1. Students see their score and which questions missed marks straight away; correct answers stay hidden until you release them for the section.'
+    : 'Nobody can start early. Everyone in the section finishes at the same time, so a late joiner only gets the time left.';
+  document.getElementById('scheduleStartLabel').textContent = mock ? 'Open from' : 'Starts at';
+  document.getElementById('scheduleEndGroup').style.display = mock ? '' : 'none';
+  document.getElementById('scheduleNumberGroup').style.display = mock ? '' : 'none';
+  document.getElementById('scheduleMockNumber').required = mock;
+  document.getElementById('scheduleSection').innerHTML = studentSections.length
+    ? '<option value="">Choose a section</option>' + studentSections.map(section => `<option value="${escapeAttr(section.id)}">${escapeHTML(section.name)}</option>`).join('')
+    : '<option value="">No sections yet: create one on the Students page</option>';
+  renderExamScheduleRows(exam);
+  document.getElementById('examScheduleModal').style.display = 'flex';
+}
+
+function renderExamScheduleRows(exam) {
+  const mock = exam.kind === 'MOCK';
+  document.getElementById('examScheduleRows').innerHTML = (exam.schedules || []).map(schedule => {
+    const sectionId = escapeAttr(schedule.sectionId);
+    const started = Number(schedule._count?.attempts || 0);
+    return `<tr>
+      <td>${escapeHTML(schedule.section?.name || 'Section')}</td>
+      <td>${schedule.mockNumber ? `Mock ${Number(schedule.mockNumber)}` : '—'}</td>
+      <td>${scheduleDate(schedule.startAt)}</td>
+      <td>${schedule.endAt ? scheduleDate(schedule.endAt) : 'No close'}</td>
+      <td>${Number(schedule.durationMinutes)} min</td>
+      <td>${started}</td>
+      <td>${!mock ? '—' : schedule.answersReleasedAt ? 'Released' : 'Hidden'}</td>
+      <td class="row-actions">
+        <button class="btn btn-outline btn-sm" type="button" onclick="fillExamScheduleForm('${sectionId}')">Change dates</button>
+        ${mock ? `<button class="btn btn-outline btn-sm" type="button" onclick="releaseMockAnswers('${sectionId}', ${!schedule.answersReleasedAt})">${schedule.answersReleasedAt ? 'Hide answers' : 'Release answers'}</button>` : ''}
+        ${started ? '' : `<button class="btn btn-ghost btn-sm" type="button" onclick="removeExamSchedule('${sectionId}')">Remove</button>`}
+      </td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="8" class="table-empty">Not scheduled for any section yet.</td></tr>';
+}
+
+function fillExamScheduleForm(sectionId) {
+  const exam = getExams().find(e => e.id === document.getElementById('examScheduleExamId').value);
+  const schedule = (exam?.schedules || []).find(item => item.sectionId === sectionId);
+  if (!schedule) return;
+  document.getElementById('scheduleSection').value = sectionId;
+  document.getElementById('scheduleDuration').value = schedule.durationMinutes;
+  document.getElementById('scheduleStart').value = toLocal(new Date(schedule.startAt));
+  document.getElementById('scheduleEnd').value = schedule.endAt ? toLocal(new Date(schedule.endAt)) : '';
+  document.getElementById('scheduleMockNumber').value = schedule.mockNumber || '';
+  focusField('scheduleStart');
+}
+
+async function reloadExamSchedules(examId) {
+  const result = await window.BrightAPI.listExams();
+  const fresh = (result.exams || []).find(exam => exam.id === examId);
+  if (fresh) renderExamScheduleRows(upsertExamLocal(fresh));
+  refreshAll();
+}
+
+async function saveExamSchedule(event) {
+  event.preventDefault();
+  const examId = document.getElementById('examScheduleExamId').value;
+  const exam = getExams().find(e => e.id === examId);
+  const sectionId = document.getElementById('scheduleSection').value;
+  const start = new Date(document.getElementById('scheduleStart').value);
+  const endValue = document.getElementById('scheduleEnd').value;
+  const body = { startAt: start.toISOString(), durationMinutes: Number(document.getElementById('scheduleDuration').value) };
+  if (exam?.kind === 'MOCK') {
+    body.endAt = endValue ? new Date(endValue).toISOString() : null;
+    body.mockNumber = Number(document.getElementById('scheduleMockNumber').value);
+  }
+  return runAdminActionOnce(`schedule:save:${examId}`, async () => {
+    try {
+      await window.BrightAPI.saveExamSchedule(examId, sectionId, body);
+      await reloadExamSchedules(examId);
+      showToast('Schedule saved.', 'success');
+    } catch (error) {
+      showToast(error.message || 'Could not save the schedule.', 'error');
+    }
+  }, { buttonSelector: '#examScheduleModal form .btn-primary', busyText: 'Saving...' });
+}
+
+async function removeExamSchedule(sectionId) {
+  const examId = document.getElementById('examScheduleExamId').value;
+  if (!confirm('Remove this section\'s schedule? Students in the section will no longer see the paper.')) return;
+  try {
+    await window.BrightAPI.deleteExamSchedule(examId, sectionId);
+    await reloadExamSchedules(examId);
+    showToast('Schedule removed.', 'success');
+  } catch (error) {
+    showToast(error.message || 'Could not remove the schedule.', 'error');
+  }
+}
+
+async function releaseMockAnswers(sectionId, released) {
+  const examId = document.getElementById('examScheduleExamId').value;
+  if (released && !confirm('Release the correct answers to this section? Students who have submitted can then review the paper with its answers.')) return;
+  return runAdminActionOnce(`schedule:answers:${examId}:${sectionId}`, async () => {
+    try {
+      await window.BrightAPI.releaseMockAnswers(examId, sectionId, released);
+      await reloadExamSchedules(examId);
+      showToast(released ? 'Answers released to the section.' : 'Answers hidden again.', 'success');
+    } catch (error) {
+      showToast(error.message || 'Could not change answer release.', 'error');
+    }
+  });
 }

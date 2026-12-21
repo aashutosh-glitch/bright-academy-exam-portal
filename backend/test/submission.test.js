@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
-import { gradeAttempt } from '../src/services/gradingService.js';
+import { awaitingMarking, gradeAttempt } from '../src/services/gradingService.js';
 
 function portal(save) {
   const elements = new Map();
@@ -98,4 +98,27 @@ test('grouped choices earn marks independently and multi-answer groups require t
   ] } }] };
   assert.equal(gradeAttempt(exam, [{ questionId: 'task', selected: ['a:1', 'b:0'] }]), 33.33);
   assert.equal(gradeAttempt(exam, [{ questionId: 'task', selected: ['a:1', 'b:2,0'] }]), 100);
+});
+
+test('scores use the sum of question marks, not the paper total marks setting', () => {
+  // Questions carry 20 marks but the paper says 100: a full-marks student must still get 100%.
+  const exam = { totalMarks: 100, questions: [{ id: 'q', type: 'SINGLE', correctKeys: ['A'], points: 20 }] };
+  assert.equal(gradeAttempt(exam, [{ questionId: 'q', selected: ['A'] }]), 100);
+});
+
+test('teacher marks on written answers count, capped at the question marks', () => {
+  const exam = { totalMarks: 10, questions: [
+    { id: 'mcq', type: 'SINGLE', correctKeys: ['A'], points: 2 },
+    { id: 'essay', type: 'WRITTEN', correctKeys: [], points: 8 }
+  ] };
+  const answers = marks => [
+    { questionId: 'mcq', selected: ['A'] },
+    { questionId: 'essay', selected: ['My answer'], marksAwarded: marks }
+  ];
+  assert.equal(gradeAttempt(exam, answers(null)), 20);
+  assert.equal(gradeAttempt(exam, answers(6)), 80);
+  assert.equal(gradeAttempt(exam, answers(99)), 100);
+  assert.equal(awaitingMarking(exam.questions, answers(null)), true);
+  assert.equal(awaitingMarking(exam.questions, answers(0)), false);
+  assert.equal(awaitingMarking(exam.questions, [{ questionId: 'essay', selected: ['  '] }]), false);
 });

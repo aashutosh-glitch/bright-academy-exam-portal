@@ -75,8 +75,8 @@ function gradeSubmission(exam, studentAnswers) {
       : (ans || '');
     if (studentKeys === correctKeys) earned += Number(q.points || 1);
   });
-  const possible = Number(exam.totalMarks || questionPossible || 100);
-  return possible ? parseFloat(Math.min(100, (earned / possible) * 100).toFixed(2)) : 0;
+  // Same rule as the server: score against the sum of question marks.
+  return questionPossible ? parseFloat(Math.min(100, (earned / questionPossible) * 100).toFixed(2)) : 0;
 }
 
 function examTotalMarks(exam) {

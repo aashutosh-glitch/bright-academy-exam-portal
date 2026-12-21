@@ -88,6 +88,8 @@ async function doSubmit() {
     submittedAt,
     violations,
     score,
+    markingPending: activeAttempt?.markingPending,
+    wrongQuestions: activeAttempt?.wrongQuestions,
     hash: hashHex,
     studentName: session.name
   };
@@ -95,9 +97,11 @@ async function doSubmit() {
   renderDashboardStats();
 
   document.getElementById('submissionHash').textContent = hashHex;
-  document.getElementById('submissionScore').textContent = typeof formatExamScore === 'function'
+  document.getElementById('submissionScore').textContent = (typeof formatExamScore === 'function'
     ? formatExamScore(score, activeExam)
-    : score.toFixed(1)+'%';
+    : score.toFixed(1)+'%') + (activeAttempt?.markingPending ? ' so far. Your written answers are awaiting marking.' : '');
+  const missed = typeof missedQuestionsText === 'function' ? missedQuestionsText(activeAttempt?.wrongQuestions) : '';
+  document.getElementById('submissionCopy').textContent = missed || 'Your answers have been graded and cryptographically sealed.';
   const reviewBtn = document.getElementById('submittedReviewBtn');
   if (reviewBtn) {
     reviewBtn.style.display = canOpenSubmittedReview() ? 'inline-flex' : 'none';
@@ -107,7 +111,7 @@ async function doSubmit() {
 
 function canOpenSubmittedReview() {
   if (!activeExam) return false;
-  return true;
+  return activeExam.kind !== 'MOCK' || activeExam.answersReleased === true;
 }
 
 async function computeSHA256(str) {
@@ -115,9 +119,11 @@ async function computeSHA256(str) {
   return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 
-function closeExam() {
+async function closeExam() {
   document.getElementById('examModal').style.display='none';
   document.getElementById('submittedModal').style.display='none';
+  // Submitting a mock can unlock the next one, which only the server knows.
+  await syncExamsFromApiIfReady();
   renderDashboardStats();
   renderDashExams(); renderUpcoming(); renderResultsPage();
 }

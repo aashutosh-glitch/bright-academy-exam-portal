@@ -2,7 +2,7 @@ import { prisma } from '../db/prisma.js';
 import { requireAuth, requireTeacherOrAdmin } from '../middleware/auth.js';
 import { forbidden, notFound } from '../utils/errors.js';
 import { audit } from '../utils/audit.js';
-import { autoSubmitExpiredAttempts, isTerminalAttempt } from '../services/attemptService.js';
+import { autoSubmitExpiredAttempts, endOpenMockAttempts, isTerminalAttempt } from '../services/attemptService.js';
 import { assertStudentCanAccessExam, assertTeacherOwnsExam } from '../utils/examAccess.js';
 
 export async function registerReviewRoutes(app, opts={}) {
@@ -14,9 +14,23 @@ export async function registerReviewRoutes(app, opts={}) {
     });
     if (!exam) throw notFound('Exam not found');
     if (student) {
-      if (exam.reviewEnabled !== true) throw forbidden('Review is not enabled for this exam');
-      await assertStudentCanAccessExam(request.auth.user.id, exam);
-      if (exam.timerEnabled && exam.endAt > new Date()) throw forbidden('Review opens after the exam closes');
+      // A weekly test or mock runs per section: use the schedule the student sat under.
+      const sat = exam.kind ? await prisma.examAttempt.findUnique({
+        where: { examId_userId: { examId: exam.id, userId: request.auth.user.id } },
+        select: { schedule: { select: { endAt: true, answersReleasedAt: true } } }
+      }) : null;
+      if (exam.kind === 'MOCK') {
+        // Mocks are on demand, so only the teacher's release for this section shows correct answers.
+        if (!sat?.schedule?.answersReleasedAt) throw forbidden('Correct answers for this mock have not been released yet');
+        await assertStudentCanAccessExam(request.auth.user.id, exam);
+      } else {
+        if (exam.reviewEnabled !== true) throw forbidden('Review is not enabled for this exam');
+        await assertStudentCanAccessExam(request.auth.user.id, exam);
+        const closesAt = sat?.schedule?.endAt ?? exam.endAt;
+        if (exam.timerEnabled && closesAt > new Date()) throw forbidden('Review opens after the exam closes');
+        // Answers are never shown while anyone could still be sitting an open mock.
+        if (!exam.timerEnabled) await endOpenMockAttempts(exam.id);
+      }
     } else {
       assertTeacherOwnsExam(request.auth.user, exam);
     }
@@ -67,13 +81,15 @@ export async function registerReviewRoutes(app, opts={}) {
       where: { id: request.params.examId },
       data: { reviewEnabled: enabled }
     });
+    const endedAttempts = enabled && !exam.timerEnabled ? await endOpenMockAttempts(exam.id) : 0;
     await audit({
       actorId: request.auth.user.id,
       action: enabled ? 'REVIEW_ENABLED' : 'REVIEW_DISABLED',
       entityType: 'Exam',
       entityId: exam.id,
-      request
+      request,
+      after: { endedAttempts }
     });
-    return { exam };
+    return { exam, endedAttempts };
   });
 }

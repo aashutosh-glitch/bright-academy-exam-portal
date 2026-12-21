@@ -156,6 +156,7 @@ function upsertExamLocal(exam) {
   const merged = {
     ...(existing || {}),
     ...exam,
+    schedules: exam.schedules ?? existing?.schedules ?? [],
     questions: incomingHasQuestions ? (exam.questions || []) : preservedQuestions,
     questionsLoaded: incomingHasQuestions || existing?.questionsLoaded === true,
     questionCount: incomingHasQuestions ? Number(exam.questionCount ?? exam.questions?.length ?? 0) : Number(exam.questionCount ?? existing?.questionCount ?? preservedQuestions.length ?? 0)

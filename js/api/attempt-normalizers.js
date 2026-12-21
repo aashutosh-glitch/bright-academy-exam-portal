@@ -12,6 +12,11 @@ function normalizeAttempt(attempt) {
     hash: attempt.submissionHash || '',
     violations: attempt.violationCount || 0,
     answers: answersObject(attempt.answers || []),
+    marks: Object.fromEntries((attempt.answers || [])
+      .filter(answer => typeof answer.marksAwarded === 'number')
+      .map(answer => [answer.questionId, answer.marksAwarded])),
+    markingPending: attempt.markingPending === true,
+    wrongQuestions: Array.isArray(attempt.wrongQuestions) ? attempt.wrongQuestions : null, // mocks only
     exam
   };
 }
@@ -23,6 +28,7 @@ function normalizeStaffAttempt(attempt) {
     userId: attempt.userId || normalized?.userId,
     studentName: attempt.user?.name || attempt.studentName || 'Student',
     studentEmail: attempt.user?.email || '',
+    sectionName: attempt.sectionName || '',
     status: normalizeStatus(attempt.status),
     proctorEvents: (attempt.proctorEvents || []).map(event => ({
       id: event.id,

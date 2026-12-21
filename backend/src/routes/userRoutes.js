@@ -209,6 +209,9 @@ export async function registerUserRoutes(app, opts={}) {
   app.delete(`${opts.prefix}/sections/:id`, { preHandler: requireTeacherOrAdmin(), config: { rateLimit: adminWriteRateLimit } }, async (request) => {
     const existing = await prisma.studentSection.findUnique({ where: { id: request.params.id } });
     if (!existing) throw notFound('Student section not found');
+    if (await prisma.examSchedule.count({ where: { sectionId: existing.id } })) {
+      throw badRequest('This section has scheduled papers. Remove its schedules first.');
+    }
     await prisma.studentSection.delete({ where: { id: existing.id } });
     await audit({ actorId: request.auth.user.id, action: 'STUDENT_SECTION_DELETED', entityType: 'StudentSection', entityId: existing.id, severity: 'WARNING', request, before: existing });
     return { ok: true };

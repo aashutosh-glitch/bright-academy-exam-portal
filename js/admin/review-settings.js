@@ -19,11 +19,23 @@ async function saveReviewSettings() {
 async function saveReviewSettingsUnlocked() {
   const examId = document.getElementById('reviewControlExamId').value;
   const enabled = document.getElementById('reviewToggle').checked;
+  const exam = getExams().find(e => e.id === examId);
   try {
+    if (enabled && exam?.timerEnabled === false && !exam.reviewEnabled) {
+      const sitting = (await window.BrightAPI.getProctorFeed(examId)).attempts?.length || 0;
+      const who = sitting
+        ? `, and the ${sitting} student${sitting === 1 ? '' : 's'} still sitting it will be submitted with the answers saved so far`
+        : '';
+      if (!confirm(`Turning review on closes this open-anytime paper: no new students can start${who}. Continue?`)) {
+        document.getElementById('reviewToggle').checked = false;
+        return;
+      }
+    }
     const result = await window.BrightAPI.updateReview(examId, enabled);
     upsertExamLocal(result.exam);
     addAuditEntry(enabled?'REVIEW_ENABLED':'REVIEW_DISABLED', examId);
-    showToast(`Paper review ${enabled?'enabled':'disabled'} for students.`, enabled?'success':'warning');
+    const ended = result.endedAttempts ? ` The paper is closed and ${result.endedAttempts} unfinished paper${result.endedAttempts === 1 ? ' was' : 's were'} submitted.` : '';
+    showToast(`Paper review ${enabled?'enabled':'disabled'} for students.${ended}`, enabled?'success':'warning');
     closeModal('reviewControlModal');
     refreshAll();
   } catch(e) {

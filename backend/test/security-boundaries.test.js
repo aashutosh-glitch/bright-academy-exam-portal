@@ -127,6 +127,41 @@ test('student review waits for a timed exam to end and stays available for pract
   assert.equal((await review(request)).exam.id, exam.id);
 });
 
+test('releasing answers on an open mock submits unfinished papers and closes the mock', async t => {
+  const { registerReviewRoutes } = await import('../src/routes/reviewRoutes.js');
+  const { registerAttemptRoutes } = await import('../src/routes/attemptRoutes.js');
+  const routes = {};
+  const app = Object.fromEntries(['get', 'patch', 'post'].map(verb => [verb, (path, options, fn) => { routes[`${verb} ${path}`] = fn; }]));
+  await registerReviewRoutes(app, { prefix: '/api' });
+  await registerAttemptRoutes(app, { prefix: '/api' });
+  const exam = { id: 'mock', createdById: 'teacher', status: 'PUBLISHED', timerEnabled: false, reviewEnabled: false, questions: [{ id: 'q' }] };
+  const submitted = [];
+  mockQuery(t, prisma.exam, 'findUnique', async () => exam);
+  mockQuery(t, prisma.exam, 'update', async ({ data }) => Object.assign(exam, data));
+  mockQuery(t, prisma.examAttempt, 'findMany', async () => [{ id: 'still-sitting' }]);
+  mockQuery(t, prisma.auditLog, 'create', async () => ({}));
+  // finalizeAttempt runs in a transaction; record which attempt it claims.
+  mockQuery(t, prisma, '$transaction', async fn => fn({ examAttempt: {
+    updateMany: async ({ where }) => { submitted.push(where.id); return { count: 0 }; },
+    findUnique: async () => null
+  } }));
+
+  const teacher = { auth: { user: { id: 'teacher', role: 'TEACHER' } }, params: { examId: 'mock' }, body: { reviewEnabled: true }, headers: {} };
+  assert.equal((await routes['patch /api/exams/:examId/review-settings'](teacher)).endedAttempts, 1);
+  assert.deepEqual(submitted, ['still-sitting']);
+
+  const student = { auth: { user: { id: 's', role: 'STUDENT' } }, params: { examId: 'mock', attemptId: 'late' }, headers: {},
+    body: { answers: [{ questionId: 'q', selected: ['A'] }] } };
+  await assert.rejects(routes['post /api/exams/:examId/start'](student), /answers have been released/);
+
+  // A paper that slipped in just before the release cannot save more answers; it is submitted instead.
+  mockQuery(t, prisma.examAttempt, 'findUnique', async () => ({
+    id: 'late', userId: 's', status: 'IN_PROGRESS', exam: { timerEnabled: false, reviewEnabled: true, questions: [] }
+  }));
+  await assert.rejects(routes['patch /api/attempts/:attemptId/answers'](student), /answers have been released/);
+  assert.deepEqual(submitted, ['still-sitting', 'late']);
+});
+
 test('an attempt that finishes during resume stays locked', async t => {
   const { registerAttemptRoutes } = await import('../src/routes/attemptRoutes.js');
   let resume;
@@ -151,7 +186,7 @@ test('an attempt that finishes during resume stays locked', async t => {
 test('exam edits require permission to assign an access group', async t => {
   const { registerExamRoutes } = await import('../src/routes/examRoutes.js');
   let update;
-  await registerExamRoutes({ get() {}, post() {}, delete() {}, patch(path, options, fn) { update = fn; } }, { prefix: '/exams' });
+  await registerExamRoutes({ get() {}, post() {}, put() {}, delete() {}, patch(path, options, fn) { if (path === '/exams/:id') update = fn; } }, { prefix: '/exams' });
   const startAt = new Date();
   const endAt = new Date(startAt.getTime() + 3600000);
   mockQuery(t, prisma.exam, 'findUnique', async () => ({

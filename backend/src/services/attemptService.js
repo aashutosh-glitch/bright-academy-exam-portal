@@ -45,6 +45,16 @@ export async function finalizeAttempt(attemptId, status='SUBMITTED', now=new Dat
   });
 }
 
+// Releasing answers on an untimed mock ends it: unfinished attempts are submitted with their saved answers.
+export async function endOpenMockAttempts(examId, now=new Date()) {
+  const active = await prisma.examAttempt.findMany({
+    where: { examId, status: { in: ACTIVE_STATUSES } },
+    select: { id: true }
+  });
+  for (const attempt of active) await finalizeAttempt(attempt.id, 'AUTO_SUBMITTED', now);
+  return active.length;
+}
+
 export async function autoSubmitExpiredAttempts(where={}, now=new Date()) {
   const expired = await prisma.examAttempt.findMany({
     where: { AND: [where, {

@@ -39,12 +39,14 @@ async function loadGradeEntries(exam) {
         userId: attempt.userId,
         studentName: attempt.studentName,
         studentEmail: attempt.studentEmail,
+        sectionName: attempt.sectionName,
         score: attempt.score || 0,
         submittedAt: attempt.submittedAt ? new Date(attempt.submittedAt).toISOString() : '',
         violations: attempt.violations || 0,
         hash: attempt.hash || '',
         answers: attempt.answers || {},
         status: attempt.status,
+        markingPending: attempt.markingPending,
         proctorEvents: attempt.proctorEvents || [],
         exam: attempt.exam || exam
       }));
@@ -95,11 +97,14 @@ async function renderGrades() {
     const score = sub.score||0;
     const resultLabel = gradeLabelFor(score, sub.exam || exam);
     const gc = resultLabel === 'Pass' ? 'badge-green' : 'badge-red';
+    const resultBadge = sub.markingPending
+      ? '<span class="badge badge-amber">Awaiting marking</span>'
+      : `<span class="badge ${gc} badge-dot">${resultLabel}</span>`;
     const dt = new Date(sub.submittedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
     return `<tr>
-      <td><strong>${escapeHTML(sub.studentName || sub.userId)}</strong></td>
+      <td><strong>${escapeHTML(sub.studentName || sub.userId)}</strong>${sub.sectionName ? `<div class="exam-date-note">${escapeHTML(sub.sectionName)}</div>` : ''}</td>
       <td><strong>${formatGradeScore(score, sub.exam || exam)}</strong></td>
-      <td><span class="badge ${gc} badge-dot">${resultLabel}</span></td>
+      <td>${resultBadge}</td>
       <td class="table-muted">${dt}</td>
       <td>${sub.violations>0?`<span class="badge badge-amber">${sub.violations}</span>`:'<span class="badge badge-grey">0</span>'}</td>
       <td><code class="mono-code-muted">${(sub.hash||'').substr(0,16)}…</code></td>

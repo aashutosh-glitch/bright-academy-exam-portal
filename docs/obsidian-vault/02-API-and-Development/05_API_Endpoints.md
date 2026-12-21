@@ -31,6 +31,9 @@ Base path: `/api`. Protected endpoints use the server-side session cookie. Unsaf
 | GET / POST | `/exams` | List accessible exams / create an exam. |
 | PATCH / DELETE | `/exams/:id` | Update or delete an owned exam (admins can manage all). |
 | POST | `/exams/:id/publish` | Publish an exam. |
+| PUT | `/exams/:id/schedules/:sectionId` | Schedule a weekly test (`startAt`, `durationMinutes`) or mock (`startAt`, optional `endAt`, `durationMinutes`, `mockNumber`) for one student section; saving again changes its dates. Mocks unlock in `mockNumber` order per section and subject. |
+| DELETE | `/exams/:id/schedules/:sectionId` | Remove a section's schedule; refused once any student in that section has started. |
+| PATCH | `/exams/:id/schedules/:sectionId/answers` | Mocks only: `{ released: true or false }` shows or hides correct answers for that section. |
 | GET / POST | `/exams/:examId/questions` | List or add exam questions for authorized staff. |
 | PATCH / DELETE | `/questions/:id` | Update or delete a question. |
 | POST | `/exams/:examId/start` | Start or resume a student attempt. |
@@ -38,6 +41,7 @@ Base path: `/api`. Protected endpoints use the server-side session cookie. Unsaf
 | PATCH | `/attempts/:attemptId/answers` | Save answers while the attempt is in progress. |
 | POST | `/attempts/:attemptId/submit` | Submit and finalize an attempt. |
 | GET | `/exams/:examId/attempts` | List attempts for an exam owner or admin. |
+| PATCH | `/exams/:examId/attempts/:attemptId/questions/:questionId/marks` | Exam owner or admin awards marks (`{ "marks": n }`) to a submitted written answer; the score is recalculated. |
 | GET | `/exams/:examId/review` | Read answers/remarks when review access is enabled. |
 | PATCH | `/exams/:examId/review-settings` | Change exam review settings. |
 

@@ -51,6 +51,8 @@ function normalizeExam(exam) {
     folder: exam.folder || null,
     createdAt: exam.createdAt || '',
     subject: exam.subject || exam.subjectName || '',
+    kind: exam.kind ? String(exam.kind).toUpperCase() : '',
+    schedules: exam.schedules, // undefined when a response leaves them out; upsertExamLocal keeps the known ones
     duration: exam.duration || exam.durationMinutes || 60,
     totalMarks: Number(exam.totalMarks || 100),
     passMarks: Number(exam.passMarks || 40),
@@ -59,7 +61,12 @@ function normalizeExam(exam) {
     status: normalizeStatus(exam.status),
     reviewEnabled: Boolean(exam.reviewEnabled),
     start: exam.start || Date.parse(exam.startAt),
-    end: exam.end || Date.parse(exam.endAt),
+    // An on-demand mock never closes: use the latest valid date, which survives JSON in sessionStorage (Infinity would not).
+    end: exam.end || (exam.endAt === null ? 8.64e15 : Date.parse(exam.endAt)),
+    openEnded: exam.openEnded === true || exam.endAt === null,
+    mockNumber: exam.mockNumber || null,
+    lockedBy: exam.lockedBy || null, // the earlier mock number this student must submit first
+    answersReleased: exam.answersReleased === true,
     questions,
     questionsLoaded: hasQuestions,
     questionCount: Number(exam.questionCount || questions?.length || 0)
@@ -72,6 +79,7 @@ function examPayload(exam) {
     groupId: exam.groupId || null,
     folderId: exam.folderId || null,
     subjectName: exam.subject,
+    kind: exam.kind || null,
     durationMinutes: Number(exam.duration),
     totalMarks: Number(exam.totalMarks || 100),
     passMarks: Number(exam.passMarks || 40),

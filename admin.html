@@ -812,8 +812,10 @@
         <div class="input-group">
           <label class="input-label" for="newExamMode">Exam type</label>
           <select class="input-field" id="newExamMode" onchange="toggleExamTimerFields()">
-            <option value="class">Scheduled class test</option>
-            <option value="mock">Open mock</option>
+            <option value="WEEKLY">Weekly test</option>
+            <option value="MOCK">Mock</option>
+            <option value="class" data-legacy>Old style: one fixed sitting</option>
+            <option value="mock" data-legacy>Old style: open anytime</option>
           </select>
           <p id="examTimingRule"></p>
         </div>
@@ -849,6 +851,42 @@
       <button class="btn btn-outline" onclick="saveExam({continueToQuestions:true})">Save &amp; Add Questions</button>
       <button class="btn btn-primary" onclick="saveExam()">Save Exam</button>
     </div>
+  </div>
+</div>
+
+<!-- ===== SECTION SCHEDULES MODAL ===== -->
+<div class="modal-backdrop is-hidden" id="examScheduleModal">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <div>
+        <h2>Section schedules</h2>
+        <p class="modal-subtitle" id="examScheduleTitle"></p>
+      </div>
+      <button class="modal-close" aria-label="Close" onclick="closeModal('examScheduleModal')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="examScheduleExamId">
+      <p class="muted-note" id="examScheduleRule"></p>
+      <table class="data-table">
+        <thead><tr><th>Section</th><th>Mock no.</th><th>Opens</th><th>Closes</th><th>Length</th><th>Started</th><th>Answers</th><th>Actions</th></tr></thead>
+        <tbody id="examScheduleRows"></tbody>
+      </table>
+      <form class="exam-setup-section" onsubmit="saveExamSchedule(event)">
+        <h3>Schedule for a section</h3>
+        <p class="muted-note">Choosing a section that already has a schedule changes its dates.</p>
+        <div class="two-column-grid">
+          <div class="input-group"><label class="input-label" for="scheduleSection">Section</label><select class="input-field" id="scheduleSection" required></select></div>
+          <div class="input-group"><label class="input-label" for="scheduleDuration">Length (minutes)</label><input class="input-field" type="number" id="scheduleDuration" min="5" max="360" value="60" required></div>
+          <div class="input-group"><label class="input-label" for="scheduleStart" id="scheduleStartLabel">Starts at</label><input class="input-field" type="datetime-local" id="scheduleStart" required></div>
+          <div class="input-group" id="scheduleEndGroup"><label class="input-label" for="scheduleEnd">Open until (optional)</label><input class="input-field" type="datetime-local" id="scheduleEnd"></div>
+          <div class="input-group" id="scheduleNumberGroup"><label class="input-label" for="scheduleMockNumber">Mock number (1, 2, 3...)</label><input class="input-field" type="number" id="scheduleMockNumber" min="1" max="99"></div>
+        </div>
+        <button class="btn btn-primary btn-sm">Save schedule</button>
+      </form>
+    </div>
+    <div class="modal-footer"><button class="btn btn-primary" onclick="closeModal('examScheduleModal')">Done</button></div>
   </div>
 </div>
 
@@ -1070,7 +1108,7 @@
       <div class="toggle-row">
         <div>
           <div class="toggle-label">Enable paper review for students</div>
-          <div class="toggle-sub">Students can see their answers, correct answers, and teacher remarks immediately after submitting.</div>
+          <div class="toggle-sub">Students can see their answers, correct answers, and teacher remarks after submitting. Weekly tests open review for each section only when that section's time has closed. Mocks ignore this switch: release their answers per section from the paper's Schedules box. On an old-style open-anytime paper, turning review on closes the paper: no new students can start and unfinished papers are submitted.</div>
         </div>
         <label class="toggle-switch">
           <input type="checkbox" id="reviewToggle" onchange="saveReviewSettings()">

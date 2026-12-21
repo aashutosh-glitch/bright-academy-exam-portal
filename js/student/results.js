@@ -1,3 +1,12 @@
+// Mocks list the questions that missed marks straight away; correct answers wait for the teacher to release them.
+function missedQuestionsText(wrongQuestions) {
+  if (!Array.isArray(wrongQuestions)) return '';
+  const hidden = 'Correct answers stay hidden until your teacher releases them.';
+  return wrongQuestions.length
+    ? `Questions that did not get full marks: ${wrongQuestions.join(', ')}. ${hidden}`
+    : `Full marks on every question marked so far. ${hidden}`;
+}
+
 function dashboardScoreText(score, exam) {
   if (score === null || score === undefined) return '—';
   const marks = earnedMarksFromPercent(score, exam).toFixed(1);
@@ -30,12 +39,15 @@ function renderResultsPage({ exams = [], submissions = {} } = getSharedData() ||
       <td><strong>${escapeHTML(exam.title)}</strong></td>
       <td>${escapeHTML(exam.subject || '')}</td>
       <td>${new Date(sub.submittedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</td>
-      <td><strong>${dashboardScoreText(sub.score, exam)}</strong></td>
-      <td><span class="badge ${badgeCls} badge-dot">${resultLabel}</span></td>
+      <td><strong>${dashboardScoreText(sub.score, exam)}</strong>${Array.isArray(sub.wrongQuestions)
+        ? `<div class="review-unavailable">${sub.wrongQuestions.length ? `Not full marks: Q${sub.wrongQuestions.join(', Q')}` : 'Full marks so far'}</div>` : ''}</td>
+      <td>${sub.markingPending
+        ? '<span class="badge badge-amber">Awaiting marking</span>'
+        : `<span class="badge ${badgeCls} badge-dot">${resultLabel}</span>`}</td>
       <td>
         ${canReview
           ? `<button class="btn btn-outline btn-sm" onclick="openReview('${exam.id}')">Review paper</button>`
-          : `<span class="review-unavailable">Review pending</span>`}
+          : `<span class="review-unavailable">${exam.kind === 'MOCK' ? 'Answers not released yet' : 'Review pending'}</span>`}
       </td>
     </tr>`;
   }).join('');

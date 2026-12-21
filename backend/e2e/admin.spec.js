@@ -24,13 +24,12 @@ test('admin creates and edits a paper with timing controls and can reset login b
   await page.getByRole('button', { name: 'Exams' }).click();
   await page.getByRole('button', { name: '+ Create Paper' }).click();
 
+  // New papers are reusable weekly tests or mocks; their dates are set per section under Schedules.
   const mode = page.locator('#newExamMode');
-  await expect(mode).toHaveValue('class');
-  await expect(page.locator('#newExamStart')).toBeVisible();
-  await page.locator('#newExamDuration').fill('45');
-  await expect(page.locator('#examTimingRule')).toContainText('Closes for everyone');
-  await mode.selectOption('mock');
+  await expect(mode).toHaveValue('WEEKLY');
+  await expect(mode.locator('option:not([disabled])')).toHaveText(['Weekly test', 'Mock']);
   await expect(page.locator('#newExamStart')).toBeHidden();
+  await expect(page.locator('#examTimingRule')).toContainText('Everyone in a section finishes together');
 
   const title = `${runId} Timing paper`;
   await page.locator('#newExamTitle').fill(title);
@@ -49,11 +48,15 @@ test('admin creates and edits a paper with timing controls and can reset login b
   await page.locator('.folder-tile[data-folder=""]').click();
   await row.getByRole('button', { name: 'Edit' }).click();
   await expect(page.locator('#examModalTitle')).toHaveText('Edit Examination Paper');
-  await expect(mode).toHaveValue('mock');
+  await expect(mode).toHaveValue('WEEKLY');
   await expect(page.locator('#newExamDuration')).toBeHidden();
+  await mode.selectOption('MOCK');
+  await expect(page.locator('#examTimingRule')).toContainText('Mocks unlock in order');
   await page.locator('#newExamSubject').fill('E2E Updated Accounting');
   await page.getByRole('button', { name: 'Save Exam' }).click();
   await expect(page.locator('#examPageRows').filter({ hasText: title })).toContainText('E2E Updated Accounting');
+  // A mock's answers are released per section, so its paper-level button opens the schedules instead.
+  await expect(row.getByRole('button', { name: 'Answers per section' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Students' }).click();
   await expect(page.locator('#studentRows')).toContainText(accounts.student.email);
